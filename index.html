@@ -473,6 +473,21 @@ async function loadOSM(){
    else if(/tile|concrete|ceramic|dachów|dachow/.test(roofMaterial))roofColor=0x824c3e;
    const roofMesh=new THREE.Mesh(roofGeo,new THREE.MeshStandardMaterial({color:roofColor,roughness:/metal|zinc|steel/.test(roofMaterial)?.58:.94,metalness:/metal|zinc|steel/.test(roofMaterial)?.22:0,side:THREE.DoubleSide}));
    roofMesh.position.y=.035;scene.add(roofMesh);
+   // Kalenica z obróbką oraz kominy na historycznych kamienicach przy Rynku.
+   const ridgeLength=Math.max(2,(ridgeAlongX?width:depth)*.94);
+   const ridge=new THREE.Mesh(new THREE.BoxGeometry(ridgeAlongX?ridgeLength:.2,.16,ridgeAlongX?.2:ridgeLength),new THREE.MeshStandardMaterial({color:roofColor===0x85483c?0x633a32:0x514b45,roughness:.88}));
+   ridge.position.set((minX+maxX)/2,h+roofH+.035,(minZ+maxZ)/2);scene.add(ridge);
+   if(isRynekFrontage&&width>5&&depth>5){
+    const chimneyMat=new THREE.MeshStandardMaterial({color:0x8a5143,roughness:.96});
+    const cx=minX+width*.27,cz=minZ+depth*.69;
+    const across=ridgeAlongX?Math.abs(cz-(minZ+maxZ)/2)/(depth/2):Math.abs(cx-(minX+maxX)/2)/(width/2);
+    const baseY=h+roofH*(1-clamp(across,0,1))+.08;
+    const stackH=1.35;
+    const stack=new THREE.Mesh(new THREE.BoxGeometry(.58,stackH,.58),chimneyMat);
+    stack.position.set(cx,baseY+stackH/2,cz);scene.add(stack);
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(.78,.13,.78),new THREE.MeshStandardMaterial({color:0x55504b,roughness:.9}));
+    cap.position.set(cx,baseY+stackH+.07,cz);scene.add(cap);
+   }
   }
   // Detale elewacji: ramy, szyby i wejścia na obu stronach ścian obrysu.
   // InstancedMesh utrzymuje rozsądny koszt renderowania na telefonach.
