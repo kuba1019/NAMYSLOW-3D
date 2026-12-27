@@ -129,7 +129,7 @@ function continueTrafficRoute(g){
  const choices=(alternatives.length?alternatives:candidates).filter(c=>c.turn>-.72);
  if(!choices.length){u.direction*=-1;u.progress=0;return}
  // Prefer continuing straight, but allow turns at junctions. Avoid random U-turns.
- choices.sort((a,b)=>(b.turn-a.turn)+(a.distance-b.distance)*-.08);
+ choices.sort((a,b)=>(b.turn-a.turn)+(a.distance-b.distance)*.08);
  const best=choices[0],near=choices.filter(c=>c.distance<=best.distance+1.5&&c.turn>=best.turn-.28);
  const next=near[Math.floor(Math.random()*near.length)];
  u.previousPath=oldPath;u.path=next.path;u.direction=next.direction;u.total=next.length;u.progress=0;
