@@ -113,7 +113,7 @@ function makeTrafficOnPath(path,progress,direction=1){const total=path.reduce((n
 function placeTrafficOnPath(g){
  const u=g.userData;if(!u.path||u.path.length<2)return;
  const sample=distance=>{
-  let d=((distance%u.total)+u.total)%u.total;
+  let d=clamp(distance,0,u.total);
   if(u.direction<0)d=u.total-d;
   for(let i=1;i<u.path.length;i++){
    const a=u.path[i-1],b=u.path[i],len=a.distanceTo(b);
@@ -456,7 +456,10 @@ function update(dt){
    const carDx=car.position.x-t.position.x,carDz=car.position.z-t.position.z,carDist=Math.hypot(carDx,carDz);
    if(carDist<10){const carAhead=carDx*Math.sin(car.rotation.y)+carDz*Math.cos(car.rotation.y);if(carAhead>0)targetSpeed=Math.min(targetSpeed,Math.max(0,carDist-3)*.65)}
    u.speed+=(targetSpeed-u.speed)*Math.min(1,dt*2.4);
-   u.progress+=u.speed*dt;placeTrafficOnPath(t);
+   // Na końcu odcinka auto zawraca po tej samej drodze zamiast teleportować się na początek.
+   u.progress+=u.speed*dt;
+   if(u.progress>=u.total){u.progress=u.total;u.direction*=-1;u.progress=0}
+   placeTrafficOnPath(t);
   }else{
    const a=u.angle;t.position.x+=Math.sin(a)*u.speed*dt;t.position.z+=Math.cos(a)*u.speed*dt;
    if(Math.abs(t.position.x)>250)t.position.x=-Math.sign(t.position.x)*240;
