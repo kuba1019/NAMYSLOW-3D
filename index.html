@@ -120,8 +120,9 @@ function continueTrafficRoute(g){
   if(length<45)continue;
   const start=path[0],end=path[path.length-1];
   const ds=endpoint.distanceTo(start),de=endpoint.distanceTo(end);
-  if(ds<7)candidates.push({path,direction:1,distance:ds,length});
-  if(de<7)candidates.push({path,direction:-1,distance:de,length});
+  const rule=path.trafficRule||{oneway:0};
+  if(ds<7&&rule.oneway!==-1)candidates.push({path,direction:1,distance:ds,length});
+  if(de<7&&rule.oneway!==1)candidates.push({path,direction:-1,distance:de,length});
  }
  // Prefer a different street at a shared OSM endpoint; otherwise reverse safely.
  const alternatives=candidates.filter(c=>c.path!==u.previousPath);
@@ -254,7 +255,7 @@ async function loadOSM(){
    const crown=new THREE.Mesh(new THREE.SphereGeometry(.85,8,7),mats.tree);crown.position.y=1.55;centerTree.add(crown);scene.add(centerTree);
   }
  }
- scene.add(grp);if(!walk&&pts.length>1){roadPaths.push(pts);let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
+ scene.add(grp);if(!walk&&pts.length>1){let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}pts.trafficRule={oneway:el.tags.oneway==='yes'||el.tags.junction==='roundabout'?1:el.tags.oneway==='-1'?-1:0,speedLimit:lim};roadPaths.push(pts);for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
  else if(el.tags&&(el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
   // Rzeczywiste obszary zieleni i wody z OSM jako powierzchnie terenu.
   const closed=pts.length>=4&&pts[0].distanceTo(pts[pts.length-1])<1.2;
@@ -452,7 +453,7 @@ async function loadOSM(){
    const node=junctionNodes.get(key);
    if(node&&node.count>=2&&i<road.length-1){
     const length=segment.reduce((sum,p,j)=>j?sum+p.distanceTo(segment[j-1]):0,0);
-    if(length>=45)trafficPaths.push(segment);
+    if(length>=45){segment.trafficRule=road.trafficRule||{oneway:0,speedLimit:30};trafficPaths.push(segment)}
     segment=[road[i]];
    }
   }
@@ -467,7 +468,7 @@ async function loadOSM(){
   for(const path of roadPaths)for(const p of path){const d=p.x*p.x+p.z*p.z;if(d<nearestD){nearestD=d;nearest=p}}
   if(nearest&&nearestD<180000){car.position.set(nearest.x,0,nearest.z);car.rotation.y=0}
   const usable=trafficPaths.filter(p=>p.length>1&&p.reduce((n,v,i)=>i?n+v.distanceTo(p[i-1]):0,0)>45);
-  for(let i=0;i<Math.min(28,usable.length*2);i++){const path=usable[i%usable.length];const total=path.reduce((n,v,j)=>j?n+v.distanceTo(path[j-1]):0,0);makeTrafficOnPath(path,rand(0,total),i%2?1:-1)}
+  for(let i=0;i<Math.min(28,usable.length*2);i++){const path=usable[i%usable.length];const total=path.reduce((n,v,j)=>j?n+v.distanceTo(path[j-1]):0,0);makeTrafficOnPath(path,rand(0,total),path.trafficRule&&path.trafficRule.oneway?path.trafficRule.oneway:(i%2?1:-1))}
   toast('Załadowano ulice: '+roads+' • budynki: '+blds+' • pojazdy: '+traffic.length);
  }
  // Piesi pojawiają się przy drogach, nie losowo na środku jezdni.
@@ -494,7 +495,8 @@ function update(dt){
  traffic.forEach((t,index)=>{
   const u=t.userData;
   if(u.path){
-   let targetSpeed=(u.baseSpeed||u.speed||7)*(u.turnSlow||1);
+   const roadLimit=(u.path.trafficRule&&u.path.trafficRule.speedLimit)||30;
+   let targetSpeed=Math.min((u.baseSpeed||u.speed||7),roadLimit/3.6)*(u.turnSlow||1);
    let nearest=Infinity;
    for(let j=0;j<traffic.length;j++){
     if(j===index)continue;const other=traffic[j].userData;
