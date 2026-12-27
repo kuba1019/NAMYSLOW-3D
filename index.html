@@ -525,10 +525,14 @@ function update(dt){
    for(let j=0;j<traffic.length;j++){
     if(j===index)continue;const other=traffic[j].userData;
     if(other.path!==u.path||other.direction!==u.direction)continue;
-    let gap=(other.progress-u.progress)*u.direction;
+    // progress rośnie zgodnie z kierunkiem jazdy także dla aut jadących
+    // przeciwnie po tej samej geometrii; nie mnożymy odstępu przez direction.
+    const gap=other.progress-u.progress;
     if(gap>0&&gap<nearest)nearest=gap;
    }
-   if(nearest<13)targetSpeed=Math.min(targetSpeed,Math.max(1.2,(nearest-4)*.55));
+   // Kolejka może całkowicie stanąć. Prędkość zależy od odstępu,
+   // a nie od sztucznego minimum, które wcześniej powodowało dojeżdżanie do zderzaka.
+   if(nearest<17)targetSpeed=Math.min(targetSpeed,Math.max(0,(nearest-5)*.58));
    const carDx=car.position.x-t.position.x,carDz=car.position.z-t.position.z,carDist=Math.hypot(carDx,carDz);
    if(carDist<10){const carAhead=carDx*Math.sin(car.rotation.y)+carDz*Math.cos(car.rotation.y);if(carAhead>0)targetSpeed=Math.min(targetSpeed,Math.max(0,carDist-3)*.65)}
    const headingX=-Math.sin(t.rotation.y),headingZ=-Math.cos(t.rotation.y);
