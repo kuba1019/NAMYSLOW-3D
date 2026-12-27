@@ -113,7 +113,7 @@ addEventListener('keyup',e=>keys[e.code]=false);
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();touch[k]=true};const off=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
 addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){paused=true;$('pause').textContent='Wznów'}});
-try{init()}catch(e){console.error(e);$('loading').innerHTML='<span>Nie udało się uruchomić grafiki 3D. Odśwież stronę.</span>'}
+try{if(!window.WebGLRenderingContext)throw new Error('WebGL niedostępny');init()}catch(e){console.error('3D init failed:',e);const load=$('loading');if(load)load.style.display='none';try{fallback2D()}catch(err){console.error('Fallback failed:',err);if(load){load.style.display='grid';load.innerHTML='<span>Uruchomienie nie powiodło się. Spróbuj włączyć WebGL w przeglądarce.</span>'}}}
 })();};boot();})();
 </script>
 </body></html>
