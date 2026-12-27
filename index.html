@@ -34,7 +34,7 @@ function init(){
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.NoToneMapping;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xd9edff,0x40513c,2));
  const sun=new THREE.DirectionalLight(0xfff0d7,2.1);sun.position.set(-120,190,90);sun.castShadow=false;scene.add(sun);scene.userData.sun=sun;
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),mats.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),new THREE.MeshBasicMaterial({color:0x66865f}));ground.rotation.x=-Math.PI/2;ground.position.y=-.18;ground.receiveShadow=false;scene.add(ground);
  makeCar();clock=new THREE.Clock();animate();loadOSM();
 }
 function makeCar(){
@@ -78,7 +78,33 @@ async function loadOSM(){
  let roads=0,blds=0;
  for(const el of data.elements||[]){if(!el.geometry||el.geometry.length<2)continue;const pts=el.geometry.map(p=>project(p.lat,p.lon));
  if(el.tags&&el.tags.highway){const type=el.tags.highway;const width=type==='motorway'?12:['primary','secondary','trunk'].includes(type)?9:['tertiary','residential','unclassified'].includes(type)?6:3.5;const grp=new THREE.Group();const material=mat(type==='footway'||type==='path'?0x777e7d:0x303943);for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.2)continue;const seg=new THREE.Mesh(new THREE.BoxGeometry(width,.12,len),material);seg.position.set((a.x+b.x)/2,.02,(a.z+b.z)/2);seg.rotation.y=Math.atan2(dx,dz);seg.receiveShadow=true;grp.add(seg)}scene.add(grp);roads++}
- else if(el.tags&&el.tags.building){const shape=new THREE.Shape();pts.forEach((p,i)=>{const xx=p.x,zz=p.z;i?shape.lineTo(xx,zz):shape.moveTo(xx,zz)});shape.closePath();const levels=Number(el.tags['building:levels']||0);const taggedHeight=parseFloat(String(el.tags.height||'').replace('m',''));const h=Number.isFinite(taggedHeight)&&taggedHeight>2?Math.min(taggedHeight,65):(levels>0?Math.min(levels*3.1,65):rand(7,16));const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);const mesh=new THREE.Mesh(geo,mat([0xcabda9,0xd7d0c3,0xb8c3c4,0xb8a998][blds%4]));mesh.castShadow=false;mesh.receiveShadow=false;scene.add(mesh);blds++}
+ else if(el.tags&&el.tags.building){
+  // Oczyszczenie obrysu OSM: błędne/zdublowane punkty powodowały samoprzecinające się dachy.
+  const clean=[];
+  for(const p of pts){if(!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;const prev=clean[clean.length-1];if(!prev||Math.hypot(p.x-prev.x,p.z-prev.z)>.35)clean.push(p)}
+  if(clean.length>2&&Math.hypot(clean[0].x-clean[clean.length-1].x,clean[0].z-clean[clean.length-1].z)<.35)clean.pop();
+  if(clean.length<3)continue;
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,area=0;
+  for(let i=0;i<clean.length;i++){const a=clean[i],b=clean[(i+1)%clean.length];minX=Math.min(minX,a.x);maxX=Math.max(maxX,a.x);minZ=Math.min(minZ,a.z);maxZ=Math.max(maxZ,a.z);area+=a.x*b.z-b.x*a.z}
+  const width=maxX-minX,depth=maxZ-minZ,areaAbs=Math.abs(area*.5);
+  // Pomijamy wadliwe obrysy oraz relacje/obiekty o nienaturalnych rozmiarach.
+  if(width<2||depth<2||width>180||depth>180||areaAbs<8||areaAbs>18000)continue;
+  const shape=new THREE.Shape();
+  clean.forEach((p,i)=>i?shape.lineTo(p.x,p.z):shape.moveTo(p.x,p.z));
+  shape.closePath();
+  const levels=Number(el.tags['building:levels']||0);
+  const taggedHeight=parseFloat(String(el.tags.height||'').replace(/[^0-9.]/g,''));
+  const h=Number.isFinite(taggedHeight)&&taggedHeight>2?Math.min(taggedHeight,55):(levels>0?Math.min(levels*3.0,55):9);
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:1,steps:1});
+  // Ważne: +PI/2 ustawia oś wyciągania w górę (+Y), a nie pod ziemię.
+  geo.rotateX(Math.PI/2);
+  geo.computeVertexNormals();
+  const material=new THREE.MeshStandardMaterial({color:[0xcabda9,0xd7d0c3,0xb8c3c4,0xb8a998][blds%4],roughness:.92,metalness:0});
+  const mesh=new THREE.Mesh(geo,material);
+  mesh.position.y=.03;
+  mesh.castShadow=false;mesh.receiveShadow=false;
+  scene.add(mesh);blds++;
+ }
  }
  osmRoads=roads;$('loading').style.display='none';if(roads===0){makeFallbackCity();$('hint').textContent='Brak dróg w danych mapy — uruchomiono miasto zastępcze.'}if(roads>0){$('worldLabel').textContent='NAMYSŁÓW • MAPA OPENSTREETMAP';$('hint').textContent='Mapa miasta pobrana z OpenStreetMap. Użyj gazu i skrętu, aby ruszyć.';toast('Załadowano ulice: '+roads+' • budynki: '+blds)}
  for(let i=0;i<18;i++)makePerson(rand(-130,130),rand(-130,130));
