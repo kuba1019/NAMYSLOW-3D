@@ -73,7 +73,7 @@ async function loadOSM(){
    const width=roadWidth(t.highway),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
    if(!walkway)roads.push({coords,width,type:t.highway});
    const roadPositions=coords.map(p=>world(p.x,p.y,.16));
-   batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.ROUNDED},properties:{street:t.name||'',type:t.highway}});
+   batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.ROUNDED},properties:{street:t.name||'',type:t.highway}}));
    if(!walkway&&coords.length>1&&osmRoads<=300){
     const left=[],right=[];
     for(let j=0;j<coords.length;j++){const prev=coords[Math.max(0,j-1)],next=coords[Math.min(coords.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;left.push(world(coords[j].x+nx*(width/2+1.15),coords[j].y+ny*(width/2+1.15),.19));right.push(world(coords[j].x-nx*(width/2+1.15),coords[j].y-ny*(width/2+1.15),.19));}
