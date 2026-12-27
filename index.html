@@ -187,7 +187,7 @@ async function loadOSM(){
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
  if(!data){makeFallbackCity();makeRain();worldReady=true;$('loading').style.display='none';$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
- let roads=0,blds=0;const junctionNodes=new Map(),crossingNodes=[];
+ let roads=0,blds=0;const junctionNodes=new Map(),crossingNodes=[],namedStreetLabels=new Set();
  for(const el of data.elements||[]){
   if(el.type==='node'&&el.tags&&el.lat!=null&&el.lon!=null){
    const p=project(el.lat,el.lon);
@@ -278,7 +278,14 @@ async function loadOSM(){
    const crown=new THREE.Mesh(new THREE.SphereGeometry(.85,8,7),mats.tree);crown.position.y=1.55;centerTree.add(crown);scene.add(centerTree);
   }
  }
- scene.add(grp);if(!walk&&pts.length>1){pts.roadWidth=width;let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}pts.trafficRule={oneway:el.tags.oneway==='yes'||el.tags.junction==='roundabout'?1:el.tags.oneway==='-1'?-1:0,speedLimit:lim};roadPaths.push(pts);for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
+ scene.add(grp);
+ // Ograniczona liczba nazw ulic w terenie, aby nie przeciążać widoku etykietami.
+ if(!walk&&el.tags.name&&namedStreetLabels.size<22&&!namedStreetLabels.has(String(el.tags.name))&&['primary','secondary','tertiary','residential','living_street'].includes(type)){
+  namedStreetLabels.add(String(el.tags.name));
+  const mid=pts[Math.floor((pts.length-1)/2)];
+  if(mid)makePlaceLabel(mid.x,2.6,mid.z,String(el.tags.name));
+ }
+ if(!walk&&pts.length>1){pts.roadWidth=width;let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}pts.trafficRule={oneway:el.tags.oneway==='yes'||el.tags.junction==='roundabout'?1:el.tags.oneway==='-1'?-1:0,speedLimit:lim};roadPaths.push(pts);for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
  else if(el.tags&&(el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
   // Rzeczywiste obszary zieleni i wody z OSM jako powierzchnie terenu.
   const closed=pts.length>=4&&pts[0].distanceTo(pts[pts.length-1])<1.2;
