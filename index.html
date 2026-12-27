@@ -121,7 +121,7 @@ function continueTrafficRoute(g){
  const ix=inX/inLen,iz=inZ/inLen,candidates=[];
  for(const path of trafficPaths){
   if(path===oldPath||path.length<2)continue;
-  const length=path.reduce((n,p,i)=>i?n+p.distanceTo(p[i-1]):0,0);
+  const length=path.reduce((n,p,i)=>i?n+p.distanceTo(path[i-1]):0,0);
   if(length<45)continue;
   const start=path[0],end=path[path.length-1],ds=endpoint.distanceTo(start),de=endpoint.distanceTo(end);
   const rule=path.trafficRule||{oneway:0};
