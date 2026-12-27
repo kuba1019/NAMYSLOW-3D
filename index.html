@@ -97,7 +97,7 @@ function placeTrafficOnPath(g){const u=g.userData;if(!u.path)return;let d=((u.pr
 function makePerson(x,z){const g=new THREE.Group();const torso=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.9,7),mat(0x345c89));torso.position.y=1.05;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),mat(0xd7ad8a));head.position.y=1.65;g.add(head);g.position.set(x,0,z);g.userData={phase:rand(0,6),origin:new THREE.Vector3(x,0,z)};scene.add(g);people.push(g)}
 function project(lat,lon){const x=(lon-origin.lon)*Math.cos(origin.lat*Math.PI/180)*scale,z=-(lat-origin.lat)*scale;return new THREE.Vector3(x,0,z)}
 async function loadOSM(){
- const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:18];(way["highway"]('+bbox+');way["building"]('+bbox+'););out geom;';
+ const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:18];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+'););out geom;';
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
  if(!data){makeFallbackCity();$('loading').style.display='none';$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
@@ -133,6 +133,7 @@ async function loadOSM(){
   scene.add(mesh);if(el.tags.name)makePlaceLabel((minX+maxX)/2,h+2.7,(minZ+maxZ)/2,el.tags.name);blds++;
  }else if(el.tags&&(el.tags.historic||el.tags.tourism||el.tags.amenity==='place_of_worship')&&el.tags.name){
   const p=pts[Math.floor(pts.length/2)];makePlaceLabel(p.x,7,p.z,el.tags.name);
+ }
  }
  osmRoads=roads;$('loading').style.display='none';if(roads===0){makeFallbackCity();$('hint').textContent='Brak dróg w danych mapy — uruchomiono miasto zastępcze.'}if(roads>0){
   $('worldLabel').textContent='NAMYSŁÓW • MAPA OPENSTREETMAP';
