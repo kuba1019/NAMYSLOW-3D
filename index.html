@@ -21,7 +21,7 @@
 <div id="controls"><div class="steer"><button class="control small" data-key="left">◀</button><button class="control small" data-key="right">▶</button></div><div class="pedals"><button class="control gas" data-key="gas">▲</button><button class="control brake" data-key="brake">▼</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js';this.onerror=function(){this.onerror=null;this.src='https://unpkg.com/three@0.152.2/build/three.min.js'}"></script>
 <script>
-(()=>{'use strict';
+(()=>{const boot=()=>{if(!window.THREE){setTimeout(boot,150);return;} (()=>{'use strict';
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
 let scene,camera,renderer,car,carBody,frontLights=[],traffic=[],people=[],buildings=[],roadLines=[],streetLights=[],keys={},touch={},running=false,paused=false,night=false,wet=false,cameraMode=0,headlights=false,clock,last=0,speed=0,steer=0,worldReady=false,osmRoads=0;
 const origin={lat:51.0755,lon:17.7220},scale=8500;
@@ -114,6 +114,6 @@ document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const 
 addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){paused=true;$('pause').textContent='Wznów'}});
 try{init()}catch(e){console.error(e);$('loading').innerHTML='<span>Nie udało się uruchomić grafiki 3D. Odśwież stronę.</span>'}
-})();
+})();};boot();})();
 </script>
 </body></html>
