@@ -165,6 +165,22 @@ async function loadOSM(){
    sinceLamp=(sinceLamp+len)%48;
   }
  }
+ // Wyspa środkowa ronda na podstawie geometrii drogi oznaczonej junction=roundabout.
+ if(!walk&&String(el.tags.junction||'')==='roundabout'&&pts.length>=5){
+  const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length,cz=pts.reduce((s,p)=>s+p.z,0)/pts.length;
+  const rx=Math.max(...pts.map(p=>Math.abs(p.x-cx))),rz=Math.max(...pts.map(p=>Math.abs(p.z-cz)));
+  const outer=(rx+rz)*.5;
+  const islandRadius=outer-width*.95;
+  if(Number.isFinite(islandRadius)&&islandRadius>=2.2&&islandRadius<=24){
+   const island=new THREE.Mesh(new THREE.CircleGeometry(islandRadius,32),new THREE.MeshStandardMaterial({color:0x527b4c,roughness:.98,side:THREE.DoubleSide}));
+   island.rotation.x=-Math.PI/2;island.position.set(cx,.105,cz);scene.add(island);
+   const curbRing=new THREE.Mesh(new THREE.TorusGeometry(islandRadius,.16,6,40),new THREE.MeshStandardMaterial({color:0xb8b8ad,roughness:.9}));
+   curbRing.rotation.x=Math.PI/2;curbRing.position.set(cx,.19,cz);scene.add(curbRing);
+   const centerTree=new THREE.Group();centerTree.position.set(cx,0,cz);
+   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.18,1.15,7),mats.trunk);trunk.position.y=.58;centerTree.add(trunk);
+   const crown=new THREE.Mesh(new THREE.SphereGeometry(.85,8,7),mats.tree);crown.position.y=1.55;centerTree.add(crown);scene.add(centerTree);
+  }
+ }
  scene.add(grp);if(!walk&&pts.length>1){roadPaths.push(pts);let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
  else if(el.tags&&(el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
   // Rzeczywiste obszary zieleni i wody z OSM jako powierzchnie terenu.
