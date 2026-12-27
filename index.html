@@ -164,7 +164,7 @@ function placeTrafficOnPath(g){
  // Kierunek auta wynika z krótkiego odcinka przed nim, co wygładza obrót na łukach.
  g.rotation.y=Math.atan2(-dx*dir,-dz*dir);
 }
-function makePerson(x,z){const g=new THREE.Group();const torso=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.9,7),mat(0x345c89));torso.position.y=1.05;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),mat(0xd7ad8a));head.position.y=1.65;g.add(head);g.position.set(x,0,z);g.userData={phase:rand(0,6),origin:new THREE.Vector3(x,0,z)};scene.add(g);people.push(g)}
+function makePerson(x,z){const g=new THREE.Group();const skin=mat([0xd7ad8a,0xb98261,0xe0b99a][Math.floor(rand(0,3))]),cloth=mat([0x345c89,0x8c3d35,0x426b4c,0x4e4b70,0x6a6255][Math.floor(rand(0,5))]),trousers=mat([0x303b4b,0x44464a,0x292d32][Math.floor(rand(0,3))]),shoe=mat(0x202326);const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,7),cloth);torso.position.y=1.08;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),skin);head.position.y=1.68;g.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.195,9,6,0,Math.PI*2,0,Math.PI*.48),mat(0x39302b));hair.position.y=1.75;g.add(hair);const limbs=[];for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.29,1.35,0);const armMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.43,3,6),cloth);armMesh.position.y=-.28;arm.add(armMesh);const hand=new THREE.Mesh(new THREE.SphereGeometry(.075,7,6),skin);hand.position.y=-.56;arm.add(hand);g.add(arm);limbs.push(arm);const leg=new THREE.Group();leg.position.set(side*.13,.78,0);const legMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.43,3,6),trousers);legMesh.position.y=-.29;leg.add(legMesh);const foot=new THREE.Mesh(new THREE.BoxGeometry(.17,.11,.29),shoe);foot.position.set(0,-.57,-.07);leg.add(foot);g.add(leg);limbs.push(leg)}g.position.set(x,0,z);g.userData={phase:rand(0,6),origin:new THREE.Vector3(x,0,z),limbs};scene.add(g);people.push(g)}
 function project(lat,lon){const x=(lon-origin.lon)*Math.cos(origin.lat*Math.PI/180)*scale,z=-(lat-origin.lat)*scale;return new THREE.Vector3(x,0,z)}
 function makeTrafficSignal(x,z){
  const poleMat=mat(0x343b40,.72,.25),caseMat=mat(0x20262b,.48,.2);
@@ -623,7 +623,7 @@ function update(dt){
    if(Math.abs(t.position.z)>250)t.position.z=-Math.sign(t.position.z)*240;
   }
  });
- people.forEach(p=>{p.userData.phase+=dt;p.position.x=p.userData.origin.x+Math.sin(p.userData.phase*.4)*1.8;p.position.z=p.userData.origin.z+Math.cos(p.userData.phase*.4)*1.8});
+ people.forEach(p=>{p.userData.phase+=dt;const phase=p.userData.phase*2.7;p.position.x=p.userData.origin.x+Math.sin(p.userData.phase*.4)*1.8;p.position.z=p.userData.origin.z+Math.cos(p.userData.phase*.4)*1.8;p.position.y=.035+Math.abs(Math.sin(phase*2))*.025;p.userData.limbs.forEach((limb,i)=>{const swing=Math.sin(phase+(i%2?Math.PI:0))*(i<2?.34:.48);limb.rotation.x=swing})});
  const target=new THREE.Vector3(car.position.x+Math.sin(car.rotation.y)* (cameraMode===1?2:0),cameraMode===1?2.8:cameraMode===2?15:7,car.position.z+Math.cos(car.rotation.y)*(cameraMode===1?7:cameraMode===2?18:13));
  target.x+=(Math.random()-.5)*impactShake;target.y+=(Math.random()-.5)*impactShake*.65;camera.position.lerp(target,1-Math.exp(-dt*4));camera.lookAt(car.position.x,car.position.y+(cameraMode===2?0:1.2),car.position.z);
  $('speed').textContent=Math.round(Math.abs(speed));$('gear').textContent=speed>1?'D • JAZDA':speed< -1?'R • COFANIE':'P • POSTÓJ';
