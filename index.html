@@ -1,22 +1,119 @@
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#101820"><title>Namysłów 3D</title>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101820"><meta name="description" content="Namysłów 3D — mobilny symulator jazdy po mieście">
+<title>Namysłów 3D — Symulator jazdy</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bbbd0;color:white;font:16px system-ui}canvas{display:block}#menu{position:fixed;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(ellipse,#314b5d,#101820)}h1{margin:0;font-size:42px}p{max-width:500px;color:#d4e0e8}.btn{padding:14px 22px;border:1px solid #ffffff66;border-radius:12px;background:#1677d2;color:white;font-weight:700;font-size:16px}#hud{display:none;position:fixed;inset:0;pointer-events:none}.panel{position:absolute;top:12px;left:12px;padding:10px 14px;border-radius:10px;background:#07121dcc}#speed{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);font-size:28px;font-weight:800;text-shadow:0 2px 5px #000}#controls{position:absolute;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;pointer-events:auto}.cluster{display:flex;gap:8px}.drive{width:64px;height:64px;border:1px solid #fff8;border-radius:15px;background:#07121dcc;color:white;font-size:24px;touch-action:none}#tools{position:absolute;right:12px;top:12px;display:flex;gap:6px;pointer-events:auto}#tools button{background:#07121dcc;color:white;border:1px solid #fff7;border-radius:9px;padding:9px}
-</style></head><body>
-<div id="menu"><h1>Namysłów 3D</h1><p>Symulator jazdy po mieście. Sterowanie klawiaturą WASD / strzałkami lub przyciskami ekranowymi. Wymagane połączenie z internetem.</p><button class="btn" id="start">WJEDŹ DO NAMYSŁOWA</button><small id="status">Ładowanie silnika 3D…</small></div>
-<div id="hud"><div class="panel">NAMYSŁÓW • SYMULATOR 3D</div><div id="tools"><button id="camera">Kamera</button><button id="weather">Dzień / noc</button><button id="back">Menu</button></div><div id="speed">0 km/h</div><div id="controls"><div class="cluster"><button class="drive" data-k="left">◀</button><button class="drive" data-k="right">▶</button></div><div class="cluster"><button class="drive" data-k="brake">▼</button><button class="drive" data-k="gas">▲</button></div></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
-(()=>{const $=s=>document.querySelector(s);let scene,camera,renderer,car,run=false,night=false,view=0,last=0;const k={gas:false,brake:false,left:false,right:false};let speed=0,heading=0,x=0,z=0;
-function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.9})}
-function box(w,h,d,c,X,Y,Z){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));o.position.set(X,Y,Z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
-function build(){scene=new THREE.Scene();scene.background=new THREE.Color('#a9c8df');scene.fog=new THREE.Fog('#a9c8df',180,850);scene.add(new THREE.HemisphereLight(0xffffff,0x59636b,1.1));let sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-100,180,90);sun.castShadow=true;scene.add(sun);let ground=box(1400,1,1400,'#73836e',0,-.6,0);
-for(let i=-6;i<=6;i++){box(8,.12,1200,'#343a40',i*65,.05,0);box(1200,.12,8,'#343a40',0,.05,i*65)}
-for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++){if(Math.abs(a)%2===0&&Math.abs(b)%2===0)continue;let w=22+(Math.abs(a*7+b*11)%18),d=22+(Math.abs(a*13-b*5)%18),h=10+(Math.abs(a*9+b*3)%38);box(w,h,d,['#d7c8ad','#c9b8a0','#b9a58f','#d9d3c7'][Math.abs(a+b)%4],a*65+28,h/2,b*65+28)}
-car=new THREE.Group();box(2,.65,4.2,'#e7edf1',0,.7,0).parent.remove;let body=new THREE.Mesh(new THREE.BoxGeometry(2,.65,4.2),mat('#e7edf1'));body.position.y=.7;car.add(body);let cab=new THREE.Mesh(new THREE.BoxGeometry(1.7,.7,2),mat('#253d50'));cab.position.set(0,1.3,-.25);car.add(cab);scene.add(car);camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1800);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)})}
-function frame(t){if(!run)return;requestAnimationFrame(frame);let dt=Math.min(.04,(t-last)/1000||.016);last=t;speed+=(k.gas?12:0)*dt;if(k.brake)speed-=22*dt;else if(!k.gas)speed*=Math.pow(.985,dt*60);speed=THREE.MathUtils.clamp(speed,-6,32);heading+=((k.left?1:0)-(k.right?1:0))*1.6*dt*Math.max(.2,Math.abs(speed)/7)*Math.sign(speed||1);x+=Math.sin(heading)*speed*dt;z+=Math.cos(heading)*speed*dt;car.position.set(x,0,z);car.rotation.y=heading;let dist=view===0?12:20,height=view===0?5:9;camera.position.lerp(new THREE.Vector3(x-Math.sin(heading)*dist,height,z-Math.cos(heading)*dist),.12);camera.lookAt(x,1,z);$('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';renderer.render(scene,camera)}
-$('#start').onclick=()=>{try{if(!scene)build();$('#menu').style.display='none';$('#hud').style.display='block';run=true;last=performance.now();requestAnimationFrame(frame)}catch(e){$('#status').textContent='Błąd silnika 3D: '+e.message}};
-$('#back').onclick=()=>{run=false;$('#hud').style.display='none';$('#menu').style.display='grid';if(renderer){renderer.domElement.remove();renderer.dispose();renderer=null;scene=null}};
-$('#camera').onclick=()=>view=(view+1)%2;$('#weather').onclick=()=>{night=!night;scene.background.set(night?'#101a2d':'#a9c8df');scene.fog.color.set(night?'#101a2d':'#a9c8df');scene.traverse(o=>{if(o.isHemisphereLight)o.intensity=night?.25:1.1;if(o.isDirectionalLight)o.intensity=night?.15:2})};
-const map={ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};addEventListener('keydown',e=>{if(map[e.key]){k[map[e.key]]=true;e.preventDefault()}});addEventListener('keyup',e=>{if(map[e.key])k[map[e.key]]=false});document.querySelectorAll('[data-k]').forEach(b=>{let key=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();k[key]=true};['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>k[key]=false))});
+:root{--glass:rgba(9,18,28,.82);--line:rgba(255,255,255,.18);--blue:#43b9ff}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bbbd0;color:#fff;font:14px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;z-index:4}.panel{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px);border-radius:14px;box-shadow:0 8px 28px #0005}.top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.brand{padding:9px 12px;font-weight:800;letter-spacing:.5px}.brand small{display:block;color:#a8c8dd;font-size:10px;font-weight:500}.stats{padding:8px 12px;text-align:right;min-width:112px}.speed{font-size:27px;font-weight:800;line-height:1}.speed small{font-size:10px;color:#b8cbd8}.status{font-size:10px;color:#a9c7d9;margin-top:3px}.tools{position:absolute;right:10px;top:88px;display:grid;gap:7px;pointer-events:auto}.tool{border:1px solid var(--line);background:var(--glass);color:white;border-radius:11px;padding:10px 12px;font-weight:650}.tool:active,.control:active{background:#176c9c}.bottom{position:absolute;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:7px;align-items:end}.hint{padding:8px 10px;color:#d4e4ee;font-size:11px;max-width:210px}.minimap{position:absolute;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:13px;border:1px solid var(--line);background:#08131dcc;overflow:hidden}.minimap canvas{width:100%;height:100%}#controls{position:fixed;inset:0;z-index:5;pointer-events:none}.steer{position:absolute;left:15px;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:10px;pointer-events:auto}.pedals{position:absolute;right:15px;bottom:calc(24px + env(safe-area-inset-bottom));display:grid;gap:9px;pointer-events:auto}.control{width:62px;height:62px;border-radius:50%;border:1px solid #ffffff55;background:#071522bb;color:white;font-size:22px;font-weight:800;backdrop-filter:blur(8px);touch-action:none}.control.gas{background:#087d59d9}.control.brake{background:#9e342ed9}.control.small{width:54px;height:54px}#menu{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:linear-gradient(140deg,#071421ed,#102f48e8);padding:22px}#menu .box{width:min(440px,100%);padding:25px;text-align:center}h1{font-size:clamp(28px,7vw,42px);margin:0 0 5px}#menu p{color:#bfd2df;line-height:1.5}.primary{border:0;border-radius:12px;padding:14px 22px;background:linear-gradient(110deg,#168dd0,#22b6a2);color:white;font-size:16px;font-weight:800;width:100%;margin-top:12px}.secondary{border:1px solid #ffffff44;background:#ffffff12;color:white;border-radius:10px;padding:11px;margin-top:9px;width:100%}.note{font-size:11px;color:#9eb5c5!important}#toast{position:fixed;z-index:8;top:78px;left:50%;transform:translateX(-50%);background:#06131de8;border:1px solid #ffffff33;border-radius:10px;padding:9px 13px;opacity:0;transition:opacity .2s;pointer-events:none}#loading{position:absolute;inset:0;display:grid;place-items:center;color:#102334;background:#9bbbd0;font-weight:700;z-index:1}#loading span{background:#ffffffb8;padding:12px 17px;border-radius:12px}@media(min-width:800px){.minimap{width:160px;height:160px}.steer{left:28px}.pedals{right:28px}.control{width:70px;height:70px}}
+</style>
+</head>
+<body>
+<div id="loading"><span>Ładowanie miasta Namysłów…</span></div>
+<div id="menu"><div class="box panel"><h1>NAMYSŁÓW 3D</h1><p>Otwarty symulator jazdy po mieście. Wsiądź za kierownicę, poznawaj ulice i sprawdzaj warunki na drodze.</p><button class="primary" id="start">ROZPOCZNIJ JAZDĘ</button><button class="secondary" id="demo">Tryb demonstracyjny</button><p class="note">Sterowanie: WASD / strzałki · spacja — hamulec · C — kamera · L — światła · N — dzień/noc</p></div></div>
+<div id="toast"></div>
+<div id="hud">
+ <div class="top"><div class="brand panel">NAMYSŁÓW 3D<small id="worldLabel">MIASTO • TRYB JAZDY</small></div><div class="stats panel"><div class="speed"><span id="speed">0</span> <small>km/h</small></div><div class="status" id="gear">P • POSTÓJ</div></div></div>
+ <div class="tools"><button class="tool" id="camera">Kamera</button><button class="tool" id="lights">Światła</button><button class="tool" id="weather">Pogoda: sucho</button><button class="tool" id="cycle">Dzień / noc</button><button class="tool" id="pause">Pauza</button></div>
+ <div class="bottom"><div class="hint panel" id="hint">Wczytywanie ulic i budynków…</div></div>
+ <div class="minimap"><canvas id="map" width="240" height="240"></canvas></div>
+</div>
+<div id="controls"><div class="steer"><button class="control small" data-key="left">◀</button><button class="control small" data-key="right">▶</button></div><div class="pedals"><button class="control gas" data-key="gas">▲</button><button class="control brake" data-key="brake">▼</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
+let scene,camera,renderer,car,carBody,frontLights=[],traffic=[],people=[],buildings=[],roadLines=[],streetLights=[],keys={},touch={},running=false,paused=false,night=false,wet=false,cameraMode=0,headlights=false,clock,last=0,speed=0,steer=0,worldReady=false,osmRoads=0;
+const origin={lat:51.0755,lon:17.7220},scale=8500;
+function toast(s){const e=$('toast');e.textContent=s;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,1900)}
+function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
+const mats={road:mat(0x303943),side:mat(0xb7b9b5),grass:mat(0x537d55),white:mat(0xe8e8dc),yellow:mat(0xf4cb54),glass:mat(0x6f9baa,.35,.3),car:mat(0x167ec0,.32,.45),dark:mat(0x18232c),lamp:mat(0xffe6a3,.25),tree:mat(0x28633e),trunk:mat(0x60452e)};
+function init(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbbd0);scene.fog=new THREE.Fog(0x9bbbd0,260,950);
+ camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,2200);
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xd9edff,0x40513c,2));
+ const sun=new THREE.DirectionalLight(0xfff0d7,2.1);sun.position.set(-120,190,90);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-250;sun.shadow.camera.right=250;sun.shadow.camera.top=250;sun.shadow.camera.bottom=-250;scene.add(sun);scene.userData.sun=sun;
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),mats.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+ makeCar();makeFallbackCity();clock=new THREE.Clock();$('loading').style.display='none';animate();loadOSM();
+}
+function makeCar(){
+ car=new THREE.Group();carBody=new THREE.Group();car.add(carBody);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(2.05,.62,4.35),mats.car);base.position.y=.78;base.castShadow=true;carBody.add(base);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.62,.76,2.15),mats.glass);cabin.position.set(0,1.43,-.25);cabin.castShadow=true;carBody.add(cabin);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(1.58,.12,1.7),mat(0x1d3545,.5));roof.position.set(0,1.84,-.22);carBody.add(roof);
+ for(const x of [-.78,.78])for(const z of [-1.4,1.4]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.2,16),mats.dark);w.rotation.z=Math.PI/2;w.position.set(x,.47,z);car.add(w)}
+ for(const x of [-.68,.68]){const l=new THREE.Mesh(new THREE.BoxGeometry(.38,.2,.08),mat(0xfff3cf,.2));l.position.set(x,.88,-2.2);carBody.add(l);frontLights.push(l)}
+ car.position.set(0,0,0);scene.add(car);
+}
+function box(w,h,d,x,y,z,material,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function makeBuilding(x,z,w,d,h,seed=0){
+ const colors=[0xc9bca6,0xd7d0c3,0xb7c2c5,0xc6b5a2,0xe0d6c5,0xaab7b2,0xd2c7b9];const m=mat(colors[seed%colors.length]);
+ const b=new THREE.Group();b.position.set(x,0,z);box(w,h,d,0,h/2,0,m,b);
+ const roof=box(w+.12,.18,d+.12,0,h+.08,0,mat(seed%3===0?0x55585a:0x5c5148),b);
+ const floors=Math.max(1,Math.floor(h/2.7)),cols=Math.max(2,Math.floor(w/2.1));
+ for(let f=0;f<floors;f++)for(let c=0;c<cols;c++)for(const side of [-1,1]){
+ const win=box(Math.min(.75,w/(cols+1)*.52),.95,.055, -w/2+(c+1)*w/(cols+1),1.2+f*2.7,side*(d/2+.03),mats.glass,b);
+ }
+ for(let f=0;f<floors;f++)for(let c=0;c<Math.max(1,Math.floor(d/2.3));c++)for(const side of [-1,1])box(.055,.9,Math.min(.7,d/3),side*(w/2+.03),1.2+f*2.7,-d/2+(c+1)*d/(Math.floor(d/2.3)+1),mats.glass,b);
+ scene.add(b);buildings.push(b);return b;
+}
+function makeRoad(x,z,w,d,rotation=0){const g=new THREE.Group();g.position.set(x,.015,z);g.rotation.y=rotation;const r=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),mats.road);r.receiveShadow=true;g.add(r);
+ const edge=new THREE.Mesh(new THREE.BoxGeometry(w,.17,.35),mats.side);edge.position.z=d/2+.17;g.add(edge);const edge2=edge.clone();edge2.position.z=-d/2-.17;g.add(edge2);
+ for(let p=-w/2+3;p<w/2-1;p+=8){const dash=new THREE.Mesh(new THREE.BoxGeometry(3,.025,.13),mats.yellow);dash.position.set(p,.085,0);g.add(dash)}scene.add(g);return g}
+function tree(x,z){const g=new THREE.Group();g.position.set(x,0,z);const tr=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,1.8,7),mats.trunk);tr.position.y=.9;g.add(tr);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry(1.05-i*.13,2.1,8),mats.tree);crown.position.y=2+i*.65;g.add(crown)}scene.add(g)}
+function makeFallbackCity(){
+ for(let i=-5;i<=5;i++){makeRoad(i*42,0,13,520,0);makeRoad(0,i*42,520,13,0)}
+ let seed=1;for(let x=-5;x<=5;x++)for(let z=-5;z<=5;z++){if(Math.abs(x)<1&&Math.abs(z)<1)continue;const cx=x*42+21,cz=z*42+21;makeBuilding(cx,cz,rand(12,23),rand(12,22),rand(7,28),seed++);if(seed%3===0)tree(cx+14,cz+12)}
+ for(let i=0;i<30;i++){const a=rand(-210,210),b=rand(-210,210);makeTraffic(a,b)}
+}
+function makeTraffic(x,z){const g=new THREE.Group();const color=[0xb83c36,0xe1e1e1,0x303c4d,0xc9a33b,0x47815f][Math.floor(rand(0,5))];const body=box(1.8,.65,3.8,0,.7,0,mat(color,.4),g);const cab=box(1.5,.7,1.8,0,1.28,-.15,mats.glass,g);g.position.set(x,0,z);g.userData={angle:Math.random()<.5?0:Math.PI/2,phase:rand(0,Math.PI*2),speed:rand(3,8)};scene.add(g);traffic.push(g)}
+function makePerson(x,z){const g=new THREE.Group();const torso=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.9,7),mat(0x345c89));torso.position.y=1.05;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),mat(0xd7ad8a));head.position.y=1.65;g.add(head);g.position.set(x,0,z);g.userData={phase:rand(0,6),origin:new THREE.Vector3(x,0,z)};scene.add(g);people.push(g)}
+function project(lat,lon){const x=(lon-origin.lon)*Math.cos(origin.lat*Math.PI/180)*scale,z=-(lat-origin.lat)*scale;return new THREE.Vector3(x,0,z)}
+async function loadOSM(){
+ const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:18];(way["highway"]('+bbox+');way["building"]('+bbox+'););out geom;';
+ const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+ let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
+ if(!data){$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
+ let roads=0,blds=0;
+ for(const el of data.elements||[]){if(!el.geometry||el.geometry.length<2)continue;const pts=el.geometry.map(p=>project(p.lat,p.lon));
+ if(el.tags&&el.tags.highway){const type=el.tags.highway;const width=type==='motorway'?12:['primary','secondary','trunk'].includes(type)?9:['tertiary','residential','unclassified'].includes(type)?6:3.5;const grp=new THREE.Group();const material=mat(type==='footway'||type==='path'?0x777e7d:0x303943);for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.2)continue;const seg=new THREE.Mesh(new THREE.BoxGeometry(width,.12,len),material);seg.position.set((a.x+b.x)/2,.02,(a.z+b.z)/2);seg.rotation.y=Math.atan2(dx,dz);seg.receiveShadow=true;grp.add(seg)}scene.add(grp);roads++}
+ else if(el.tags&&el.tags.building){const shape=new THREE.Shape();pts.forEach((p,i)=>{const xx=p.x,zz=p.z;i?shape.lineTo(xx,zz):shape.moveTo(xx,zz)});shape.closePath();const h=rand(5,20);const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});geo.rotateX(-Math.PI/2);const mesh=new THREE.Mesh(geo,mat([0xcabda9,0xd7d0c3,0xb8c3c4,0xb8a998][blds%4]));mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);blds++}
+ }
+ osmRoads=roads;if(roads>0){$('worldLabel').textContent='NAMYSŁÓW • MAPA OPENSTREETMAP';$('hint').textContent='Mapa miasta pobrana z OpenStreetMap. Użyj gazu i skrętu, aby ruszyć.';toast('Załadowano ulice: '+roads+' • budynki: '+blds)}
+ for(let i=0;i<18;i++)makePerson(rand(-130,130),rand(-130,130));
+ worldReady=true;
+}
+function input(k){return !!(keys[k]||touch[k])}
+function update(dt){
+ if(!running||paused)return;
+ const gas=input('gas')||keys.ArrowUp||keys.KeyW,brake=input('brake')||keys.ArrowDown||keys.KeyS,left=input('left')||keys.ArrowLeft||keys.KeyA,right=input('right')||keys.ArrowRight||keys.KeyD;
+ if(gas)speed+=15*dt;else speed-=3.5*dt;if(brake)speed-=27*dt;speed=clamp(speed,-8,70);
+ const steerInput=(right?1:0)-(left?1:0);steer+=(steerInput-steer)*Math.min(1,dt*5);
+ car.rotation.y-=steer*dt*(.45+Math.abs(speed)*.012);const forward=new THREE.Vector3(-Math.sin(car.rotation.y),0,-Math.cos(car.rotation.y));car.position.addScaledVector(forward,speed*dt/3.6);car.position.x=clamp(car.position.x,-600,600);car.position.z=clamp(car.position.z,-600,600);
+ traffic.forEach(t=>{const a=t.userData.angle;t.position.x+=Math.sin(a)*t.userData.speed*dt;t.position.z+=Math.cos(a)*t.userData.speed*dt;if(Math.abs(t.position.x)>250)t.position.x=-Math.sign(t.position.x)*240;if(Math.abs(t.position.z)>250)t.position.z=-Math.sign(t.position.z)*240});
+ people.forEach(p=>{p.userData.phase+=dt;p.position.x=p.userData.origin.x+Math.sin(p.userData.phase*.4)*1.8;p.position.z=p.userData.origin.z+Math.cos(p.userData.phase*.4)*1.8});
+ const target=new THREE.Vector3(car.position.x+Math.sin(car.rotation.y)* (cameraMode===1?2:0),cameraMode===1?2.8:cameraMode===2?15:7,car.position.z+Math.cos(car.rotation.y)*(cameraMode===1?7:cameraMode===2?18:13));
+ camera.position.lerp(target,1-Math.exp(-dt*4));camera.lookAt(car.position.x,car.position.y+(cameraMode===2?0:1.2),car.position.z);
+ $('speed').textContent=Math.round(Math.abs(speed));$('gear').textContent=speed>1?'D • JAZDA':speed< -1?'R • COFANIE':'P • POSTÓJ';
+ drawMap();
+}
+function drawMap(){const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,240,240);ctx.fillStyle='#142b36';ctx.fillRect(0,0,240,240);ctx.strokeStyle='#657983';ctx.lineWidth=5;for(let i=20;i<240;i+=35){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,240);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(240,i);ctx.stroke()}ctx.fillStyle='#f6d45b';ctx.beginPath();ctx.arc(120+car.position.x*.25,120+car.position.z*.25,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f6d45b';ctx.beginPath();ctx.moveTo(120+car.position.x*.25,120+car.position.z*.25);ctx.lineTo(120+car.position.x*.25-Math.sin(car.rotation.y)*13,120+car.position.z*.25-Math.cos(car.rotation.y)*13);ctx.stroke()}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);if(renderer)renderer.render(scene,camera)}
+function start(){running=true;paused=false;$('menu').style.display='none';$('hint').textContent='Miłej jazdy. Uważaj na zakrętach i obserwuj drogę.';car.position.set(0,0,0);speed=0}
+function setNight(){night=!night;scene.background=new THREE.Color(night?0x071323:0x9bbbd0);scene.fog.color.copy(scene.background);scene.userData.sun.intensity=night?.22:2.1;scene.traverse(o=>{if(o.isMesh&&o.material===mats.lamp)o.material=mat(night?0xffd36a:0xffe6a3)});toast(night?'Tryb nocny':'Tryb dzienny')}
+function setWeather(){wet=!wet;scene.traverse(o=>{if(o.isMesh&&o.material===mats.road)o.material=wet?mat(0x172b3b,.18,.45):mats.road});$('weather').textContent='Pogoda: '+(wet?'mokro':'sucho');toast(wet?'Nawierzchnia mokra':'Nawierzchnia sucha')}
+function setCamera(){cameraMode=(cameraMode+1)%3;toast(['Kamera: za autem','Kamera: zderzak','Kamera: z góry'][cameraMode])}
+function toggleLights(){headlights=!headlights;frontLights.forEach(l=>l.material=mat(headlights?0xffffff:0xfff3cf,.2));toast(headlights?'Światła włączone':'Światła wyłączone')}
+$('start').onclick=start;$('demo').onclick=()=>{start();toast('Tryb demonstracyjny — miasto proceduralne')};
+$('camera').onclick=setCamera;$('lights').onclick=toggleLights;$('cycle').onclick=setNight;$('weather').onclick=setWeather;
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Wznów':'Pauza';toast(paused?'Pauza':'Wznowiono jazdę')};
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='KeyC')setCamera();if(e.code==='KeyL')toggleLights();if(e.code==='KeyN')setNight();if(e.code==='Escape'){$('menu').style.display='grid';running=false}});
+addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();touch[k]=true};const off=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
+addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){paused=true;$('pause').textContent='Wznów'}});
+try{init()}catch(e){console.error(e);$('loading').innerHTML='<span>Nie udało się uruchomić grafiki 3D. Odśwież stronę.</span>'}
 })();
-</script></body></html>
+</script>
+</body></html>
