@@ -442,10 +442,11 @@ async function loadOSM(){
   const glassMat=new THREE.MeshStandardMaterial({color:0x52798b,roughness:.34,metalness:.12});
   const doorGeo=new THREE.BoxGeometry(1.08,2.18,.13);
   const doorMat=new THREE.MeshStandardMaterial({color:0x49382c,roughness:.78});
-  const frameMatrices=[],glassMatrices=[],doorMatrices=[],balconyMatrices=[],railMatrices=[],corniceMatrices=[];
+  const frameMatrices=[],glassMatrices=[],doorMatrices=[],balconyMatrices=[],railMatrices=[],balusterMatrices=[],corniceMatrices=[];
   const shopGlassMatrices=[],shopSignMatrices=[],shopAwningMatrices=[];
   const balconyGeo=new THREE.BoxGeometry(1.55,.13,.72);
   const railGeo=new THREE.BoxGeometry(1.55,.11,.075);
+  const balusterGeo=new THREE.BoxGeometry(.055,.48,.065);
   const corniceGeo=new THREE.BoxGeometry(1,.16,.22);
   const stoneMat=new THREE.MeshStandardMaterial({color:0xb8afa1,roughness:.88});
   const railMat=new THREE.MeshStandardMaterial({color:0x343b40,roughness:.62,metalness:.28});
@@ -488,6 +489,13 @@ async function loadOSM(){
        dummy.position.set(px+sx*.34,wy-.12,pz+sz*.34);
        dummy.rotation.set(0,outwardYaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
        railMatrices.push(dummy.matrix.clone());
+       // Pionowe szczeble balustrady – rozmieszczone równomiernie na szerokości balkonu.
+       for(let post=0;post<5;post++){
+        const alongPost=(post-2)*.34;
+        dummy.position.set(px+sx*.34+Math.cos(yaw)*alongPost,wy-.39,pz+sz*.34-Math.sin(yaw)*alongPost);
+        dummy.rotation.set(0,outwardYaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+        balusterMatrices.push(dummy.matrix.clone());
+       }
       }
      }
      // Subtelny gzyms między kondygnacjami.
@@ -536,6 +544,11 @@ async function loadOSM(){
    const rails=new THREE.InstancedMesh(railGeo,railMat,railMatrices.length);
    railMatrices.forEach((m,i)=>rails.setMatrixAt(i,m));
    rails.instanceMatrix.needsUpdate=true;scene.add(rails);
+  }
+  if(balusterMatrices.length){
+   const balusters=new THREE.InstancedMesh(balusterGeo,railMat,balusterMatrices.length);
+   balusterMatrices.forEach((m,i)=>balusters.setMatrixAt(i,m));
+   balusters.instanceMatrix.needsUpdate=true;scene.add(balusters);
   }
   if(corniceMatrices.length){
    const cornices=new THREE.InstancedMesh(corniceGeo,stoneMat,corniceMatrices.length);
