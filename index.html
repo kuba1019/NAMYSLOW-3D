@@ -103,7 +103,7 @@ function placeTrafficOnPath(g){const u=g.userData;if(!u.path)return;let d=((u.pr
 function makePerson(x,z){const g=new THREE.Group();const torso=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.9,7),mat(0x345c89));torso.position.y=1.05;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),mat(0xd7ad8a));head.position.y=1.65;g.add(head);g.position.set(x,0,z);g.userData={phase:rand(0,6),origin:new THREE.Vector3(x,0,z)};scene.add(g);people.push(g)}
 function project(lat,lon){const x=(lon-origin.lon)*Math.cos(origin.lat*Math.PI/180)*scale,z=-(lat-origin.lat)*scale;return new THREE.Vector3(x,0,z)}
 async function loadOSM(){
- const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:18];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+'););out geom;';
+ const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+'););out geom;';
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
  if(!data){makeFallbackCity();makeRain();worldReady=true;$('loading').style.display='none';$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
@@ -118,6 +118,25 @@ async function loadOSM(){
      mark.position.set(a.x+dx*along/len,roadY+.055,a.z+dz*along/len);mark.rotation.y=yaw;grp.add(mark);
     }
    }}scene.add(grp);if(!walk&&pts.length>1){roadPaths.push(pts);let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
+ else if(el.tags&&(el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
+  // Rzeczywiste obszary zieleni i wody z OSM jako powierzchnie terenu.
+  const closed=pts.length>=4&&pts[0].distanceTo(pts[pts.length-1])<1.2;
+  if(closed){
+   const outline=pts.slice(0,-1),shape=new THREE.Shape();
+   outline.forEach((p,i)=>i?shape.lineTo(p.x,-p.z):shape.moveTo(p.x,-p.z));
+   shape.closePath();
+   const areaGeo=new THREE.ShapeGeometry(shape);
+   areaGeo.rotateX(-Math.PI/2);
+   let areaColor=0x63865b;
+   if(el.tags.natural==='water'||el.tags.waterway==='riverbank')areaColor=0x477f9b;
+   else if(el.tags.landuse==='forest'||el.tags.natural==='wood')areaColor=0x416d49;
+   else if(el.tags.leisure==='pitch')areaColor=0x527f57;
+   const areaMesh=new THREE.Mesh(areaGeo,new THREE.MeshStandardMaterial({color:areaColor,roughness:.96,side:THREE.DoubleSide}));
+   areaMesh.position.y=el.tags.natural==='water'||el.tags.waterway==='riverbank'?-.025:-.06;
+   scene.add(areaMesh);
+   if(el.tags.name)makePlaceLabel((Math.min(...outline.map(p=>p.x))+Math.max(...outline.map(p=>p.x)))/2,1.8,(Math.min(...outline.map(p=>p.z))+Math.max(...outline.map(p=>p.z)))/2,el.tags.name);
+  }
+ }
  else if(el.tags&&el.tags.building){
   // Oczyszczenie obrysu OSM: błędne/zdublowane punkty powodowały samoprzecinające się dachy.
   const clean=[];
