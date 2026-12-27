@@ -36,7 +36,7 @@ function init(){
  viewer.scene.globe.depthTestAgainstTerrain=false;viewer.scene.globe.enableLighting=true;viewer.scene.fog.enabled=true;viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=3;viewer.scene.screenSpaceCameraController.maximumZoomDistance=3000;
  viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
  viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(CENTER.lon,CENTER.lat,750),orientation:{heading:0,pitch:Cesium.Math.toRadians(-65),roll:0},duration:0});
- createCar();$('loading').style.display='none';status.textContent='Scena 3D uruchomiona • pobieranie miasta w tle…';loadOSM();requestAnimationFrame(frame);
+ createCar();$('loading').style.display='none';status.textContent='Scena 3D uruchomiona • pobieranie miasta w tle…';loadOSM().catch(e=>{console.error(e);status.textContent='Scena działa, ale pobieranie miasta nie powiodło się.'});requestAnimationFrame(frame);
 }
 function carOffset(dx,dy,dz){const cs=Math.cos(heading),sn=Math.sin(heading);return Cesium.Cartesian3.add(carPos,worldVector(dx*cs+dy*sn,-dx*sn+dy*cs,dz),new Cesium.Cartesian3())}
 function worldVector(x,y,z){const p=Cesium.Cartesian3.fromElements(x,y,z);const m=Cesium.Transforms.eastNorthUpToFixedFrame(carPos);return Cesium.Matrix4.multiplyByPointAsVector(m,p,new Cesium.Cartesian3())}
@@ -139,6 +139,6 @@ $('searchBtn').onclick=()=>{const q=$('streetSearch').value.trim().toLocaleLower
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();touch[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>touch[k]=false))});
 addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-init();
+try{init()}catch(e){console.error(e);status.textContent='Błąd uruchamiania: '+(e&&e.message?e.message:'nieznany');$('loading').innerHTML='<div class="loadbox"><b>Nie udało się uruchomić sceny 3D</b><p style="font-size:13px;color:#b9c9d4">'+(e&&e.message?e.message:'Sprawdź połączenie i odśwież stronę.')+'</p></div>';}
 })();
 </script></body></html>
