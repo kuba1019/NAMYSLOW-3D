@@ -36,7 +36,7 @@ function init(){
  viewer.scene.globe.depthTestAgainstTerrain=false;viewer.scene.globe.enableLighting=true;viewer.scene.fog.enabled=true;viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=3;viewer.scene.screenSpaceCameraController.maximumZoomDistance=3000;
  viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
  viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(CENTER.lon,CENTER.lat,750),orientation:{heading:0,pitch:Cesium.Math.toRadians(-65),roll:0},duration:0});
- createCar();loadOSM();requestAnimationFrame(frame);
+ createCar();$('loading').style.display='none';status.textContent='Scena 3D uruchomiona • pobieranie miasta w tle…';loadOSM();requestAnimationFrame(frame);
 }
 function carOffset(dx,dy,dz){const cs=Math.cos(heading),sn=Math.sin(heading);return Cesium.Cartesian3.add(carPos,worldVector(dx*cs+dy*sn,-dx*sn+dy*cs,dz),new Cesium.Cartesian3())}
 function worldVector(x,y,z){const p=Cesium.Cartesian3.fromElements(x,y,z);const m=Cesium.Transforms.eastNorthUpToFixedFrame(carPos);return Cesium.Matrix4.multiplyByPointAsVector(m,p,new Cesium.Cartesian3())}
@@ -51,12 +51,12 @@ function createCar(){
 }
 function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;carPos=world(carX,carY,.7);if(follow)viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-12),17));} }
 async function loadOSM(){
- const q='[out:json][timeout:40];(way["highway"]('+BBOX+');way["building"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
+ const q='[out:json][timeout:15];(way["highway"]('+BBOX+');way["building"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
  let data=null;
  for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
   try{const r=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'}});if(r.ok){data=await r.json();break}}catch(e){}
  }
- if(!data){status.textContent='Mapa bazowa działa, ale Overpass nie odpowiedział. Budynki i drogi 3D nie zostały pobrane.';$('loading').style.display='none';return}
+ if(!data){status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
  const batch=[],roads=[],crossings=[],streetObjects=[];
  for(const el of data.elements||[]){
   const t=el.tags||{};
@@ -75,19 +75,19 @@ async function loadOSM(){
    if(!walkway)roads.push({coords,width,type:t.highway});
    const roadPositions=coords.map(p=>world(p.x,p.y,.16));
    batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.ROUNDED},properties:{street:t.name||'',type:t.highway}});
-   if(!walkway&&coords.length>1){
+   if(!walkway&&coords.length>1&&osmRoads<=300){
     const left=[],right=[];
     for(let j=0;j<coords.length;j++){const prev=coords[Math.max(0,j-1)],next=coords[Math.min(coords.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;left.push(world(coords[j].x+nx*(width/2+1.15),coords[j].y+ny*(width/2+1.15),.19));right.push(world(coords[j].x-nx*(width/2+1.15),coords[j].y-ny*(width/2+1.15),.19));}
     for(const side of [left,right])batch.push(viewer.entities.add({corridor:{positions:side,width:1.35,height:.19,material:Cesium.Color.fromCssColorString('#aaa69b').withAlpha(.95),outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.5),cornerType:Cesium.CornerType.ROUNDED}}));
    }
    if(walkway)batch.push(viewer.entities.add({polyline:{positions:roadPositions,width:2,material:Cesium.Color.fromCssColorString('#c7c1b4'),clampToGround:false}}));
-   if(['primary','secondary','tertiary'].includes(t.highway))addLaneDashes(coords,batch);
+   /* pasy środkowe pominięte w trybie mobilnym — ograniczenie liczby obiektów */
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
  }
- for(const p of crossings)addCrossing(p,roads,batch);\n for(const item of streetObjects)addStreetObject(item.point,item.type,batch);
+ for(const p of crossings.slice(0,100))addCrossing(p,roads,batch);\n for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
  status.textContent='Namysłów • '+osmRoads+' odcinków ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść OSM • dane OpenStreetMap';
- $('loading').style.display='none';toast('Załadowano ulice, chodniki i oznakowanie OSM');
+ toast('Załadowano dane miasta');
 }
 function addStreetObject(p,type,batch){
  const x=p.x,y=p.y,base=.22;
