@@ -407,7 +407,12 @@ async function loadOSM(){
   const glassMat=new THREE.MeshStandardMaterial({color:0x52798b,roughness:.34,metalness:.12});
   const doorGeo=new THREE.BoxGeometry(1.08,2.18,.13);
   const doorMat=new THREE.MeshStandardMaterial({color:0x49382c,roughness:.78});
-  const frameMatrices=[],glassMatrices=[],doorMatrices=[];
+  const frameMatrices=[],glassMatrices=[],doorMatrices=[],balconyMatrices=[],railMatrices=[],corniceMatrices=[];
+  const balconyGeo=new THREE.BoxGeometry(1.55,.13,.72);
+  const railGeo=new THREE.BoxGeometry(1.55,.11,.075);
+  const corniceGeo=new THREE.BoxGeometry(1,.16,.22);
+  const stoneMat=new THREE.MeshStandardMaterial({color:0xb8afa1,roughness:.88});
+  const railMat=new THREE.MeshStandardMaterial({color:0x343b40,roughness:.62,metalness:.28});
   const dummy=new THREE.Object3D();
   for(let ei=0;ei<clean.length;ei++){
    const a=clean[ei],b=clean[(ei+1)%clean.length],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
@@ -429,6 +434,22 @@ async function loadOSM(){
       frameMatrices.push(dummy.matrix.clone());
       dummy.position.set(px,wy,pz);dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
       glassMatrices.push(dummy.matrix.clone());
+      // Wybrane okna wyższych kondygnacji otrzymują małe balkony.
+      if(floor>0&&floor<floorCount-1&&wi%3===1&&balconyMatrices.length<36){
+       const outwardYaw=yaw+(side<0?Math.PI:0);
+       dummy.position.set(px+sx*.34,wy-.68,pz+sz*.34);
+       dummy.rotation.set(0,outwardYaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+       balconyMatrices.push(dummy.matrix.clone());
+       dummy.position.set(px+sx*.34,wy-.12,pz+sz*.34);
+       dummy.rotation.set(0,outwardYaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+       railMatrices.push(dummy.matrix.clone());
+      }
+     }
+     // Subtelny gzyms między kondygnacjami.
+     if(floor>0&&len>8&&corniceMatrices.length<48){
+      dummy.position.set((a.x+b.x)/2+sx*.045,floor*2.9,(a.z+b.z)/2+sz*.045);
+      dummy.rotation.set(0,yaw,0);dummy.scale.set(len,1,1);dummy.updateMatrix();
+      corniceMatrices.push(dummy.matrix.clone());
      }
     }
     // Jedno wejście przy parterze na dłuższej ścianie.
@@ -453,7 +474,22 @@ async function loadOSM(){
    doorMatrices.forEach((m,i)=>doors.setMatrixAt(i,m));
    doors.instanceMatrix.needsUpdate=true;scene.add(doors);
   }
-  // Nie dodajemy prostokątnego cokołu: wystawał poza nieregularne obrysy i tworzył artefakty.
+  if(balconyMatrices.length){
+   const balconies=new THREE.InstancedMesh(balconyGeo,stoneMat,balconyMatrices.length);
+   balconyMatrices.forEach((m,i)=>balconies.setMatrixAt(i,m));
+   balconies.instanceMatrix.needsUpdate=true;scene.add(balconies);
+  }
+  if(railMatrices.length){
+   const rails=new THREE.InstancedMesh(railGeo,railMat,railMatrices.length);
+   railMatrices.forEach((m,i)=>rails.setMatrixAt(i,m));
+   rails.instanceMatrix.needsUpdate=true;scene.add(rails);
+  }
+  if(corniceMatrices.length){
+   const cornices=new THREE.InstancedMesh(corniceGeo,stoneMat,corniceMatrices.length);
+   corniceMatrices.forEach((m,i)=>cornices.setMatrixAt(i,m));
+   cornices.instanceMatrix.needsUpdate=true;scene.add(cornices);
+  }
+  // Nie dodajemy prostokątnego cokołu: wystawał poza nieregularne obrysy.
   buildingBounds.push({minX,maxX,minZ,maxZ,polygon:clean});
   if(el.tags.name)makePlaceLabel((minX+maxX)/2,h+2.7,(minZ+maxZ)/2,el.tags.name);
   blds++;
