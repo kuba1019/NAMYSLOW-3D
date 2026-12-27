@@ -113,25 +113,27 @@ function makeTrafficOnPath(path,progress,direction=1){const total=path.reduce((n
 function continueTrafficRoute(g){
  const u=g.userData,oldPath=u.path;
  const endpoint=u.direction<0?oldPath[0]:oldPath[oldPath.length-1];
- const candidates=[];
+ const incomingA=u.direction<0?oldPath[1]:oldPath[oldPath.length-2];
+ const inX=endpoint.x-incomingA.x,inZ=endpoint.z-incomingA.z,inLen=Math.hypot(inX,inZ)||1;
+ const ix=inX/inLen,iz=inZ/inLen,candidates=[];
  for(const path of trafficPaths){
   if(path===oldPath||path.length<2)continue;
-  const length=path.reduce((n,p,i)=>i?n+p.distanceTo(path[i-1]):0,0);
+  const length=path.reduce((n,p,i)=>i?n+p.distanceTo(p[i-1]):0,0);
   if(length<45)continue;
-  const start=path[0],end=path[path.length-1];
-  const ds=endpoint.distanceTo(start),de=endpoint.distanceTo(end);
+  const start=path[0],end=path[path.length-1],ds=endpoint.distanceTo(start),de=endpoint.distanceTo(end);
   const rule=path.trafficRule||{oneway:0};
-  if(ds<7&&rule.oneway!==-1)candidates.push({path,direction:1,distance:ds,length});
-  if(de<7&&rule.oneway!==1)candidates.push({path,direction:-1,distance:de,length});
+  if(ds<7&&rule.oneway!==-1){const v=path[1],l=Math.hypot(v.x-start.x,v.z-start.z)||1;candidates.push({path,direction:1,distance:ds,length,turn:(ix*(v.x-start.x)+iz*(v.z-start.z))/l})}
+  if(de<7&&rule.oneway!==1){const v=path[path.length-2],l=Math.hypot(v.x-end.x,v.z-end.z)||1;candidates.push({path,direction:-1,distance:de,length,turn:(ix*(v.x-end.x)+iz*(v.z-end.z))/l})}
  }
- // Prefer a different street at a shared OSM endpoint; otherwise reverse safely.
  const alternatives=candidates.filter(c=>c.path!==u.previousPath);
- const choices=alternatives.length?alternatives:candidates;
+ const choices=(alternatives.length?alternatives:candidates).filter(c=>c.turn>-.72);
  if(!choices.length){u.direction*=-1;u.progress=0;return}
- choices.sort((a,b)=>a.distance-b.distance);
- const nearest=choices.filter(c=>c.distance<=choices[0].distance+1.5);
- const next=nearest[Math.floor(Math.random()*nearest.length)];
- u.previousPath=oldPath;u.path=next.path;u.direction=next.direction;u.total=next.length;u.progress=0;u.turnSlow=1;
+ // Prefer continuing straight, but allow turns at junctions. Avoid random U-turns.
+ choices.sort((a,b)=>(b.turn-a.turn)+(a.distance-b.distance)*-.08);
+ const best=choices[0],near=choices.filter(c=>c.distance<=best.distance+1.5&&c.turn>=best.turn-.28);
+ const next=near[Math.floor(Math.random()*near.length)];
+ u.previousPath=oldPath;u.path=next.path;u.direction=next.direction;u.total=next.length;u.progress=0;
+ u.turnSlow=clamp(.72+next.turn*.28,.48,1);
 }
 function placeTrafficOnPath(g){
  const u=g.userData;if(!u.path||u.path.length<2)return;
