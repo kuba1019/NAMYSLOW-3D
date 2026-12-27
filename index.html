@@ -19,7 +19,7 @@
  <div class="minimap"><canvas id="map" width="240" height="240"></canvas></div>
 </div>
 <div id="controls"><div class="steer"><button class="control small" data-key="left">◀</button><button class="control small" data-key="right">▶</button></div><div class="pedals"><button class="control gas" data-key="gas">▲</button><button class="control brake" data-key="brake">▼</button></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js';this.onerror=function(){this.onerror=null;this.src='https://unpkg.com/three@0.152.2/build/three.min.js'}"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
@@ -100,7 +100,7 @@ function update(dt){
 }
 function drawMap(){const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,240,240);ctx.fillStyle='#142b36';ctx.fillRect(0,0,240,240);ctx.strokeStyle='#657983';ctx.lineWidth=5;for(let i=20;i<240;i+=35){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,240);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(240,i);ctx.stroke()}ctx.fillStyle='#f6d45b';ctx.beginPath();ctx.arc(120+car.position.x*.25,120+car.position.z*.25,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f6d45b';ctx.beginPath();ctx.moveTo(120+car.position.x*.25,120+car.position.z*.25);ctx.lineTo(120+car.position.x*.25-Math.sin(car.rotation.y)*13,120+car.position.z*.25-Math.cos(car.rotation.y)*13);ctx.stroke()}
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);if(renderer)renderer.render(scene,camera)}
-function start(){running=true;paused=false;$('menu').style.display='none';$('hint').textContent='Miłej jazdy. Uważaj na zakrętach i obserwuj drogę.';car.position.set(0,0,0);speed=0}
+function start(){if(!window.THREE){toast('Brak biblioteki 3D. Sprawdź internet i odśwież stronę.');return}running=true;paused=false;$('menu').style.display='none';$('hint').textContent='Miłej jazdy. Uważaj na zakrętach i obserwuj drogę.';car.position.set(0,0,0);speed=0}
 function setNight(){night=!night;scene.background=new THREE.Color(night?0x071323:0x9bbbd0);scene.fog.color.copy(scene.background);scene.userData.sun.intensity=night?.22:2.1;scene.traverse(o=>{if(o.isMesh&&o.material===mats.lamp)o.material=mat(night?0xffd36a:0xffe6a3)});toast(night?'Tryb nocny':'Tryb dzienny')}
 function setWeather(){wet=!wet;scene.traverse(o=>{if(o.isMesh&&o.material===mats.road)o.material=wet?mat(0x172b3b,.18,.45):mats.road});$('weather').textContent='Pogoda: '+(wet?'mokro':'sucho');toast(wet?'Nawierzchnia mokra':'Nawierzchnia sucha')}
 function setCamera(){cameraMode=(cameraMode+1)%3;toast(['Kamera: za autem','Kamera: zderzak','Kamera: z góry'][cameraMode])}
