@@ -1,0 +1,19 @@
+{
+  "name": "Namysłów 3D — Symulator jazdy",
+  "short_name": "Namysłów 3D",
+  "description": "Mobilny symulator jazdy po Namysłowie",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
