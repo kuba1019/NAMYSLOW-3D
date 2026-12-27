@@ -85,8 +85,9 @@ async function loadOSM(){
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
  }
- for(const p of crossings.slice(0,100))addCrossing(p,roads,batch);\n for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
- status.textContent='Namysłów • '+osmRoads+' odcinków ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść OSM • dane OpenStreetMap';
+ for(const p of crossings.slice(0,100))addCrossing(p,roads,batch);
+ for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
+ status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
  toast('Załadowano dane miasta');
 }
 function addStreetObject(p,type,batch){
