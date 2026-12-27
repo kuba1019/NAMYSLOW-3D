@@ -110,7 +110,31 @@ function makeFallbackCity(){
 function trafficCar(){const g=new THREE.Group();const color=[0xb83c36,0xe1e1e1,0x303c4d,0xc9a33b,0x47815f,0xeeeeee][Math.floor(rand(0,6))];box(1.8,.65,3.8,0,.7,0,mat(color,.4),g);box(1.5,.7,1.8,0,1.28,-.15,mats.glass,g);scene.add(g);traffic.push(g);return g}
 function makeTraffic(x,z){const g=trafficCar();g.position.set(x,0,z);g.userData={angle:Math.random()<.5?0:Math.PI/2,speed:rand(3,8)}}
 function makeTrafficOnPath(path,progress,direction=1){const total=path.reduce((n,p,i)=>i?n+p.distanceTo(path[i-1]):0,0);if(total<45)return;const g=trafficCar();const baseSpeed=rand(5,8);g.userData={path,progress,direction,speed:baseSpeed,baseSpeed,total};placeTrafficOnPath(g);return g}
-function placeTrafficOnPath(g){const u=g.userData;if(!u.path)return;let d=((u.progress%u.total)+u.total)%u.total;if(u.direction<0)d=u.total-d;for(let i=1;i<u.path.length;i++){const a=u.path[i-1],b=u.path[i],len=a.distanceTo(b);if(d<=len){const t=len?d/len:0;g.position.set(a.x+(b.x-a.x)*t,0,a.z+(b.z-a.z)*t);g.rotation.y=Math.atan2(-(b.x-a.x)*u.direction,-(b.z-a.z)*u.direction);return}d-=len}g.position.copy(u.path[u.path.length-1]);}
+function placeTrafficOnPath(g){
+ const u=g.userData;if(!u.path||u.path.length<2)return;
+ const sample=distance=>{
+  let d=((distance%u.total)+u.total)%u.total;
+  if(u.direction<0)d=u.total-d;
+  for(let i=1;i<u.path.length;i++){
+   const a=u.path[i-1],b=u.path[i],len=a.distanceTo(b);
+   if(d<=len){
+    const t=len?d/len:0;
+    return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,dx:(b.x-a.x)/Math.max(len,.001),dz:(b.z-a.z)/Math.max(len,.001)};
+   }
+   d-=len;
+  }
+  const a=u.path[u.path.length-2],b=u.path[u.path.length-1],len=Math.max(a.distanceTo(b),.001);
+  return {x:b.x,z:b.z,dx:(b.x-a.x)/len,dz:(b.z-a.z)/len};
+ };
+ const p=sample(u.progress),ahead=sample(u.progress+3.2);
+ const dx=ahead.x-p.x,dz=ahead.z-p.z,len=Math.hypot(dx,dz)||1;
+ const dir=u.direction||1;
+ // Prawostronny tor jazdy: każdy kierunek otrzymuje własne przesunięcie od osi drogi.
+ const lane=dir*.82;
+ g.position.set(p.x+(dz/len)*lane,.015,p.z-(dx/len)*lane);
+ // Kierunek auta wynika z krótkiego odcinka przed nim, co wygładza obrót na łukach.
+ g.rotation.y=Math.atan2(-dx*dir,-dz*dir);
+}
 function makePerson(x,z){const g=new THREE.Group();const torso=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.9,7),mat(0x345c89));torso.position.y=1.05;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),mat(0xd7ad8a));head.position.y=1.65;g.add(head);g.position.set(x,0,z);g.userData={phase:rand(0,6),origin:new THREE.Vector3(x,0,z)};scene.add(g);people.push(g)}
 function project(lat,lon){const x=(lon-origin.lon)*Math.cos(origin.lat*Math.PI/180)*scale,z=-(lat-origin.lat)*scale;return new THREE.Vector3(x,0,z)}
 function makeTrafficSignal(x,z){
