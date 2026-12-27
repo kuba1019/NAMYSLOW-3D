@@ -499,13 +499,14 @@ async function loadOSM(){
   const glassMat=new THREE.MeshStandardMaterial({color:0x52798b,roughness:.34,metalness:.12});
   const doorGeo=new THREE.BoxGeometry(1.08,2.18,.13);
   const doorMat=new THREE.MeshStandardMaterial({color:0x49382c,roughness:.78});
-  const frameMatrices=[],glassMatrices=[],sillMatrices=[],doorMatrices=[],balconyMatrices=[],railMatrices=[],balusterMatrices=[],corniceMatrices=[];
+  const frameMatrices=[],glassMatrices=[],sillMatrices=[],lintelMatrices=[],doorMatrices=[],balconyMatrices=[],railMatrices=[],balusterMatrices=[],corniceMatrices=[];
   const shopGlassMatrices=[],shopSignMatrices=[],shopAwningMatrices=[],shopPilasterMatrices=[];
   const balconyGeo=new THREE.BoxGeometry(1.55,.13,.72);
   const railGeo=new THREE.BoxGeometry(1.55,.11,.075);
   const balusterGeo=new THREE.BoxGeometry(.055,.48,.065);
   const corniceGeo=new THREE.BoxGeometry(1,.16,.22);
   const sillGeo=new THREE.BoxGeometry(1.18,.12,.24);
+  const lintelGeo=new THREE.BoxGeometry(1.18,.16,.22);
   const shopPilasterGeo=new THREE.BoxGeometry(.16,1.9,.24);
   const stoneMat=new THREE.MeshStandardMaterial({color:0xb8afa1,roughness:.88});
   const railMat=new THREE.MeshStandardMaterial({color:0x343b40,roughness:.62,metalness:.28});
@@ -535,6 +536,8 @@ async function loadOSM(){
       dummy.position.set(px,wy,pz);dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
       glassMatrices.push(dummy.matrix.clone());
       if(floor>0){
+       dummy.position.set(px+sx*.105,wy+.68,pz+sz*.105);dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+       lintelMatrices.push(dummy.matrix.clone());
        dummy.position.set(px+sx*.105,wy-.68,pz+sz*.105);dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
        sillMatrices.push(dummy.matrix.clone());
       }
@@ -593,6 +596,10 @@ async function loadOSM(){
   if(sillMatrices.length){
    const sills=new THREE.InstancedMesh(sillGeo,stoneMat,sillMatrices.length);
    sillMatrices.forEach((m,i)=>sills.setMatrixAt(i,m));sills.instanceMatrix.needsUpdate=true;scene.add(sills);
+  }
+  if(lintelMatrices.length){
+   const lintels=new THREE.InstancedMesh(lintelGeo,stoneMat,lintelMatrices.length);
+   lintelMatrices.forEach((m,i)=>lintels.setMatrixAt(i,m));lintels.instanceMatrix.needsUpdate=true;scene.add(lintels);
   }
   if(shopGlassMatrices.length){
    const shopGlass=new THREE.InstancedMesh(shopGlassGeo,shopGlassMat,shopGlassMatrices.length);
