@@ -194,12 +194,12 @@ function makePrioritySign(x,z,isStop){
  trafficControls.push({x,z,type:isStop?'stop':'give_way'});
 }
 async function loadOSM(){
- const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');way["amenity"="fountain"]('+bbox+');node["amenity"="fountain"]('+bbox+');way["area:highway"]('+bbox+');node["highway"~"traffic_signals|stop|give_way|crossing"]('+bbox+'););out geom;';
+ const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');way["amenity"="fountain"]('+bbox+');node["amenity"="fountain"]('+bbox+');way["area:highway"]('+bbox+');node["highway"~"traffic_signals|stop|give_way|crossing"]('+bbox+');node["traffic_calming"]('+bbox+'););out geom;';
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
  if(fallbackBuilt)return;
  if(!data){fallbackBuilt=true;makeFallbackCity();makeRain();worldReady=true;$('loading').style.display='none';$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
- let roads=0,blds=0;const junctionNodes=new Map(),crossingNodes=[],namedStreetLabels=new Set();
+ let roads=0,blds=0;const junctionNodes=new Map(),crossingNodes=[],calmingNodes=[],namedStreetLabels=new Set();
  for(const el of data.elements||[]){
   if(el.type==='node'&&el.tags&&el.lat!=null&&el.lon!=null){
    const p=project(el.lat,el.lon);
@@ -207,10 +207,11 @@ async function loadOSM(){
    else if(el.tags.highway==='traffic_signals')makeTrafficSignal(p.x,p.z);
    else if(el.tags.highway==='stop'||el.tags.highway==='give_way')makePrioritySign(p.x,p.z,el.tags.highway==='stop');
    else if(el.tags.highway==='crossing')crossingNodes.push(p);
+   if(el.tags.traffic_calming)calmingNodes.push({point:p,type:String(el.tags.traffic_calming)});
    continue;
   }
   if(!el.geometry||el.geometry.length<2)continue;const pts=el.geometry.map(p=>project(p.lat,p.lon));
- if(el.tags&&el.tags.highway){const type=el.tags.highway;const walk=['footway','path','pedestrian','steps','cycleway'].includes(type);const baseWidth=type==='motorway'?12:['primary','secondary','trunk'].includes(type)?9:['motorway_link','trunk_link','primary_link'].includes(type)?7:['secondary_link','tertiary'].includes(type)?6:['residential','unclassified'].includes(type)?5.8:type==='living_street'?5.2:type==='service'?4.2:type==='track'?3.4:walk?2.4:3.5;const taggedWidth=parseFloat(String(el.tags.width||'').replace(/[^0-9.]/g,''));const lanes=parseInt(String(el.tags.lanes||''),10);const width=Number.isFinite(taggedWidth)&&taggedWidth>=2&&taggedWidth<=30?taggedWidth:(Number.isFinite(lanes)&&lanes>0&&!walk?clamp(lanes*3.1,3.2,18):baseWidth);const nodeKeys=new Set();for(const p of pts){const key=Math.round(p.x)+','+Math.round(p.z);if(!nodeKeys.has(key)){nodeKeys.add(key);const n=junctionNodes.get(key)||{x:p.x,z:p.z,count:0,width:0};n.count++;n.width=Math.max(n.width,width);junctionNodes.set(key,n)}}const grp=new THREE.Group();const surface=String(el.tags.surface||'').toLowerCase();const roadColor=/cobblestone|sett|paving_stones/.test(surface)?0x77736a:/concrete/.test(surface)?0x777b7b:/gravel|fine_gravel|pebblestone/.test(surface)?0x77766d:/dirt|ground|earth|mud|unpaved|grass/.test(surface)?0x625e50:/asphalt|paved/.test(surface)?0x303943:walk?0x777e7d:0x343a40;const material=mat(roadColor);if(!walk)roadMaterials.push(material);const roadY=.02;const isCrossing=walk&&(String(el.tags.footway||'')==='crossing'||String(el.tags.crossing||'').match(/marked|unmarked|traffic_signals/));const sidewalkTag=String(el.tags.sidewalk||'').toLowerCase();const sidewalkLeft=String(el.tags['sidewalk:left']||sidewalkTag==='both'||sidewalkTag==='left').toLowerCase();const sidewalkRight=String(el.tags['sidewalk:right']||sidewalkTag==='both'||sidewalkTag==='right').toLowerCase();const hasSidewalkLeft=!walk&&!['no','none','separate'].includes(sidewalkLeft)&&!!sidewalkLeft;const hasSidewalkRight=!walk&&!['no','none','separate'].includes(sidewalkRight)&&!!sidewalkRight;const sidewalkMat=mat(0x858681);for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.2)continue;const yaw=Math.atan2(dx,dz);const seg=new THREE.Mesh(new THREE.BoxGeometry(width,.09,len+.12),material);seg.position.set((a.x+b.x)/2,roadY,(a.z+b.z)/2);seg.rotation.y=yaw;seg.receiveShadow=false;grp.add(seg);
+ if(el.tags&&el.tags.highway){const type=el.tags.highway;const walk=['footway','path','pedestrian','steps','cycleway'].includes(type);const baseWidth=type==='motorway'?12:['primary','secondary','trunk'].includes(type)?9:['motorway_link','trunk_link','primary_link'].includes(type)?7:['secondary_link','tertiary'].includes(type)?6:['residential','unclassified'].includes(type)?5.8:type==='living_street'?5.2:type==='service'?4.2:type==='track'?3.4:walk?2.4:3.5;const taggedWidth=parseFloat(String(el.tags.width||'').replace(/[^0-9.]/g,''));const lanes=parseInt(String(el.tags.lanes||''),10);const width=Number.isFinite(taggedWidth)&&taggedWidth>=2&&taggedWidth<=30?taggedWidth:(Number.isFinite(lanes)&&lanes>0&&!walk?clamp(lanes*3.1,3.2,18):baseWidth);const nodeKeys=new Set();for(const p of pts){const key=Math.round(p.x)+','+Math.round(p.z);if(!nodeKeys.has(key)){nodeKeys.add(key);const n=junctionNodes.get(key)||{x:p.x,z:p.z,count:0,width:0};n.count++;n.width=Math.max(n.width,width);junctionNodes.set(key,n)}}const grp=new THREE.Group();const surface=String(el.tags.surface||'').toLowerCase();const roadColor=/cobblestone|sett|paving_stones/.test(surface)?0x77736a:/concrete/.test(surface)?0x777b7b:/gravel|fine_gravel|pebblestone/.test(surface)?0x77766d:/dirt|ground|earth|mud|unpaved|grass/.test(surface)?0x625e50:/asphalt|paved/.test(surface)?0x303943:walk?0x777e7d:0x343a40;const material=mat(roadColor,/asphalt|paved/.test(surface)?.88:.98,0);if(!walk)roadMaterials.push(material);const roadY=.02;const isCrossing=walk&&(String(el.tags.footway||'')==='crossing'||String(el.tags.crossing||'').match(/marked|unmarked|traffic_signals/));const sidewalkTag=String(el.tags.sidewalk||'').toLowerCase();const sidewalkLeft=String(el.tags['sidewalk:left']||sidewalkTag==='both'||sidewalkTag==='left').toLowerCase();const sidewalkRight=String(el.tags['sidewalk:right']||sidewalkTag==='both'||sidewalkTag==='right').toLowerCase();const hasSidewalkLeft=!walk&&!['no','none','separate'].includes(sidewalkLeft)&&!!sidewalkLeft;const hasSidewalkRight=!walk&&!['no','none','separate'].includes(sidewalkRight)&&!!sidewalkRight;const sidewalkMat=mat(0x858681);for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.2)continue;const yaw=Math.atan2(dx,dz);const seg=new THREE.Mesh(new THREE.BoxGeometry(width,.09,len+.12),material);seg.position.set((a.x+b.x)/2,roadY,(a.z+b.z)/2);seg.rotation.y=yaw;seg.receiveShadow=false;grp.add(seg);
    if(hasSidewalkLeft||hasSidewalkRight){
     const nx=dz/len,nz=-dx/len;
     for(const side of [-1,1]){
@@ -249,14 +250,38 @@ async function loadOSM(){
       mark.rotation.y=yaw;grp.add(mark);
      }
     }
-    // Krawędziowe linie na drogach wyższej klasy poprawiają czytelność jezdni.
-    if(type==='trunk'||type==='primary'){
+    // Linie krawędziowe na drogach wyższych klas oraz wyznaczone pasy rowerowe.
+    if(type==='trunk'||type==='primary'||type==='secondary'){
      const edgeMat=new THREE.MeshStandardMaterial({color:0xc9cbc5,roughness:.95});
      for(const side of [-1,1]){
       const edgeLine=new THREE.Mesh(new THREE.BoxGeometry(.1,.018,len),edgeMat);
       edgeLine.position.set((a.x+b.x)/2+dz/len*side*(width/2-.16),roadY+.052,(a.z+b.z)/2-dx/len*side*(width/2-.16));
       edgeLine.rotation.y=yaw;grp.add(edgeLine);
      }
+    }
+    const cycleway=String(el.tags.cycleway||'').toLowerCase();
+    const cycleLeft=String(el.tags['cycleway:left']||'').toLowerCase();
+    const cycleRight=String(el.tags['cycleway:right']||'').toLowerCase();
+    const bikeSides=[];
+    if(['lane','track','opposite_lane','share_busway'].includes(cycleway)){bikeSides.push(-1,1)}
+    else {if(['lane','track','share_busway'].includes(cycleLeft))bikeSides.push(-1);if(['lane','track','share_busway'].includes(cycleRight))bikeSides.push(1)}
+    if(!walk&&bikeSides.length){
+     const bikeMat=new THREE.MeshStandardMaterial({color:0x526d72,roughness:.92});
+     const dashMat=new THREE.MeshStandardMaterial({color:0xe5e7df,roughness:.9});
+     for(const side of bikeSides){
+      const offset=side*(width/2-.78);
+      const laneMesh=new THREE.Mesh(new THREE.BoxGeometry(1.35,.025,len),bikeMat);
+      laneMesh.position.set((a.x+b.x)/2+dz/len*offset,roadY+.065,(a.z+b.z)/2-dx/len*offset);
+      laneMesh.rotation.y=yaw;grp.add(laneMesh);
+      for(let markAt=3;markAt<len-2;markAt+=12){
+       const dash=new THREE.Mesh(new THREE.BoxGeometry(.07,.025,2.1),dashMat);
+       dash.position.set(a.x+dx*markAt/len+dz/len*side*(width/2-1.48),roadY+.085,a.z+dz*markAt/len-dx/len*side*(width/2-1.48));
+       dash.rotation.y=yaw;grp.add(dash);
+      }
+     }
+    }
+    // Krawędziowe linie na drogach wyższej klasy poprawiają czytelność jezdni.
+    if(false){
     }
    }}
  // Latarnie wzdłuż ulic z mapy OSM; odstępy i położenie wynikają z geometrii drogi.
@@ -698,6 +723,28 @@ async function loadOSM(){
    const stripe=new THREE.Mesh(new THREE.BoxGeometry(Math.max(2.6,best.width*.82),.026,.34),zebraMat);
    stripe.position.set(best.x+best.dx/best.len*along,.092,best.z+best.dz/best.len*along);
    stripe.rotation.y=best.yaw;scene.add(stripe);
+  }
+ }
+ // Progi zwalniające i wyniesione przejścia z oznaczeń OSM.
+ const calmingMat=new THREE.MeshStandardMaterial({color:0x3e4548,roughness:.95});
+ const calmingStripe=new THREE.MeshStandardMaterial({color:0xe4e4dc,roughness:.9});
+ for(const item of calmingNodes){
+  let best=null,bestDist=Infinity;
+  for(const path of roadPaths)for(let k=1;k<path.length;k++){
+   const a=path[k-1],b=path[k],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz||1;
+   const t=clamp(((item.point.x-a.x)*dx+(item.point.z-a.z)*dz)/len2,0,1);
+   const x=a.x+dx*t,z=a.z+dz*t,d=Math.hypot(item.point.x-x,item.point.z-z);
+   if(d<bestDist){bestDist=d;best={x,z,yaw:Math.atan2(dx,dz),width:path.roadWidth||5.5}}
+  }
+  if(!best||bestDist>8)continue;
+  const raised=/bump|hump|table|cushion/.test(item.type);
+  if(!raised)continue;
+  const bump=new THREE.Mesh(new THREE.BoxGeometry(best.width*.82,.13,.62),calmingMat);
+  bump.position.set(best.x,.13,best.z);bump.rotation.y=best.yaw;scene.add(bump);
+  for(let stripe=-1;stripe<=1;stripe++){
+   const mark=new THREE.Mesh(new THREE.BoxGeometry(best.width*.82,.018,.11),calmingStripe);
+   mark.position.set(best.x,.205,best.z+Math.cos(best.yaw)*stripe*.17);
+   mark.rotation.y=best.yaw;scene.add(mark);
   }
  }
  // Wspólne węzły dróg OSM otrzymują małe, okrągłe łączniki nawierzchni.
