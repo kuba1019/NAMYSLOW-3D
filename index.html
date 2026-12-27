@@ -136,7 +136,44 @@ async function loadOSM(){
   const mesh=new THREE.Mesh(geo,material);
   mesh.position.y=.03;
   mesh.castShadow=false;mesh.receiveShadow=false;
-  scene.add(mesh);buildingBounds.push({minX,maxX,minZ,maxZ});if(el.tags.name)makePlaceLabel((minX+maxX)/2,h+2.7,(minZ+maxZ)/2,el.tags.name);blds++;
+  scene.add(mesh);
+  // Detale elewacji: okna rozmieszczone wzdłuż rzeczywistego obrysu budynku.
+  // InstancedMesh ogranicza liczbę wywołań renderowania na telefonach.
+  const floorCount=Math.max(1,Math.floor(h/2.9));
+  const windowGeo=new THREE.BoxGeometry(.88,1.08,.075);
+  const windowMat=new THREE.MeshStandardMaterial({color:0x52798b,roughness:.34,metalness:.12});
+  const windowMatrices=[];
+  const dummy=new THREE.Object3D();
+  for(let ei=0;ei<clean.length;ei++){
+   const a=clean[ei],b=clean[(ei+1)%clean.length],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+   if(len<4)continue;
+   const count=Math.min(18,Math.floor((len-1.8)/2.5));
+   if(count<1)continue;
+   const yaw=-Math.atan2(dz,dx),nx=dz/len,nz=-dx/len;
+   for(let floor=0;floor<floorCount;floor++){
+    const wy=1.45+floor*2.75;
+    if(wy+0.6>h-.25)continue;
+    for(let wi=0;wi<count;wi++){
+     if(windowMatrices.length>=180)break;
+     const along=(wi+1)*len/(count+1);
+     dummy.position.set(a.x+dx*along/len+nx*.075,wy,a.z+dz*along/len+nz*.075);
+     dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+     windowMatrices.push(dummy.matrix.clone());
+    }
+   }
+  }
+  if(windowMatrices.length){
+   const windows=new THREE.InstancedMesh(windowGeo,windowMat,windowMatrices.length);
+   windowMatrices.forEach((m,i)=>windows.setMatrixAt(i,m));
+   windows.instanceMatrix.needsUpdate=true;scene.add(windows);
+  }
+  // Cokół budynku podkreśla styk elewacji z chodnikiem.
+  const baseMat=new THREE.MeshStandardMaterial({color:0x77746d,roughness:.95});
+  const baseGeo=new THREE.BoxGeometry(Math.min(width,18),.28,Math.min(depth,18));
+  if(width<35&&depth<35){const base=new THREE.Mesh(baseGeo,baseMat);base.position.set((minX+maxX)/2,.18,(minZ+maxZ)/2);scene.add(base)}
+  buildingBounds.push({minX,maxX,minZ,maxZ});
+  if(el.tags.name)makePlaceLabel((minX+maxX)/2,h+2.7,(minZ+maxZ)/2,el.tags.name);
+  blds++;
  }else if(el.tags&&(el.tags.historic||el.tags.tourism||el.tags.amenity==='place_of_worship')&&el.tags.name){
   const p=pts[Math.floor(pts.length/2)];makePlaceLabel(p.x,7,p.z,el.tags.name);
  }
