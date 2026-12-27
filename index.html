@@ -345,15 +345,49 @@ async function loadOSM(){
   scene.add(mesh);
   // Nazwy zwykłych budynków nie są wyświetlane nad jezdnią; pozostają tylko ważne punkty orientacyjne.
   const buildingKind=String(el.tags.building||'').toLowerCase();
+  const landmarkName=String(el.tags.name||'').toLowerCase();
   const isChurch=['church','cathedral','chapel','basilica'].includes(buildingKind)||(el.tags.amenity==='place_of_worship'&&!!el.tags.name);
-  if(isChurch&&width>=7&&depth>=7){
-   const tx=(minX+maxX)/2,tz=(minZ+maxZ)/2;
-   const towerW=Math.max(2.8,Math.min(5.2,Math.min(width,depth)*.24));
-   const towerH=Math.max(4.5,Math.min(11,h*.42));
-   const towerMat=new THREE.MeshStandardMaterial({color:facadeColor,roughness:.9});
-   const tower=new THREE.Mesh(new THREE.BoxGeometry(towerW,towerH,towerW),towerMat);
+  const isTownHall=buildingKind==='townhall'||el.tags.amenity==='townhall'||/ratusz|town hall/.test(landmarkName);
+  const isCastle=buildingKind==='castle'||el.tags.historic==='castle'||/zamek|castle/.test(landmarkName);
+  const isCityGate=el.tags.historic==='city_gate'||/brama krakowska|city gate/.test(landmarkName);
+  const landmarkCenterX=(minX+maxX)/2,landmarkCenterZ=(minZ+maxZ)/2;
+  const landmarkStone=new THREE.MeshStandardMaterial({color:facadeColor,roughness:.9});
+  const darkRoof=new THREE.MeshStandardMaterial({color:0x343b40,roughness:.82});
+  // Dominanty architektoniczne tylko dla obiektów rozpoznanych po tagach OSM.
+  if(isTownHall&&width>=8&&depth>=8){
+   const tw=Math.max(4,Math.min(7,Math.min(width,depth)*.22)),th=Math.max(12,Math.min(24,h*.78));
+   const tower=new THREE.Mesh(new THREE.BoxGeometry(tw,th,tw),landmarkStone);
+   tower.position.set(landmarkCenterX,h+th/2,landmarkCenterZ);scene.add(tower);
+   const crownH=Math.max(4,Math.min(8,tw*1.12)),crown=new THREE.Mesh(new THREE.ConeGeometry(tw*.88,crownH,4),darkRoof);
+   crown.position.set(landmarkCenterX,h+th+crownH/2,landmarkCenterZ);crown.rotation.y=Math.PI/4;scene.add(crown);
+   const clockMat=new THREE.MeshStandardMaterial({color:0xe8dfc7,roughness:.7}),clockDark=new THREE.MeshStandardMaterial({color:0x292d30,roughness:.7});
+   for(const side of [0,1,2,3]){
+    const angle=side*Math.PI/2,px=landmarkCenterX+Math.sin(angle)*(tw/2+.035),pz=landmarkCenterZ+Math.cos(angle)*(tw/2+.035);
+    const face=new THREE.Mesh(new THREE.CircleGeometry(tw*.19,20),clockMat);
+    face.position.set(px,h+th*.68,pz);face.rotation.y=angle;scene.add(face);
+    const hand=new THREE.Mesh(new THREE.BoxGeometry(.055,tw*.25,.035),clockDark);
+    hand.position.set(px,h+th*.68,pz+.025);hand.rotation.y=angle;scene.add(hand);
+   }
+  }else if(isCityGate&&width>=5&&depth>=5){
+   const tw=Math.max(4,Math.min(7,Math.min(width,depth)*.42)),th=Math.max(11,Math.min(20,h*.9));
+   const gateTower=new THREE.Mesh(new THREE.BoxGeometry(tw,th,tw),new THREE.MeshStandardMaterial({color:0x9b5942,roughness:.96}));
+   gateTower.position.set(landmarkCenterX,h+th/2,landmarkCenterZ);scene.add(gateTower);
+   const capH=Math.max(4,tw*.95),cap=new THREE.Mesh(new THREE.ConeGeometry(tw*.78,capH,4),darkRoof);
+   cap.position.set(landmarkCenterX,h+th+capH/2,landmarkCenterZ);cap.rotation.y=Math.PI/4;scene.add(cap);
+  }else if(isCastle&&width>=12&&depth>=12){
+   const tw=Math.max(3,Math.min(5,Math.min(width,depth)*.16)),th=Math.max(7,Math.min(13,h*.65));
+   for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    const x=landmarkCenterX+sx*(width/2-tw*.62),z=landmarkCenterZ+sz*(depth/2-tw*.62);
+    const turret=new THREE.Mesh(new THREE.CylinderGeometry(tw*.43,tw*.52,th,8),new THREE.MeshStandardMaterial({color:0x98543f,roughness:.96}));
+    turret.position.set(x,h+th/2,z);scene.add(turret);
+    const turretRoof=new THREE.Mesh(new THREE.ConeGeometry(tw*.62,Math.max(2.5,tw*.9),8),darkRoof);
+    turretRoof.position.set(x,h+th+Math.max(1.25,tw*.45),z);scene.add(turretRoof);
+   }
+  }else if(isChurch&&width>=7&&depth>=7){
+   const tx=landmarkCenterX,tz=landmarkCenterZ,towerW=Math.max(2.8,Math.min(5.2,Math.min(width,depth)*.24)),towerH=Math.max(4.5,Math.min(11,h*.42));
+   const tower=new THREE.Mesh(new THREE.BoxGeometry(towerW,towerH,towerW),landmarkStone);
    tower.position.set(tx,h+towerH/2,tz);scene.add(tower);
-   const cap=new THREE.Mesh(new THREE.ConeGeometry(towerW*.72,Math.max(2.2,towerW*.9),4),new THREE.MeshStandardMaterial({color:0x45494d,roughness:.8}));
+   const cap=new THREE.Mesh(new THREE.ConeGeometry(towerW*.72,Math.max(2.2,towerW*.9),4),darkRoof);
    cap.position.set(tx,h+towerH+Math.max(1.1,towerW*.45),tz);cap.rotation.y=Math.PI/4;scene.add(cap);
   }
   // Dachy dopasowane do oznaczeń OSM: dwuspadowe i czterospadowe zamiast jednakowych płaskich brył.
@@ -491,7 +525,7 @@ async function loadOSM(){
   }
   // Nie dodajemy prostokątnego cokołu: wystawał poza nieregularne obrysy.
   buildingBounds.push({minX,maxX,minZ,maxZ,polygon:clean});
-  if(el.tags.name)makePlaceLabel((minX+maxX)/2,h+2.7,(minZ+maxZ)/2,el.tags.name);
+  if(el.tags.name&&(isTownHall||isCastle||isCityGate||isChurch||el.tags.historic==='monument'||el.tags.tourism==='attraction'))makePlaceLabel(landmarkCenterX,h+3,landmarkCenterZ,el.tags.name);
   blds++;
  }else if(el.tags&&(el.tags.historic||el.tags.tourism||el.tags.amenity==='place_of_worship')&&el.tags.name){
   const p=pts[Math.floor(pts.length/2)];makePlaceLabel(p.x,7,p.z,el.tags.name);
