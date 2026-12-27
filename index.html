@@ -722,6 +722,31 @@ async function loadOSM(){
   const p=pts[Math.floor(pts.length/2)];makePlaceLabel(p.x,7,p.z,el.tags.name);
  }
  }
+ // Linie zatrzymania przy znakach STOP i ustąp pierwszeństwa.
+ // Pozycję i kąt wyznaczamy z najbliższego odcinka jezdni OSM.
+ const stopLineMat=new THREE.MeshStandardMaterial({color:0xf0f0e9,roughness:.92});
+ const yieldMat=new THREE.MeshStandardMaterial({color:0xe9e9e2,roughness:.94});
+ for(const control of trafficControls){
+  let best=null,bestDist=10;
+  for(const road of roadPaths)for(let i=1;i<road.length;i++){
+   const a=road[i-1],b=road[i],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+   if(len2<.1)continue;
+   const t=clamp(((control.x-a.x)*dx+(control.z-a.z)*dz)/len2,0,1);
+   const x=a.x+dx*t,z=a.z+dz*t,d=Math.hypot(control.x-x,control.z-z);
+   if(d<bestDist){bestDist=d;best={x,z,dx,dz,width:road.roadWidth||5.5,yaw:Math.atan2(dx,dz)}}
+  }
+  if(!best)continue;
+  const nx=best.dz/Math.hypot(best.dx,best.dz),nz=-best.dx/Math.hypot(best.dx,best.dz);
+  const line=new THREE.Mesh(new THREE.BoxGeometry(Math.min(7.5,best.width*.9),.025,.22),stopLineMat);
+  line.position.set(best.x,.091,best.z);line.rotation.y=best.yaw;scene.add(line);
+  if(control.type==='give_way'){
+   for(let j=-2;j<=2;j++){
+    const tooth=new THREE.Mesh(new THREE.ConeGeometry(.22,.025,3),yieldMat);
+    tooth.rotation.x=-Math.PI/2;tooth.rotation.z=Math.PI;
+    tooth.position.set(best.x+nx*j*.48,.105,best.z+nz*j*.48);scene.add(tooth);
+   }
+  }
+ }
  // Przejścia dla pieszych oznaczone jako węzły OSM.
  // Ustawiamy pasy prostopadle do najbliższego odcinka jezdni.
  const zebraMat=new THREE.MeshStandardMaterial({color:0xe9e9e3,roughness:.92});
