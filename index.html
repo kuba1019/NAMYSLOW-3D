@@ -239,35 +239,60 @@ async function loadOSM(){
    const roofMesh=new THREE.Mesh(roofGeo,new THREE.MeshStandardMaterial({color:roofColor,roughness:.94,side:THREE.DoubleSide}));
    roofMesh.position.y=.035;scene.add(roofMesh);
   }
-  // Detale elewacji: okna rozmieszczone wzdłuż rzeczywistego obrysu budynku.
-  // InstancedMesh ogranicza liczbę wywołań renderowania na telefonach.
+  // Detale elewacji: ramy, szyby i wejścia na obu stronach ścian obrysu.
+  // InstancedMesh utrzymuje rozsądny koszt renderowania na telefonach.
   const floorCount=Math.max(1,Math.floor(h/2.9));
-  const windowGeo=new THREE.BoxGeometry(.88,1.08,.075);
-  const windowMat=new THREE.MeshStandardMaterial({color:0x52798b,roughness:.34,metalness:.12});
-  const windowMatrices=[];
+  const frameGeo=new THREE.BoxGeometry(1.02,1.22,.10);
+  const glassGeo=new THREE.BoxGeometry(.82,1.02,.115);
+  const frameMat=new THREE.MeshStandardMaterial({color:0x51483e,roughness:.82});
+  const glassMat=new THREE.MeshStandardMaterial({color:0x52798b,roughness:.34,metalness:.12});
+  const doorGeo=new THREE.BoxGeometry(1.08,2.18,.13);
+  const doorMat=new THREE.MeshStandardMaterial({color:0x49382c,roughness:.78});
+  const frameMatrices=[],glassMatrices=[],doorMatrices=[];
   const dummy=new THREE.Object3D();
   for(let ei=0;ei<clean.length;ei++){
    const a=clean[ei],b=clean[(ei+1)%clean.length],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
    if(len<4)continue;
-   const count=Math.min(18,Math.floor((len-1.8)/2.5));
+   const count=Math.min(14,Math.floor((len-1.8)/2.8));
    if(count<1)continue;
    const yaw=-Math.atan2(dz,dx),nx=dz/len,nz=-dx/len;
-   for(let floor=0;floor<floorCount;floor++){
-    const wy=1.45+floor*2.75;
-    if(wy+0.6>h-.25)continue;
-    for(let wi=0;wi<count;wi++){
-     if(windowMatrices.length>=180)break;
-     const along=(wi+1)*len/(count+1);
-     dummy.position.set(a.x+dx*along/len+nx*.075,wy,a.z+dz*along/len+nz*.075);
+   // Dwie strony obrysu — dzięki temu okna nie znikają na odwrotnych elewacjach.
+   for(const side of [-1,1]){
+    const sx=nx*side,sz=nz*side;
+    for(let floor=0;floor<floorCount;floor++){
+     const wy=1.48+floor*2.75;
+     if(wy+0.65>h-.25)continue;
+     for(let wi=0;wi<count;wi++){
+      if(frameMatrices.length>=120)break;
+      const along=(wi+1)*len/(count+1);
+      const px=a.x+dx*along/len+sx*.075,pz=a.z+dz*along/len+sz*.075;
+      dummy.position.set(px,wy,pz);dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+      frameMatrices.push(dummy.matrix.clone());
+      dummy.position.set(px,wy,pz);dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+      glassMatrices.push(dummy.matrix.clone());
+     }
+    }
+    // Jedno wejście przy parterze na dłuższej ścianie.
+    if(len>7&&doorMatrices.length<20){
+     const along=len*.5;
+     dummy.position.set(a.x+dx*along/len+sx*.09,1.12,a.z+dz*along/len+sz*.09);
      dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
-     windowMatrices.push(dummy.matrix.clone());
+     doorMatrices.push(dummy.matrix.clone());
     }
    }
   }
-  if(windowMatrices.length){
-   const windows=new THREE.InstancedMesh(windowGeo,windowMat,windowMatrices.length);
-   windowMatrices.forEach((m,i)=>windows.setMatrixAt(i,m));
-   windows.instanceMatrix.needsUpdate=true;scene.add(windows);
+  if(frameMatrices.length){
+   const frames=new THREE.InstancedMesh(frameGeo,frameMat,frameMatrices.length);
+   const glass=new THREE.InstancedMesh(glassGeo,glassMat,glassMatrices.length);
+   frameMatrices.forEach((m,i)=>frames.setMatrixAt(i,m));
+   glassMatrices.forEach((m,i)=>glass.setMatrixAt(i,m));
+   frames.instanceMatrix.needsUpdate=true;glass.instanceMatrix.needsUpdate=true;
+   scene.add(frames);scene.add(glass);
+  }
+  if(doorMatrices.length){
+   const doors=new THREE.InstancedMesh(doorGeo,doorMat,doorMatrices.length);
+   doorMatrices.forEach((m,i)=>doors.setMatrixAt(i,m));
+   doors.instanceMatrix.needsUpdate=true;scene.add(doors);
   }
   // Nie dodajemy prostokątnego cokołu: wystawał poza nieregularne obrysy i tworzył artefakty.
   buildingBounds.push({minX,maxX,minZ,maxZ});
