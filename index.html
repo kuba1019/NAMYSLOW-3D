@@ -110,6 +110,28 @@ function makeFallbackCity(){
 function trafficCar(){const g=new THREE.Group();const color=[0xb83c36,0xe1e1e1,0x303c4d,0xc9a33b,0x47815f,0xeeeeee][Math.floor(rand(0,6))];box(1.8,.65,3.8,0,.7,0,mat(color,.4),g);box(1.5,.7,1.8,0,1.28,-.15,mats.glass,g);scene.add(g);traffic.push(g);return g}
 function makeTraffic(x,z){const g=trafficCar();g.position.set(x,0,z);g.userData={angle:Math.random()<.5?0:Math.PI/2,speed:rand(3,8)}}
 function makeTrafficOnPath(path,progress,direction=1){const total=path.reduce((n,p,i)=>i?n+p.distanceTo(path[i-1]):0,0);if(total<45)return;const g=trafficCar();const baseSpeed=rand(5,8);g.userData={path,progress,direction,speed:baseSpeed,baseSpeed,total};placeTrafficOnPath(g);return g}
+function continueTrafficRoute(g){
+ const u=g.userData,oldPath=u.path;
+ const endpoint=u.direction<0?oldPath[0]:oldPath[oldPath.length-1];
+ const candidates=[];
+ for(const path of roadPaths){
+  if(path===oldPath||path.length<2)continue;
+  const length=path.reduce((n,p,i)=>i?n+p.distanceTo(path[i-1]):0,0);
+  if(length<45)continue;
+  const start=path[0],end=path[path.length-1];
+  const ds=endpoint.distanceTo(start),de=endpoint.distanceTo(end);
+  if(ds<7)candidates.push({path,direction:1,distance:ds,length});
+  if(de<7)candidates.push({path,direction:-1,distance:de,length});
+ }
+ // Prefer a different street at a shared OSM endpoint; otherwise reverse safely.
+ const alternatives=candidates.filter(c=>c.path!==u.previousPath);
+ const choices=alternatives.length?alternatives:candidates;
+ if(!choices.length){u.direction*=-1;u.progress=0;return}
+ choices.sort((a,b)=>a.distance-b.distance);
+ const nearest=choices.filter(c=>c.distance<=choices[0].distance+1.5);
+ const next=nearest[Math.floor(Math.random()*nearest.length)];
+ u.previousPath=oldPath;u.path=next.path;u.direction=next.direction;u.total=next.length;u.progress=0;u.turnSlow=1;
+}
 function placeTrafficOnPath(g){
  const u=g.userData;if(!u.path||u.path.length<2)return;
  const sample=distance=>{
@@ -480,7 +502,7 @@ function update(dt){
    u.speed+=(targetSpeed-u.speed)*Math.min(1,dt*2.4);
    // Na końcu odcinka auto zawraca po tej samej drodze zamiast teleportować się na początek.
    u.progress+=u.speed*dt;
-   if(u.progress>=u.total){u.progress=u.total;u.direction*=-1;u.progress=0}
+   if(u.progress>=u.total)continueTrafficRoute(t);
    placeTrafficOnPath(t);
   }else{
    const a=u.angle;t.position.x+=Math.sin(a)*u.speed*dt;t.position.z+=Math.cos(a)*u.speed*dt;
