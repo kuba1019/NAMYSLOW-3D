@@ -22,7 +22,6 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 <div id="controls"><div class="pad"><button class="drive" data-key="left">◀</button><button class="drive" data-key="right">▶</button></div><div class="pedals"><button class="pedal" data-key="gas">GAZ ▲</button><button class="pedal brake" data-key="brake">HAMULEC ▼</button></div></div>
 <div id="toast"></div>
 <div id="loading"><div class="loadbox"><div class="spinner"></div><b>Ładowanie Namysłowa 3D</b><p style="color:#b9c9d4;font-size:13px">Pobieranie ulic i rzeczywistych obrysów budynków z OpenStreetMap.</p></div></div>
-<script src="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id),status=$('status');let viewer,streetLayer,satelliteLayer,satelliteOn=false,car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
@@ -140,6 +139,27 @@ $('searchBtn').onclick=()=>{const q=$('streetSearch').value.trim().toLocaleLower
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();touch[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>touch[k]=false))});
 addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-try{init()}catch(e){console.error(e);status.textContent='Błąd uruchamiania: '+(e&&e.message?e.message:'nieznany');$('loading').innerHTML='<div class="loadbox"><b>Nie udało się uruchomić sceny 3D</b><p style="font-size:13px;color:#b9c9d4">'+(e&&e.message?e.message:'Sprawdź połączenie i odśwież stronę.')+'</p></div>';}
+function showBootError(message){
+ status.textContent=message;
+ $('loading').innerHTML='<div class="loadbox"><b>Nie można uruchomić Namysłowa 3D</b><p style="font-size:13px;color:#b9c9d4;margin:12px 0">'+message+'</p><button onclick="location.reload()">SPRÓBUJ PONOWNIE</button></div>';
+}
+function boot(){try{init()}catch(e){console.error(e);showBootError('Błąd uruchamiania: '+(e&&e.message?e.message:'nieznany'));}}
+if(window.Cesium){boot()}else{
+ status.textContent='Pobieranie silnika 3D…';
+ let finished=false,attempt=0;
+ const urls=[
+  'https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js',
+  'https://cdn.jsdelivr.net/npm/cesium@1.127/Build/Cesium/Cesium.js'
+ ];
+ function loadEngine(){
+  if(attempt>=urls.length){showBootError('Nie udało się pobrać silnika 3D z dwóch serwerów. Sprawdź internet lub wyłącz blokadę skryptów.');return}
+  const script=document.createElement('script');script.src=urls[attempt++];script.async=true;
+  const timer=setTimeout(()=>{if(!finished){script.remove();loadEngine()}},12000);
+  script.onload=()=>{clearTimeout(timer);if(finished)return;finished=true;boot()};
+  script.onerror=()=>{clearTimeout(timer);if(!finished)loadEngine()};
+  document.head.appendChild(script);
+ }
+ loadEngine();
+}
 })();
 </script></body></html>
