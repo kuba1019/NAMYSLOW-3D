@@ -137,6 +137,43 @@ async function loadOSM(){
   mesh.position.y=.03;
   mesh.castShadow=false;mesh.receiveShadow=false;
   scene.add(mesh);
+  // Dachy dopasowane do oznaczeń OSM: dwuspadowe i czterospadowe zamiast jednakowych płaskich brył.
+  const roofShape=String(el.tags['building:roof:shape']||el.tags['roof:shape']||'').toLowerCase();
+  const roofHeightTag=parseFloat(String(el.tags['roof:height']||'').replace(/[^0-9.]/g,''));
+  const roofH=Number.isFinite(roofHeightTag)&&roofHeightTag>0.8?Math.min(roofHeightTag,8):Math.max(1.2,Math.min(3.8,Math.min(width,depth)*.22));
+  if(['gabled','half-hipped','hipped','pyramidal'].includes(roofShape)||(!roofShape&&h>=6&&Math.min(width,depth)>=5)){
+   const ridgeAlongX=width>=depth;
+   const roofGeo=new THREE.BufferGeometry();
+   let verts;
+   if(ridgeAlongX){
+    const midZ=(minZ+maxZ)/2;
+    verts=[
+     minX,h,minZ, maxX,h,minZ, maxX,h+roofH,midZ,
+     minX,h,minZ, maxX,h+roofH,midZ, minX,h, maxZ,
+     minX,h,maxZ, maxX,h,maxZ, maxX,h+roofH,midZ,
+     minX,h,maxZ, maxX,h+roofH,midZ, minX,h,minZ
+    ];
+   }else{
+    const midX=(minX+maxX)/2;
+    verts=[
+     minX,h,minZ, midX,h+roofH,minZ, minX,h,maxZ,
+     minX,h,maxZ, midX,h+roofH,minZ, midX,h+roofH,maxZ,
+     maxX,h,minZ, maxX,h,maxZ, midX,h+roofH,maxZ,
+     maxX,h,minZ, midX,h+roofH,maxZ, midX,h+roofH,minZ
+    ];
+   }
+   roofGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+   roofGeo.computeVertexNormals();
+   let roofColor=0x62584d;
+   const roofTag=String(el.tags['roof:colour']||el.tags['roof:color']||'').trim();
+   if(/^#[0-9a-f]{6}$/i.test(roofTag))roofColor=parseInt(roofTag.slice(1),16);
+   else if(/red|czerw/i.test(roofTag))roofColor=0x85483c;
+   else if(/black|dark|czarn/i.test(roofTag))roofColor=0x34383b;
+   else if(/grey|gray|szar/i.test(roofTag))roofColor=0x777777;
+   else if(/brown|brąz|bra?z/i.test(roofTag))roofColor=0x695044;
+   const roofMesh=new THREE.Mesh(roofGeo,new THREE.MeshStandardMaterial({color:roofColor,roughness:.94,side:THREE.DoubleSide}));
+   roofMesh.position.y=.035;scene.add(roofMesh);
+  }
   // Detale elewacji: okna rozmieszczone wzdłuż rzeczywistego obrysu budynku.
   // InstancedMesh ogranicza liczbę wywołań renderowania na telefonach.
   const floorCount=Math.max(1,Math.floor(h/2.9));
