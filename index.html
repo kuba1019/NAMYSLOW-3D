@@ -126,7 +126,7 @@ async function loadOSM(){
   shape.closePath();
   const levels=Number(el.tags['building:levels']||0);
   const taggedHeight=parseFloat(String(el.tags.height||'').replace(/[^0-9.]/g,''));
-  const h=Number.isFinite(taggedHeight)&&taggedHeight>2?Math.min(taggedHeight,55):(levels>0?Math.min(levels*3.0,55):9);
+  const h=Number.isFinite(taggedHeight)&&taggedHeight>2?Math.min(taggedHeight,55):(levels>0?Math.min(levels*3.0,55):7.5);
   const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:1,steps:1});
   // Odbicie współrzędnej Z przed obrotem zachowuje położenie na mapie,
   // a obrót -PI/2 kieruje wyciąganie budynku w górę (+Y).
@@ -141,7 +141,7 @@ async function loadOSM(){
   const roofShape=String(el.tags['building:roof:shape']||el.tags['roof:shape']||'').toLowerCase();
   const roofHeightTag=parseFloat(String(el.tags['roof:height']||'').replace(/[^0-9.]/g,''));
   const roofH=Number.isFinite(roofHeightTag)&&roofHeightTag>0.8?Math.min(roofHeightTag,8):Math.max(1.2,Math.min(3.8,Math.min(width,depth)*.22));
-  if(['gabled','half-hipped','hipped','pyramidal'].includes(roofShape)||(!roofShape&&h>=6&&Math.min(width,depth)>=5)){
+  if(['gabled','half-hipped','hipped','pyramidal'].includes(roofShape)){
    const ridgeAlongX=width>=depth;
    const roofGeo=new THREE.BufferGeometry();
    let verts;
@@ -204,10 +204,7 @@ async function loadOSM(){
    windowMatrices.forEach((m,i)=>windows.setMatrixAt(i,m));
    windows.instanceMatrix.needsUpdate=true;scene.add(windows);
   }
-  // Cokół budynku podkreśla styk elewacji z chodnikiem.
-  const baseMat=new THREE.MeshStandardMaterial({color:0x77746d,roughness:.95});
-  const baseGeo=new THREE.BoxGeometry(Math.min(width,18),.28,Math.min(depth,18));
-  if(width<35&&depth<35){const base=new THREE.Mesh(baseGeo,baseMat);base.position.set((minX+maxX)/2,.18,(minZ+maxZ)/2);scene.add(base)}
+  // Nie dodajemy prostokątnego cokołu: wystawał poza nieregularne obrysy i tworzył artefakty.
   buildingBounds.push({minX,maxX,minZ,maxZ});
   if(el.tags.name)makePlaceLabel((minX+maxX)/2,h+2.7,(minZ+maxZ)/2,el.tags.name);
   blds++;
