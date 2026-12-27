@@ -481,9 +481,23 @@ function input(k){return !!(keys[k]||touch[k])}
 function update(dt){
  if(!running||paused)return;
  const gas=demoMode||input('gas')||keys.ArrowUp||keys.KeyW,brake=input('brake')||keys.ArrowDown||keys.KeyS,left=input('left')||keys.ArrowLeft||keys.KeyA,right=input('right')||keys.ArrowRight||keys.KeyD;
- if(gas)speed+=15*dt;else speed-=3.5*dt;if(brake)speed-=27*dt;speed=clamp(speed,-8,70);
- const steerInput=demoMode?Math.sin(clock.elapsedTime*.22)*.12:(right?1:0)-(left?1:0);steer+=(steerInput-steer)*Math.min(1,dt*5);carWheels.forEach(w=>w.rotation.x+=speed*dt*.16);brakeLights.forEach(l=>l.material.color.setHex(brake?0xff2015:0x7d1717));
- car.rotation.y-=steer*dt*(.45+Math.abs(speed)*.012);const forward=new THREE.Vector3(-Math.sin(car.rotation.y),0,-Math.cos(car.rotation.y));const prevX=car.position.x,prevZ=car.position.z;car.position.addScaledVector(forward,speed*dt/3.6);car.position.x=clamp(car.position.x,-600,600);car.position.z=clamp(car.position.z,-600,600);if(buildingBounds.some(b=>car.position.x>b.minX-1.25&&car.position.x<b.maxX+1.25&&car.position.z>b.minZ-1.25&&car.position.z<b.maxZ+1.25)){car.position.set(prevX,0,prevZ);speed=0}
+ const accel=10.8,serviceBrake=25,reverseAccel=7.5;
+ // Model jazdy typu bicycle: opór toczenia/aerodynamiczny oraz skręt zależny od prędkości.
+ if(gas){if(speed<0)speed=Math.min(0,speed+18*dt);else speed+=accel*(1-Math.min(speed,70)*.0035)*dt}
+ else if(brake){if(speed>0)speed=Math.max(0,speed-serviceBrake*dt);else speed=Math.max(-8,speed-reverseAccel*dt)}
+ else {const resistance=.65+.0015*speed*speed;speed=Math.abs(speed)<=resistance*dt?0:speed-Math.sign(speed)*resistance*dt}
+ speed=clamp(speed,-8,70);
+ const steerInput=demoMode?Math.sin(clock.elapsedTime*.22)*.12:(right?1:0)-(left?1:0);steer+=(steerInput-steer)*Math.min(1,dt*4.2);
+ carWheels.forEach(w=>w.rotation.x+=speed*dt*.16);brakeLights.forEach(l=>l.material.color.setHex(brake&&speed>=0?0xff2015:0x7d1717));
+ const prevX=car.position.x,prevZ=car.position.z,prevYaw=car.rotation.y;
+ const steeringAngle=steer*.52,wheelbase=2.75,velocity=speed/3.6;
+ car.rotation.y-=velocity/wheelbase*Math.tan(steeringAngle)*dt;
+ const forward=new THREE.Vector3(-Math.sin(car.rotation.y),0,-Math.cos(car.rotation.y));
+ car.position.addScaledVector(forward,speed*dt/3.6);car.position.x=clamp(car.position.x,-600,600);car.position.z=clamp(car.position.z,-600,600);
+ carBody.rotation.z=-steer*Math.min(Math.abs(speed)/55,1)*.045;
+ const hitBuilding=buildingBounds.some(b=>car.position.x>b.minX-1.25&&car.position.x<b.maxX+1.25&&car.position.z>b.minZ-1.25&&car.position.z<b.maxZ+1.25);
+ let hitVehicle=false;for(const t of traffic){if(Math.hypot(car.position.x-t.position.x,car.position.z-t.position.z)<2.65){hitVehicle=true;if(t.userData)t.userData.speed=Math.min(t.userData.speed||0,1);break}}
+ if(hitBuilding||hitVehicle){car.position.set(prevX,0,prevZ);car.rotation.y=prevYaw;speed=hitVehicle?Math.min(0,speed)*-.12:0;steer*=.35;}
  // Sygnalizacja działa cyklicznie: czerwone, czerwono-żółte, zielone i żółte.
  trafficSignals.forEach(sig=>{
   const phase=(clock.elapsedTime+sig.offset)%24;
