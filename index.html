@@ -202,6 +202,21 @@ async function loadOSM(){
   mesh.position.y=.03;
   mesh.castShadow=false;mesh.receiveShadow=false;
   scene.add(mesh);
+  if(el.tags.name){
+   makePlaceLabel((minX+maxX)/2,Math.min(h+2.2,18),(minZ+maxZ)/2,String(el.tags.name).slice(0,70));
+  }
+  const buildingKind=String(el.tags.building||'').toLowerCase();
+  const isChurch=['church','cathedral','chapel','basilica'].includes(buildingKind)||(el.tags.amenity==='place_of_worship'&&!!el.tags.name);
+  if(isChurch&&width>=7&&depth>=7){
+   const tx=(minX+maxX)/2,tz=(minZ+maxZ)/2;
+   const towerW=Math.max(2.8,Math.min(5.2,Math.min(width,depth)*.24));
+   const towerH=Math.max(4.5,Math.min(11,h*.42));
+   const towerMat=new THREE.MeshStandardMaterial({color:facadeColor,roughness:.9});
+   const tower=new THREE.Mesh(new THREE.BoxGeometry(towerW,towerH,towerW),towerMat);
+   tower.position.set(tx,h+towerH/2,tz);scene.add(tower);
+   const cap=new THREE.Mesh(new THREE.ConeGeometry(towerW*.72,Math.max(2.2,towerW*.9),4),new THREE.MeshStandardMaterial({color:0x45494d,roughness:.8}));
+   cap.position.set(tx,h+towerH+Math.max(1.1,towerW*.45),tz);cap.rotation.y=Math.PI/4;scene.add(cap);
+  }
   // Dachy dopasowane do oznaczeń OSM: dwuspadowe i czterospadowe zamiast jednakowych płaskich brył.
   const roofShape=String(el.tags['building:roof:shape']||el.tags['roof:shape']||'').toLowerCase();
   const roofHeightTag=parseFloat(String(el.tags['roof:height']||'').replace(/[^0-9.]/g,''));
