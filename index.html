@@ -546,6 +546,7 @@ function update(dt){
     const ahead=sx*headingX+sz*headingZ;
     if(dist<12&&ahead>0&&ahead<dist+1){
      if(sign.type==='stop'){
+      if(u.lastStopSign===sign&&u.stopWaitUntil&&clock.elapsedTime>=u.stopWaitUntil)continue;
       if(dist<3.2&&u.lastStopSign!==sign){u.lastStopSign=sign;u.stopWaitUntil=clock.elapsedTime+1.8}
       if(u.stopWaitUntil&&clock.elapsedTime<u.stopWaitUntil)targetSpeed=0;
       else targetSpeed=Math.min(targetSpeed,brakingSpeed(dist,2.2));
