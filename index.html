@@ -220,8 +220,8 @@ async function loadOSM(){
    }
    // Oznakowanie zgodne z ruchem prawostronnym: białe linie pasów,
    // bez żółtej linii osiowej stosowanej błędnie na zwykłych ulicach.
-   if(!walk&&['primary','secondary','tertiary','trunk'].includes(type)){
-    const laneCount=Number.isFinite(lanes)&&lanes>0?Math.min(6,lanes):(type==='trunk'||type==='primary'?2:width>=7.2?2:1);
+   if(!walk&&['primary','secondary','tertiary','trunk','residential','unclassified'].includes(type)){
+    const laneCount=Number.isFinite(lanes)&&lanes>0?Math.min(6,lanes):(type==='trunk'||type==='primary'?2:width>=5.4?2:1);
     const oneWay=el.tags.oneway==='yes'||el.tags.oneway==='-1'||el.tags.junction==='roundabout';
     const dividerCount=oneWay?laneCount-1:(laneCount>=2?1:0);
     if(dividerCount>0){
