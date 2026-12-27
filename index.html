@@ -13,8 +13,8 @@
 <div id="menu"><div class="box panel"><h1>NAMYSŁÓW 3D</h1><p>Otwarty symulator jazdy po mieście. Wsiądź za kierownicę, poznawaj ulice i sprawdzaj warunki na drodze.</p><button class="primary" id="start">ROZPOCZNIJ JAZDĘ</button><button class="secondary" id="demo">Tryb demonstracyjny</button><p class="note">Sterowanie: WASD / strzałki · spacja — hamulec · C — kamera · L — światła · N — dzień/noc</p></div></div>
 <div id="toast"></div>
 <div id="hud">
- <div class="top"><div class="brand panel">NAMYSŁÓW 3D<small id="worldLabel">MIASTO • TRYB JAZDY</small></div><div class="stats panel"><div class="speed"><span id="speed">0</span> <small>km/h</small></div><div class="status" id="gear">P • POSTÓJ</div></div></div>
- <div class="tools"><button class="tool" id="camera">Kamera</button><button class="tool" id="lights">Światła</button><button class="tool" id="weather">Pogoda: sucho</button><button class="tool" id="cycle">Dzień / noc</button><button class="tool" id="pause">Pauza</button></div>
+ <div class="top"><div class="brand panel">NAMYSŁÓW 3D<small id="worldLabel">MIASTO • TRYB JAZDY</small></div><div class="stats panel"><div class="speed"><span id="speed">0</span> <small>km/h</small></div><div class="status" id="gear">P • POSTÓJ</div><div class="status" id="limitStatus">LIMIT 50 km/h</div></div></div>
+ <div class="tools"><button class="tool" id="camera">Kamera</button><button class="tool" id="lights">Światła</button><button class="tool" id="weather">Pogoda: sucho</button><button class="tool" id="cycle">Dzień / noc</button><button class="tool" id="pause">Pauza</button><button class="tool" id="fullscreen">Pełny ekran</button></div>
  <div class="bottom"><div class="hint panel" id="hint">Wczytywanie ulic i budynków…</div></div>
  <div class="minimap"><canvas id="map" width="240" height="240"></canvas></div>
 </div>
@@ -23,7 +23,7 @@
 <script>
 (()=>{let attempts=0;function fallback2D(reason='Silnik 3D niedostępny'){const canvas=document.createElement('canvas');canvas.id='fallback-drive';canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:2;touch-action:none';document.body.appendChild(canvas);const ctx=canvas.getContext('2d');let x=0,z=0,a=0,v=0,last=0,active=false,paused=false,cam=0,nightMode=false;const held={};function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}resize();addEventListener('resize',resize);function say(s){const t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(say.t);say.t=setTimeout(()=>t.style.opacity=0,1700)}function start2(){active=true;paused=false;document.getElementById('menu').style.display='none';document.getElementById('hint').textContent='Tryb awaryjny 2D — sterowanie działa bez pobierania silnika 3D.'}document.getElementById('start').onclick=start2;document.getElementById('demo').onclick=()=>{start2();say('Uruchomiono tryb demonstracyjny 2D')};document.getElementById('camera').onclick=()=>{cam=(cam+1)%3;say('Widok '+(cam+1)+'/3')};document.getElementById('lights').onclick=()=>say('Światła: tryb 2D');document.getElementById('weather').onclick=e=>{e.currentTarget.textContent=e.currentTarget.textContent.includes('sucho')?'Pogoda: mokro':'Pogoda: sucho'};document.getElementById('cycle').onclick=()=>{nightMode=!nightMode;say(nightMode?'Tryb nocny':'Tryb dzienny')};document.getElementById('pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'Wznów':'Pauza'};addEventListener('keydown',e=>{held[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>held[e.code]=false);document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();held[k]=true});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,e=>{e.preventDefault();held[k]=false}))});function frame(t){requestAnimationFrame(frame);const dt=Math.min((t-last)/1000||0,.04);last=t;if(active&&!paused){const gas=held.gas||held.ArrowUp||held.KeyW,br=held.brake||held.ArrowDown||held.KeyS,l=held.left||held.ArrowLeft||held.KeyA,r=held.right||held.ArrowRight||held.KeyD;v=Math.max(-8,Math.min(70,v+(gas?18:-4)*dt-(br?28*dt:0)));a+=(Number(r)-Number(l))*dt*(.8+Math.abs(v)*.018);x+=Math.sin(a)*v*dt*.22;z+=Math.cos(a)*v*dt*.22;document.getElementById('speed').textContent=Math.round(Math.abs(v));document.getElementById('gear').textContent=v>1?'D • JAZDA':v< -1?'R • COFANIE':'P • POSTÓJ'}const w=innerWidth,h=innerHeight;ctx.fillStyle=nightMode?'#101c2a':'#789b75';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);ctx.rotate(-a);ctx.translate(-w/2,-h/2);const step=100,ox=((x*2)%step),oz=((z*2)%step);ctx.strokeStyle=nightMode?'#53616c':'#d0d2c7';ctx.lineWidth=44;for(let i=-6;i<8;i++){let px=w/2+i*step-ox,pz=h/2+i*step-oz;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,pz);ctx.lineTo(w,pz);ctx.stroke()}ctx.strokeStyle='#f6d45b';ctx.lineWidth=2;ctx.setLineDash([15,13]);for(let i=-6;i<8;i++){let px=w/2+i*step-ox,pz=h/2+i*step-oz;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,pz);ctx.lineTo(w,pz);ctx.stroke()}ctx.setLineDash([]);ctx.restore();ctx.save();ctx.translate(w/2,h/2);ctx.rotate(a);ctx.fillStyle='#152a3a';ctx.fillRect(-15,-27,30,54);ctx.fillStyle='#38b8ef';ctx.fillRect(-12,-22,24,14);ctx.fillStyle='#e7e7e7';ctx.fillRect(-12,10,24,12);ctx.restore()}requestAnimationFrame(frame);document.getElementById('loading').style.display='none';document.getElementById('worldLabel').textContent='TRYB AWARYJNY • 2D';document.getElementById('hint').textContent='TRYB 2D • Przyczyna: '+reason;say('Tryb 2D: '+reason)}const boot=()=>{if(!window.THREE){if(++attempts>55){fallback2D('Nie udało się pobrać biblioteki Three.js z serwera CDN.');return}setTimeout(boot,150);return;} (()=>{'use strict';
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
-let scene,camera,renderer,car,carBody,frontLights=[],traffic=[],people=[],buildings=[],roadLines=[],streetLights=[],roadPaths=[],keys={},touch={},running=false,paused=false,night=false,wet=false,cameraMode=0,headlights=false,clock,last=0,speed=0,steer=0,worldReady=false,osmRoads=0;
+let scene,camera,renderer,car,carBody,frontLights=[],headlightBeams=[],traffic=[],people=[],buildings=[],roadLines=[],streetLights=[],roadPaths=[],roadLimits=[],placeLabels=[],rainPoints=null,rainArray=null,limitCheck=0,currentSpeedLimit=50,keys={},touch={},running=false,paused=false,night=false,wet=false,cameraMode=0,headlights=false,clock,last=0,speed=0,steer=0,worldReady=false,osmRoads=0;
 const origin={lat:51.0755,lon:17.7220},scale=8500;
 function toast(s){const e=$('toast');e.textContent=s;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,1900)}
 function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
@@ -35,7 +35,7 @@ function init(){
  scene.add(new THREE.HemisphereLight(0xd9edff,0x40513c,2));
  const sun=new THREE.DirectionalLight(0xfff0d7,2.1);sun.position.set(-120,190,90);sun.castShadow=false;scene.add(sun);scene.userData.sun=sun;
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),new THREE.MeshBasicMaterial({color:0x66865f}));ground.rotation.x=-Math.PI/2;ground.position.y=-.18;ground.receiveShadow=false;scene.add(ground);
- makeCar();clock=new THREE.Clock();animate();loadOSM();
+ makeCar();camera.position.set(0,8,15);camera.lookAt(0,0,0);clock=new THREE.Clock();animate();loadOSM();
 }
 function makeCar(){
  car=new THREE.Group();carBody=new THREE.Group();car.add(carBody);
@@ -43,7 +43,7 @@ function makeCar(){
  const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.62,.76,2.15),mats.glass);cabin.position.set(0,1.43,-.25);cabin.castShadow=true;carBody.add(cabin);
  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.58,.12,1.7),mat(0x1d3545,.5));roof.position.set(0,1.84,-.22);carBody.add(roof);
  for(const x of [-.78,.78])for(const z of [-1.4,1.4]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.2,16),mats.dark);w.rotation.z=Math.PI/2;w.position.set(x,.47,z);car.add(w)}
- for(const x of [-.68,.68]){const l=new THREE.Mesh(new THREE.BoxGeometry(.38,.2,.08),mat(0xfff3cf,.2));l.position.set(x,.88,-2.2);carBody.add(l);frontLights.push(l)}
+ for(const x of [-.68,.68]){const l=new THREE.Mesh(new THREE.BoxGeometry(.38,.2,.08),mat(0xfff3cf,.2));l.position.set(x,.88,-2.2);carBody.add(l);frontLights.push(l);const beam=new THREE.SpotLight(0xffefcf,0,75,Math.PI/7,.45,1.3);beam.position.set(x,.9,-2.15);beam.target.position.set(x,0,-28);carBody.add(beam);carBody.add(beam.target);headlightBeams.push(beam)}
  car.position.set(0,0,0);scene.add(car);
 }
 function box(w,h,d,x,y,z,material,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
@@ -57,6 +57,29 @@ function makeBuilding(x,z,w,d,h,seed=0){
  }
  for(let f=0;f<floors;f++)for(let c=0;c<Math.max(1,Math.floor(d/2.3));c++)for(const side of [-1,1])box(.055,.9,Math.min(.7,d/3),side*(w/2+.03),1.2+f*2.7,-d/2+(c+1)*d/(Math.floor(d/2.3)+1),mats.glass,b);
  scene.add(b);buildings.push(b);return b;
+}
+function makePlaceLabel(x,y,z,label){
+ if(placeLabels.length>=45||!label)return;
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const c=canvas.getContext('2d');
+ c.fillStyle='rgba(8,20,31,.82)';c.beginPath();c.roundRect(4,4,504,88,18);c.fill();
+ c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=3;c.stroke();
+ c.fillStyle='#fff';c.font='bold 34px system-ui';c.textAlign='center';c.textBaseline='middle';
+ let name=String(label).slice(0,42);c.fillText(name,256,49,470);
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:true}));
+ sprite.position.set(x,y,z);sprite.scale.set(Math.max(8,Math.min(25,name.length*.48)),4.7,1);scene.add(sprite);placeLabels.push(sprite);
+}
+function makeRain(){
+ const count=650;const positions=new Float32Array(count*3);
+ for(let i=0;i<count;i++){positions[i*3]=rand(-90,90);positions[i*3+1]=rand(2,65);positions[i*3+2]=rand(-90,90)}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+ rainArray=positions;rainPoints=new THREE.Points(geo,new THREE.PointsMaterial({color:0xb8d9ef,size:.13,transparent:true,opacity:.65}));
+ rainPoints.visible=false;scene.add(rainPoints);
+}
+function updateRain(dt){
+ if(!rainPoints||!wet||!car)return;const a=rainPoints.geometry.attributes.position.array;
+ for(let i=0;i<a.length;i+=3){a[i+1]-=38*dt;a[i]+=car.position.x*.0;if(a[i+1]<0){a[i]=car.position.x+rand(-90,90);a[i+1]=rand(25,65);a[i+2]=car.position.z+rand(-90,90)}}
+ rainPoints.geometry.attributes.position.needsUpdate=true;rainPoints.position.set(0,0,0);
 }
 function makeRoad(x,z,w,d,rotation=0){const g=new THREE.Group();g.position.set(x,.015,z);g.rotation.y=rotation;const r=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),mats.road);r.receiveShadow=true;g.add(r);
  const edge=new THREE.Mesh(new THREE.BoxGeometry(w,.17,.35),mats.side);edge.position.z=d/2+.17;g.add(edge);const edge2=edge.clone();edge2.position.z=-d/2-.17;g.add(edge2);
@@ -80,7 +103,7 @@ async function loadOSM(){
  if(!data){makeFallbackCity();$('loading').style.display='none';$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
  let roads=0,blds=0;
  for(const el of data.elements||[]){if(!el.geometry||el.geometry.length<2)continue;const pts=el.geometry.map(p=>project(p.lat,p.lon));
- if(el.tags&&el.tags.highway){const type=el.tags.highway;const walk=['footway','path','pedestrian','steps','cycleway'].includes(type);const width=type==='motorway'?12:['primary','secondary','trunk'].includes(type)?9:['tertiary','residential','unclassified'].includes(type)?6:walk?2.4:3.5;const grp=new THREE.Group();const material=mat(walk?0x777e7d:0x303943);const roadY=.02+(roads%13)*.0015;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.2)continue;const seg=new THREE.Mesh(new THREE.BoxGeometry(width,.09,len+.12),material);seg.position.set((a.x+b.x)/2,roadY,(a.z+b.z)/2);seg.rotation.y=Math.atan2(dx,dz);seg.receiveShadow=false;grp.add(seg)}scene.add(grp);if(!walk&&pts.length>1)roadPaths.push(pts);roads++}
+ if(el.tags&&el.tags.highway){const type=el.tags.highway;const walk=['footway','path','pedestrian','steps','cycleway'].includes(type);const width=type==='motorway'?12:['primary','secondary','trunk'].includes(type)?9:['tertiary','residential','unclassified'].includes(type)?6:walk?2.4:3.5;const grp=new THREE.Group();const material=mat(walk?0x777e7d:0x303943);const roadY=.02+(roads%13)*.0015;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.2)continue;const seg=new THREE.Mesh(new THREE.BoxGeometry(width,.09,len+.12),material);seg.position.set((a.x+b.x)/2,roadY,(a.z+b.z)/2);seg.rotation.y=Math.atan2(dx,dz);seg.receiveShadow=false;grp.add(seg)}scene.add(grp);if(!walk&&pts.length>1){roadPaths.push(pts);let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
  else if(el.tags&&el.tags.building){
   // Oczyszczenie obrysu OSM: błędne/zdublowane punkty powodowały samoprzecinające się dachy.
   const clean=[];
@@ -107,7 +130,7 @@ async function loadOSM(){
   const mesh=new THREE.Mesh(geo,material);
   mesh.position.y=.03;
   mesh.castShadow=false;mesh.receiveShadow=false;
-  scene.add(mesh);blds++;
+  scene.add(mesh);if(el.tags.name)makePlaceLabel((minX+maxX)/2,h+2.7,(minZ+maxZ)/2,el.tags.name);blds++;
  }
  }
  osmRoads=roads;$('loading').style.display='none';if(roads===0){makeFallbackCity();$('hint').textContent='Brak dróg w danych mapy — uruchomiono miasto zastępcze.'}if(roads>0){
@@ -118,12 +141,13 @@ async function loadOSM(){
   for(const path of roadPaths)for(const p of path){const d=p.x*p.x+p.z*p.z;if(d<nearestD){nearestD=d;nearest=p}}
   if(nearest&&nearestD<180000){car.position.set(nearest.x,0,nearest.z);car.rotation.y=0}
   const usable=roadPaths.filter(p=>p.length>1&&p.reduce((n,v,i)=>i?n+v.distanceTo(p[i-1]):0,0)>90);
-  for(let i=0;i<Math.min(22,usable.length*2);i++){const path=usable[i%usable.length];const total=path.reduce((n,v,j)=>j?n+v.distanceTo(path[j-1]):0,0);makeTrafficOnPath(path,rand(0,total),i%2?1:-1)}
+  for(let i=0;i<Math.min(28,usable.length*2);i++){const path=usable[i%usable.length];const total=path.reduce((n,v,j)=>j?n+v.distanceTo(path[j-1]):0,0);makeTrafficOnPath(path,rand(0,total),i%2?1:-1)}
   toast('Załadowano ulice: '+roads+' • budynki: '+blds+' • pojazdy: '+traffic.length);
  }
  // Piesi pojawiają się przy drogach, nie losowo na środku jezdni.
  const footPaths=roadPaths.filter(p=>p.length>1);
  for(let i=0;i<Math.min(26,footPaths.length*2);i++){const p=footPaths[i%footPaths.length];const j=Math.floor(rand(1,p.length));const a=p[j-1],b=p[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,side=i%2?1:-1;makePerson((a.x+b.x)/2-side*dz/len*4,(a.z+b.z)/2+side*dx/len*4)}
+ makeRain();
  worldReady=true;
 }
 function input(k){return !!(keys[k]||touch[k])}
@@ -138,18 +162,20 @@ function update(dt){
  const target=new THREE.Vector3(car.position.x+Math.sin(car.rotation.y)* (cameraMode===1?2:0),cameraMode===1?2.8:cameraMode===2?15:7,car.position.z+Math.cos(car.rotation.y)*(cameraMode===1?7:cameraMode===2?18:13));
  camera.position.lerp(target,1-Math.exp(-dt*4));camera.lookAt(car.position.x,car.position.y+(cameraMode===2?0:1.2),car.position.z);
  $('speed').textContent=Math.round(Math.abs(speed));$('gear').textContent=speed>1?'D • JAZDA':speed< -1?'R • COFANIE':'P • POSTÓJ';
- drawMap();
+ limitCheck-=dt;if(limitCheck<=0){limitCheck=.6;let best=Infinity;for(const r of roadLimits){const vx=r.b.x-r.a.x,vz=r.b.z-r.a.z,den=vx*vx+vz*vz||1,t=clamp(((car.position.x-r.a.x)*vx+(car.position.z-r.a.z)*vz)/den,0,1),dx=car.position.x-(r.a.x+vx*t),dz=car.position.z-(r.a.z+vz*t),d=dx*dx+dz*dz;if(d<best&&d<400){best=d;currentSpeedLimit=r.limit}}$('limitStatus').textContent='LIMIT '+currentSpeedLimit+' km/h'}
+ updateRain(dt);drawMap();
 }
-function drawMap(){const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,240,240);ctx.fillStyle='#142b36';ctx.fillRect(0,0,240,240);ctx.strokeStyle='#657983';ctx.lineWidth=5;for(let i=20;i<240;i+=35){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,240);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(240,i);ctx.stroke()}ctx.fillStyle='#f6d45b';ctx.beginPath();ctx.arc(120+car.position.x*.25,120+car.position.z*.25,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f6d45b';ctx.beginPath();ctx.moveTo(120+car.position.x*.25,120+car.position.z*.25);ctx.lineTo(120+car.position.x*.25-Math.sin(car.rotation.y)*13,120+car.position.z*.25-Math.cos(car.rotation.y)*13);ctx.stroke()}
+function drawMap(){const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,240,240);ctx.fillStyle='#142b36';ctx.fillRect(0,0,240,240);ctx.strokeStyle='#718995';ctx.lineWidth=3;for(const path of roadPaths){ctx.beginPath();let started=false;for(const p of path){const x=120+(p.x-car.position.x)*.22,y=120+(p.z-car.position.z)*.22;if(x< -20||x>260||y< -20||y>260){if(started)ctx.stroke();ctx.beginPath();started=false;continue}if(!started){ctx.moveTo(x,y);started=true}else ctx.lineTo(x,y)}if(started)ctx.stroke()}ctx.fillStyle='#f6d45b';ctx.beginPath();ctx.arc(120,120,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f6d45b';ctx.beginPath();ctx.moveTo(120,120);ctx.lineTo(120-Math.sin(car.rotation.y)*13,120-Math.cos(car.rotation.y)*13);ctx.stroke()}
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);if(renderer)renderer.render(scene,camera)}
 function start(){if(!window.THREE){toast('Brak biblioteki 3D. Sprawdź internet i odśwież stronę.');return}running=true;paused=false;$('menu').style.display='none';$('hint').textContent='Miłej jazdy. Uważaj na zakrętach i obserwuj drogę.';car.position.set(0,0,0);speed=0}
 function setNight(){night=!night;scene.background=new THREE.Color(night?0x071323:0x9bbbd0);scene.fog.color.copy(scene.background);scene.userData.sun.intensity=night?.22:2.1;scene.traverse(o=>{if(o.isMesh&&o.material===mats.lamp)o.material=mat(night?0xffd36a:0xffe6a3)});toast(night?'Tryb nocny':'Tryb dzienny')}
-function setWeather(){wet=!wet;scene.traverse(o=>{if(o.isMesh&&o.material===mats.road)o.material=wet?mat(0x172b3b,.18,.45):mats.road});$('weather').textContent='Pogoda: '+(wet?'mokro':'sucho');toast(wet?'Nawierzchnia mokra':'Nawierzchnia sucha')}
+function setWeather(){wet=!wet;scene.traverse(o=>{if(o.isMesh&&o.material===mats.road)o.material=wet?mat(0x172b3b,.18,.45):mats.road});if(rainPoints)rainPoints.visible=wet;$('weather').textContent='Pogoda: '+(wet?'deszcz':'sucho');toast(wet?'Deszcz i mokra nawierzchnia':'Deszcz ustąpił')}
 function setCamera(){cameraMode=(cameraMode+1)%3;toast(['Kamera: za autem','Kamera: zderzak','Kamera: z góry'][cameraMode])}
-function toggleLights(){headlights=!headlights;frontLights.forEach(l=>l.material=mat(headlights?0xffffff:0xfff3cf,.2));toast(headlights?'Światła włączone':'Światła wyłączone')}
+function toggleLights(){headlights=!headlights;frontLights.forEach(l=>l.material=mat(headlights?0xffffff:0xfff3cf,.2));headlightBeams.forEach(l=>l.intensity=headlights?3.5:0);toast(headlights?'Światła włączone':'Światła wyłączone')}
 $('start').onclick=start;$('demo').onclick=()=>{start();toast('Tryb demonstracyjny — miasto proceduralne')};
 $('camera').onclick=setCamera;$('lights').onclick=toggleLights;$('cycle').onclick=setNight;$('weather').onclick=setWeather;
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Wznów':'Pauza';toast(paused?'Pauza':'Wznowiono jazdę')};
+$('fullscreen').onclick=()=>{if(!document.fullscreenElement){document.documentElement.requestFullscreen?.().catch(()=>toast('Pełny ekran niedostępny w tej przeglądarce'))}else document.exitFullscreen?.()};
 addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='KeyC')setCamera();if(e.code==='KeyL')toggleLights();if(e.code==='KeyN')setNight();if(e.code==='Escape'){$('menu').style.display='grid';running=false}});
 addEventListener('keyup',e=>keys[e.code]=false);
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();touch[k]=true};const off=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
