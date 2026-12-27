@@ -187,12 +187,13 @@ async function loadOSM(){
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
  if(!data){makeFallbackCity();makeRain();worldReady=true;$('loading').style.display='none';$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
- let roads=0,blds=0;const junctionNodes=new Map();
+ let roads=0,blds=0;const junctionNodes=new Map(),crossingNodes=[];
  for(const el of data.elements||[]){
   if(el.type==='node'&&el.tags&&el.lat!=null&&el.lon!=null){
    const p=project(el.lat,el.lon);
    if(el.tags.highway==='traffic_signals')makeTrafficSignal(p.x,p.z);
    else if(el.tags.highway==='stop'||el.tags.highway==='give_way')makePrioritySign(p.x,p.z,el.tags.highway==='stop');
+   else if(el.tags.highway==='crossing')crossingNodes.push(p);
    continue;
   }
   if(!el.geometry||el.geometry.length<2)continue;const pts=el.geometry.map(p=>project(p.lat,p.lon));
@@ -277,7 +278,7 @@ async function loadOSM(){
    const crown=new THREE.Mesh(new THREE.SphereGeometry(.85,8,7),mats.tree);crown.position.y=1.55;centerTree.add(crown);scene.add(centerTree);
   }
  }
- scene.add(grp);if(!walk&&pts.length>1){let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}pts.trafficRule={oneway:el.tags.oneway==='yes'||el.tags.junction==='roundabout'?1:el.tags.oneway==='-1'?-1:0,speedLimit:lim};roadPaths.push(pts);for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
+ scene.add(grp);if(!walk&&pts.length>1){pts.roadWidth=width;let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}pts.trafficRule={oneway:el.tags.oneway==='yes'||el.tags.junction==='roundabout'?1:el.tags.oneway==='-1'?-1:0,speedLimit:lim};roadPaths.push(pts);for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
  else if(el.tags&&(el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
   // Rzeczywiste obszary zieleni i wody z OSM jako powierzchnie terenu.
   const closed=pts.length>=4&&pts[0].distanceTo(pts[pts.length-1])<1.2;
@@ -453,6 +454,29 @@ async function loadOSM(){
  }else if(el.tags&&(el.tags.historic||el.tags.tourism||el.tags.amenity==='place_of_worship')&&el.tags.name){
   const p=pts[Math.floor(pts.length/2)];makePlaceLabel(p.x,7,p.z,el.tags.name);
  }
+ }
+ // Przejścia dla pieszych oznaczone jako węzły OSM.
+ // Ustawiamy pasy prostopadle do najbliższego odcinka jezdni.
+ const zebraMat=new THREE.MeshStandardMaterial({color:0xe9e9e3,roughness:.92});
+ for(const crossing of crossingNodes){
+  let best=null,bestDist=12;
+  for(const road of roadPaths){
+   for(let i=1;i<road.length;i++){
+    const a=road[i-1],b=road[i],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+    if(len2<.1)continue;
+    const t=clamp(((crossing.x-a.x)*dx+(crossing.z-a.z)*dz)/len2,0,1);
+    const x=a.x+dx*t,z=a.z+dz*t,dist=Math.hypot(crossing.x-x,crossing.z-z);
+    if(dist<bestDist){bestDist=dist;best={x,z,dx,dz,len:Math.sqrt(len2),width:road.roadWidth||5.5,yaw:Math.atan2(dx,dz)}}
+   }
+  }
+  if(!best)continue;
+  const stripeCount=5,spacing=.72;
+  for(let i=0;i<stripeCount;i++){
+   const along=(i-(stripeCount-1)/2)*spacing;
+   const stripe=new THREE.Mesh(new THREE.BoxGeometry(Math.max(2.6,best.width*.82),.026,.34),zebraMat);
+   stripe.position.set(best.x+best.dx/best.len*along,.092,best.z+best.dz/best.len*along);
+   stripe.rotation.y=best.yaw;scene.add(stripe);
+  }
  }
  // Wspólne węzły dróg OSM otrzymują małe, okrągłe łączniki nawierzchni.
  // Usuwa to szczeliny między segmentami na skrzyżowaniach bez nakładania dużych płyt.
