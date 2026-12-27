@@ -90,6 +90,17 @@ function updateRain(dt){
 function makeRoad(x,z,w,d,rotation=0){const g=new THREE.Group();g.position.set(x,.015,z);g.rotation.y=rotation;const r=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),mats.road);r.receiveShadow=true;g.add(r);
  const edge=new THREE.Mesh(new THREE.BoxGeometry(w,.17,.35),mats.side);edge.position.z=d/2+.17;g.add(edge);const edge2=edge.clone();edge2.position.z=-d/2-.17;g.add(edge2);
  for(let p=-w/2+3;p<w/2-1;p+=8){const dash=new THREE.Mesh(new THREE.BoxGeometry(3,.025,.13),mats.yellow);dash.position.set(p,.085,0);g.add(dash)}scene.add(g);return g}
+function makeStreetLight(x,z,yaw=0){
+ if(streetLights.length>=80)return;
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;
+ const poleMat=mat(0x303a40,.72,.35),armMat=mat(0x3c474d,.65,.4);
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.075,.11,6.1,7),poleMat);pole.position.y=3.05;g.add(pole);
+ const arm=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,1.05),armMat);arm.position.set(.0,5.92,-.42);g.add(arm);
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.34,.16,.62),armMat);head.position.set(0,5.86,-.88);g.add(head);
+ const bulbMat=new THREE.MeshStandardMaterial({color:0xffe6a8,emissive:0x241700,emissiveIntensity:.12,roughness:.35});
+ const bulb=new THREE.Mesh(new THREE.BoxGeometry(.25,.035,.43),bulbMat);bulb.position.set(0,5.765,-.88);g.add(bulb);
+ scene.add(g);streetLights.push(bulbMat);
+}
 function tree(x,z){const g=new THREE.Group();g.position.set(x,0,z);const tr=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,1.8,7),mats.trunk);tr.position.y=.9;g.add(tr);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry(1.05-i*.13,2.1,8),mats.tree);crown.position.y=2+i*.65;g.add(crown)}scene.add(g)}
 function makeFallbackCity(){
  for(let i=-5;i<=5;i++){makeRoad(i*42,0,13,520,0);makeRoad(0,i*42,520,13,0)}
@@ -117,7 +128,24 @@ async function loadOSM(){
      const mark=new THREE.Mesh(new THREE.BoxGeometry(.13,.018,dashLen),mats.yellow);
      mark.position.set(a.x+dx*along/len,roadY+.055,a.z+dz*along/len);mark.rotation.y=yaw;grp.add(mark);
     }
-   }}scene.add(grp);if(!walk&&pts.length>1){roadPaths.push(pts);let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
+   }}
+ // Latarnie wzdłuż ulic z mapy OSM; odstępy i położenie wynikają z geometrii drogi.
+ if(!walk&&['primary','secondary','tertiary','residential'].includes(type)&&streetLights.length<80){
+  let sinceLamp=rand(8,28),lampSide=1;
+  for(let i=1;i<pts.length&&streetLights.length<80;i++){
+   const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+   if(len<.2)continue;
+   const ux=dx/len,uz=dz/len,yaw=Math.atan2(dx,dz);
+   let along=48-sinceLamp;
+   while(along<len&&streetLights.length<80){
+    const side=lampSide;
+    makeStreetLight(a.x+ux*along-side*uz*(width/2+2.5),a.z+uz*along+side*ux*(width/2+2.5),yaw);
+    lampSide*=-1;along+=48;
+   }
+   sinceLamp=(sinceLamp+len)%48;
+  }
+ }
+ scene.add(grp);if(!walk&&pts.length>1){roadPaths.push(pts);let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
  else if(el.tags&&(el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
   // Rzeczywiste obszary zieleni i wody z OSM jako powierzchnie terenu.
   const closed=pts.length>=4&&pts[0].distanceTo(pts[pts.length-1])<1.2;
@@ -284,7 +312,7 @@ function update(dt){
 function drawMap(){const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,240,240);ctx.fillStyle='#142b36';ctx.fillRect(0,0,240,240);ctx.strokeStyle='#718995';ctx.lineWidth=3;for(const path of roadPaths){ctx.beginPath();let started=false;for(const p of path){const x=120+(p.x-car.position.x)*.22,y=120+(p.z-car.position.z)*.22;if(x< -20||x>260||y< -20||y>260){if(started)ctx.stroke();ctx.beginPath();started=false;continue}if(!started){ctx.moveTo(x,y);started=true}else ctx.lineTo(x,y)}if(started)ctx.stroke()}ctx.fillStyle='#f6d45b';ctx.beginPath();ctx.arc(120,120,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f6d45b';ctx.beginPath();ctx.moveTo(120,120);ctx.lineTo(120-Math.sin(car.rotation.y)*13,120-Math.cos(car.rotation.y)*13);ctx.stroke()}
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);if(renderer)renderer.render(scene,camera)}
 function start(){if(!window.THREE){toast('Brak biblioteki 3D. Sprawdź internet i odśwież stronę.');return false}if(!worldReady){toast('Trwa wczytywanie mapy miasta. Poczekaj chwilę.');return false}running=true;paused=false;demoMode=false;$('menu').style.display='none';$('hint').textContent='Miłej jazdy. Uważaj na zakrętach i obserwuj drogę.';speed=0;return true}
-function setNight(){night=!night;scene.background=new THREE.Color(night?0x071323:0x9bbbd0);scene.fog.color.copy(scene.background);scene.userData.sun.intensity=night?.22:2.1;scene.userData.hemi.intensity=night?.38:2;scene.traverse(o=>{if(o.isMesh&&o.material===mats.lamp)o.material=mat(night?0xffd36a:0xffe6a3)});toast(night?'Tryb nocny':'Tryb dzienny')}
+function setNight(){night=!night;scene.background=new THREE.Color(night?0x071323:0x9bbbd0);scene.fog.color.copy(scene.background);scene.userData.sun.intensity=night?.22:2.1;scene.userData.hemi.intensity=night?.38:2;streetLights.forEach(m=>{m.emissive.setHex(night?0xffc45b:0x241700);m.emissiveIntensity=night?2.8:.12});scene.traverse(o=>{if(o.isMesh&&o.material===mats.lamp)o.material=mat(night?0xffd36a:0xffe6a3)});toast(night?'Tryb nocny — latarnie świecą':'Tryb dzienny — latarnie przygaszone')}
 function setWeather(){wet=!wet;scene.traverse(o=>{if(o.isMesh&&o.material===mats.road){o.material.color.setHex(wet?0x172b3b:0x303943);o.material.roughness=wet?.18:.8;o.material.metalness=wet?.45:0}});for(const m of roadMaterials){m.color.setHex(wet?0x172b3b:0x303943);m.roughness=wet?.18:.8;m.metalness=wet?.45:0}if(rainPoints)rainPoints.visible=wet;$('weather').textContent='Pogoda: '+(wet?'deszcz':'sucho');toast(wet?'Deszcz i mokra nawierzchnia':'Deszcz ustąpił')}
 function setCamera(){cameraMode=(cameraMode+1)%3;toast(['Kamera: za autem','Kamera: zderzak','Kamera: z góry'][cameraMode])}
 function toggleLights(){headlights=!headlights;frontLights.forEach(l=>l.material=mat(headlights?0xffffff:0xfff3cf,.2));headlightBeams.forEach(l=>l.intensity=headlights?3.5:0);toast(headlights?'Światła włączone':'Światła wyłączone')}
