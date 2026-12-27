@@ -530,19 +530,31 @@ function update(dt){
    const carDx=car.position.x-t.position.x,carDz=car.position.z-t.position.z,carDist=Math.hypot(carDx,carDz);
    if(carDist<10){const carAhead=carDx*Math.sin(car.rotation.y)+carDz*Math.cos(car.rotation.y);if(carAhead>0)targetSpeed=Math.min(targetSpeed,Math.max(0,carDist-3)*.65)}
    const headingX=-Math.sin(t.rotation.y),headingZ=-Math.cos(t.rotation.y);
+   // Hamowanie według przybliżonej drogi zatrzymania zamiast gwałtownego,
+   // liniowego ograniczania prędkości tuż przed przeszkodą.
+   const brakingSpeed=(distance,margin=2)=>Math.sqrt(Math.max(0,2*4.2*(distance-margin)));
    for(const sig of trafficSignals){
     const sx=sig.x-t.position.x,sz=sig.z-t.position.z,dist=Math.hypot(sx,sz);
     const ahead=sx*headingX+sz*headingZ;
-    if(dist<13&&ahead>0&&ahead<dist+1){
-     if(sig.state==='red'||sig.state==='redamber')targetSpeed=Math.min(targetSpeed,dist<7?0:Math.max(0,(dist-5)*.8));
-     else if(sig.state==='amber')targetSpeed=Math.min(targetSpeed,Math.max(1,(dist-3)*.65));
+    if(dist<18&&ahead>0&&ahead<dist+1){
+     if(sig.state==='red'||sig.state==='redamber')targetSpeed=Math.min(targetSpeed,brakingSpeed(dist,3.8));
+     else if(sig.state==='amber')targetSpeed=Math.min(targetSpeed,brakingSpeed(dist,2.2));
     }
    }
    for(const sign of trafficControls){
     const sx=sign.x-t.position.x,sz=sign.z-t.position.z,dist=Math.hypot(sx,sz);
-    if(dist<7&&sx*headingX+sz*headingZ>0)targetSpeed=Math.min(targetSpeed,Math.max(0,(dist-2)*.75));
+    const ahead=sx*headingX+sz*headingZ;
+    if(dist<12&&ahead>0&&ahead<dist+1){
+     if(sign.type==='stop'){
+      if(dist<3.2&&u.lastStopSign!==sign){u.lastStopSign=sign;u.stopWaitUntil=clock.elapsedTime+1.8}
+      if(u.stopWaitUntil&&clock.elapsedTime<u.stopWaitUntil)targetSpeed=0;
+      else targetSpeed=Math.min(targetSpeed,brakingSpeed(dist,2.2));
+     }else targetSpeed=Math.min(targetSpeed,brakingSpeed(dist,2.4));
+    }
    }
-   u.speed+=(targetSpeed-u.speed)*Math.min(1,dt*2.4);
+   // Mocniejsze hamowanie i łagodniejsze przyspieszanie ograniczają szarpanie ruchu.
+   const response=u.speed>targetSpeed?4.8:1.55;
+   u.speed+=(targetSpeed-u.speed)*Math.min(1,dt*response);
    // Na końcu odcinka auto zawraca po tej samej drodze zamiast teleportować się na początek.
    u.progress+=u.speed*dt;
    if(u.progress>=u.total)continueTrafficRoute(t);
