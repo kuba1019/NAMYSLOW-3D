@@ -231,12 +231,17 @@ async function loadOSM(){
    roofGeo.computeVertexNormals();
    let roofColor=0x62584d;
    const roofTag=String(el.tags['roof:colour']||el.tags['roof:color']||'').trim();
+   const roofMaterial=String(el.tags['roof:material']||'').toLowerCase();
    if(/^#[0-9a-f]{6}$/i.test(roofTag))roofColor=parseInt(roofTag.slice(1),16);
    else if(/red|czerw/i.test(roofTag))roofColor=0x85483c;
    else if(/black|dark|czarn/i.test(roofTag))roofColor=0x34383b;
    else if(/grey|gray|szar/i.test(roofTag))roofColor=0x777777;
    else if(/brown|brąz|bra?z/i.test(roofTag))roofColor=0x695044;
-   const roofMesh=new THREE.Mesh(roofGeo,new THREE.MeshStandardMaterial({color:roofColor,roughness:.94,side:THREE.DoubleSide}));
+   else if(/metal|zinc|steel|blacha/.test(roofMaterial))roofColor=0x687078;
+   else if(/slate|łup|lup/.test(roofMaterial))roofColor=0x454b50;
+   else if(/thatch|straw|słom|slom/.test(roofMaterial))roofColor=0x9b8653;
+   else if(/tile|concrete|ceramic|dachów|dachow/.test(roofMaterial))roofColor=0x824c3e;
+   const roofMesh=new THREE.Mesh(roofGeo,new THREE.MeshStandardMaterial({color:roofColor,roughness:/metal|zinc|steel/.test(roofMaterial)?.58:.94,metalness:/metal|zinc|steel/.test(roofMaterial)?.22:0,side:THREE.DoubleSide}));
    roofMesh.position.y=.035;scene.add(roofMesh);
   }
   // Detale elewacji: ramy, szyby i wejścia na obu stronach ścian obrysu.
