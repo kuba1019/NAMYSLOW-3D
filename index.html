@@ -175,6 +175,17 @@ function makeTrafficSignal(x,z){
  colors.forEach((c,i)=>{const bulbMat=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.08,roughness:.3});const bulb=new THREE.Mesh(new THREE.CircleGeometry(.145,12),bulbMat);bulb.position.set(x,3.82-i*.37,z-1.16);scene.add(bulb);bulbs.push(bulbMat)});
  trafficSignals.push({x,z,bulbs,offset:rand(0,24),state:'red'});
 }
+function makeFountain(x,z,radius=1.55){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const stone=mat(0xaaa79c,.9,.05),water=new THREE.MeshStandardMaterial({color:0x4f9bb2,roughness:.22,metalness:.12});
+ const basin=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.34,24),stone);basin.position.y=.17;g.add(basin);
+ const pool=new THREE.Mesh(new THREE.CircleGeometry(radius-.2,24),water);pool.rotation.x=-Math.PI/2;pool.position.y=.35;g.add(pool);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(radius-.06,.13,7,32),stone);rim.rotation.x=Math.PI/2;rim.position.y=.38;g.add(rim);
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.11,.18,.72,10),stone);stem.position.y=.72;g.add(stem);
+ const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.42,.2,.13,16),stone);bowl.position.y=1.12;g.add(bowl);
+ const jet=new THREE.Mesh(new THREE.CylinderGeometry(.025,.045,.36,7),water);jet.position.y=1.35;g.add(jet);
+ scene.add(g);
+}
 function makePrioritySign(x,z,isStop){
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,2.25,6),mat(0x777b7d));pole.position.set(x,1.125,z);scene.add(pole);
  const signMat=new THREE.MeshStandardMaterial({color:isStop?0xd52f2f:0xf5df35,roughness:.65,side:THREE.DoubleSide});
@@ -183,7 +194,7 @@ function makePrioritySign(x,z,isStop){
  trafficControls.push({x,z,type:isStop?'stop':'give_way'});
 }
 async function loadOSM(){
- const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');node["highway"~"traffic_signals|stop|give_way|crossing"]('+bbox+'););out geom;';
+ const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');way["amenity"="fountain"]('+bbox+');node["amenity"="fountain"]('+bbox+');node["highway"~"traffic_signals|stop|give_way|crossing"]('+bbox+'););out geom;';
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
  if(fallbackBuilt)return;
@@ -192,7 +203,8 @@ async function loadOSM(){
  for(const el of data.elements||[]){
   if(el.type==='node'&&el.tags&&el.lat!=null&&el.lon!=null){
    const p=project(el.lat,el.lon);
-   if(el.tags.highway==='traffic_signals')makeTrafficSignal(p.x,p.z);
+   if(el.tags.amenity==='fountain')makeFountain(p.x,p.z,1.35);
+   else if(el.tags.highway==='traffic_signals')makeTrafficSignal(p.x,p.z);
    else if(el.tags.highway==='stop'||el.tags.highway==='give_way')makePrioritySign(p.x,p.z,el.tags.highway==='stop');
    else if(el.tags.highway==='crossing')crossingNodes.push(p);
    continue;
@@ -287,11 +299,17 @@ async function loadOSM(){
   if(mid)makePlaceLabel(mid.x,2.6,mid.z,String(el.tags.name));
  }
  if(!walk&&pts.length>1){pts.roadWidth=width;let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}pts.trafficRule={oneway:el.tags.oneway==='yes'||el.tags.junction==='roundabout'?1:el.tags.oneway==='-1'?-1:0,speedLimit:lim};roadPaths.push(pts);for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
- else if(el.tags&&(el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
+ else if(el.tags&&(el.tags.amenity==='fountain'||el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
   // Rzeczywiste obszary zieleni i wody z OSM jako powierzchnie terenu.
   const closed=pts.length>=4&&pts[0].distanceTo(pts[pts.length-1])<1.2;
   if(closed){
-   const outline=pts.slice(0,-1),shape=new THREE.Shape();
+   const outline=pts.slice(0,-1);
+   if(el.tags.amenity==='fountain'){
+    const cx=outline.reduce((v,p)=>v+p.x,0)/outline.length,cz=outline.reduce((v,p)=>v+p.z,0)/outline.length;
+    const rx=Math.max(...outline.map(p=>Math.abs(p.x-cx))),rz=Math.max(...outline.map(p=>Math.abs(p.z-cz)));
+    makeFountain(cx,cz,clamp(Math.min(rx,rz),.8,3.2));
+   }else{
+   const shape=new THREE.Shape();
    outline.forEach((p,i)=>i?shape.lineTo(p.x,-p.z):shape.moveTo(p.x,-p.z));
    shape.closePath();
    const areaGeo=new THREE.ShapeGeometry(shape);
@@ -304,6 +322,7 @@ async function loadOSM(){
    areaMesh.position.y=el.tags.natural==='water'||el.tags.waterway==='riverbank'?-.025:-.06;
    scene.add(areaMesh);
    if(el.tags.name)makePlaceLabel((Math.min(...outline.map(p=>p.x))+Math.max(...outline.map(p=>p.x)))/2,1.8,(Math.min(...outline.map(p=>p.z))+Math.max(...outline.map(p=>p.z)))/2,el.tags.name);
+   }
   }
  }
  else if(el.tags&&el.tags.building){
