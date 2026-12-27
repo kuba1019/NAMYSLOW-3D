@@ -284,6 +284,26 @@ async function loadOSM(){
     if(false){
     }
    }}
+ // Wyspa centralna i krawężnik na rondach oznaczonych w OSM.
+ // Geometria jest liczona z obrysu ronda, a nie z losowych współrzędnych.
+ if(!walk&&el.tags.junction==='roundabout'&&pts.length>=6){
+  const closed=pts[0].distanceTo(pts[pts.length-1])<Math.max(3,width);
+  if(closed){
+   const ringPts=pts.slice(0,-1);
+   const cx=ringPts.reduce((sum,p)=>sum+p.x,0)/ringPts.length;
+   const cz=ringPts.reduce((sum,p)=>sum+p.z,0)/ringPts.length;
+   const outerRadius=ringPts.reduce((sum,p)=>sum+Math.hypot(p.x-cx,p.z-cz),0)/ringPts.length;
+   const islandRadius=outerRadius-width*.58;
+   if(islandRadius>2.2&&islandRadius<24){
+    const island=new THREE.Mesh(new THREE.CircleGeometry(islandRadius,32),mat(0x66805a,.98));
+    island.rotation.x=-Math.PI/2;island.position.set(cx,.105,cz);scene.add(island);
+    const curb=new THREE.Mesh(new THREE.TorusGeometry(islandRadius,.19,6,40),mat(0xb9b7ac,.92));
+    curb.rotation.x=Math.PI/2;curb.position.set(cx,.19,cz);scene.add(curb);
+    const center=new THREE.Mesh(new THREE.CircleGeometry(Math.max(.7,islandRadius-.28),32),mat(0x58764d,.98));
+    center.rotation.x=-Math.PI/2;center.position.set(cx,.115,cz);scene.add(center);
+   }
+  }
+ }
  // Latarnie wzdłuż ulic z mapy OSM; odstępy i położenie wynikają z geometrii drogi.
  if(!walk&&['primary','secondary','tertiary','residential'].includes(type)&&streetLights.length<80){
   let sinceLamp=rand(8,28),lampSide=1;
