@@ -51,16 +51,16 @@ function createCar(){
 }
 function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;carPos=world(carX,carY,.7);if(follow)viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-12),17));} }
 async function loadOSM(){
- const q='[out:json][timeout:40];(way["highway"]('+BBOX+');way["building"]('+BBOX+');node["highway"="crossing"]('+BBOX+'););out geom;';
+ const q='[out:json][timeout:40];(way["highway"]('+BBOX+');way["building"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
  let data=null;
  for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
   try{const r=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'}});if(r.ok){data=await r.json();break}}catch(e){}
  }
  if(!data){status.textContent='Mapa bazowa działa, ale Overpass nie odpowiedział. Budynki i drogi 3D nie zostały pobrane.';$('loading').style.display='none';return}
- const batch=[],roads=[],crossings=[];
+ const batch=[],roads=[],crossings=[],streetObjects=[];
  for(const el of data.elements||[]){
   const t=el.tags||{};
-  if(el.type==='node'&&t.highway==='crossing'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);crossings.push(p);continue}
+  if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.highway==='crossing')crossings.push(p);else if(['traffic_signals','street_lamp','stop','give_way'].includes(t.highway))streetObjects.push({point:p,type:t.highway,tags:t});continue}
   if(!el.geometry||el.geometry.length<2)continue;
   const coords=el.geometry.map(p=>projectLocal(p.lat,p.lon));
   if(t.building){
@@ -85,9 +85,29 @@ async function loadOSM(){
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
  }
- for(const p of crossings)addCrossing(p,roads,batch);
+ for(const p of crossings)addCrossing(p,roads,batch);\n for(const item of streetObjects)addStreetObject(item.point,item.type,batch);
  status.textContent='Namysłów • '+osmRoads+' odcinków ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść OSM • dane OpenStreetMap';
  $('loading').style.display='none';toast('Załadowano ulice, chodniki i oznakowanie OSM');
+}
+function addStreetObject(p,type,batch){
+ const x=p.x,y=p.y,base=.22;
+ const add=o=>batch.push(viewer.entities.add(o));
+ if(type==='street_lamp'){
+  add({polyline:{positions:[world(x,y,base),world(x,y,5.7)],width:.13,material:Cesium.Color.fromCssColorString('#343b40')}});
+  add({polyline:{positions:[world(x,y,5.7),world(x+.72,y,5.7)],width:.11,material:Cesium.Color.fromCssColorString('#343b40')}});
+  add({position:world(x+.72,y,5.62),ellipsoid:{radii:new Cesium.Cartesian3(.22,.22,.12),material:Cesium.Color.fromCssColorString('#ffe6a0').withAlpha(.92)}});
+  return;
+ }
+ if(type==='traffic_signals'){
+  add({polyline:{positions:[world(x,y,base),world(x,y,3.8)],width:.16,material:Cesium.Color.fromCssColorString('#33383d')}});
+  add({position:world(x,y,3.9),box:{dimensions:new Cesium.Cartesian3(.48,.32,1.18),material:Cesium.Color.fromCssColorString('#24282c'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#111315')}});
+  const lenses=[['#ed3434',4.28],['#f5c542',3.91],['#35bd67',3.54]];
+  for(const [color,z] of lenses)add({position:world(x,y-.19,z),ellipsoid:{radii:new Cesium.Cartesian3(.105,.07,.105),material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#111315')}});
+  return;
+ }
+ add({polyline:{positions:[world(x,y,base),world(x,y,2.65)],width:.12,material:Cesium.Color.fromCssColorString('#45494c')}});
+ const text=type==='stop'?'STOP':type==='give_way'?'USTĄP': '!';
+ add({position:world(x,y,2.95),point:{pixelSize:13,color:Cesium.Color.fromCssColorString(type==='stop'?'#d83232':'#f1e7d0'),outlineColor:Cesium.Color.WHITE,outlineWidth:2},label:{text,font:'bold 10px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:2,style:Cesium.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:Cesium.VerticalOrigin.CENTER,pixelOffset:new Cesium.Cartesian2(0,-18)}});
 }
 function addLaneDashes(coords,batch){
  const dash=5,gap=5,z=.235;
