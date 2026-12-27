@@ -116,4 +116,54 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){paused=tru
 try{if(!window.WebGLRenderingContext)throw new Error('WebGL niedostępny');init()}catch(e){console.error('3D init failed:',e);const load=$('loading');if(load)load.style.display='none';try{fallback2D()}catch(err){console.error('Fallback failed:',err);if(load){load.style.display='grid';load.innerHTML='<span>Uruchomienie nie powiodło się. Spróbuj włączyć WebGL w przeglądarce.</span>'}}}
 })();};boot();})();
 </script>
+
+<script>
+/* Niezależny bezpiecznik startu — działa również, gdy główny skrypt 3D nie wystartuje. */
+(()=> {
+ const start=document.getElementById('start'), demo=document.getElementById('demo');
+ if(!start||!demo)return;
+ let canvas=null,ctx=null,active=false,paused=false,x=0,z=0,angle=0,speed=0,last=0;
+ const held={};
+ function boot2D(demonstration){
+   if(typeof start.onclick==='function')return;
+   if(!canvas){
+     canvas=document.createElement('canvas');canvas.id='failsafe-2d';
+     canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
+     document.body.appendChild(canvas);ctx=canvas.getContext('2d');
+     const resize=()=>{canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)};
+     resize();addEventListener('resize',resize);
+     const loop=t=>{
+       requestAnimationFrame(loop);const dt=Math.min((t-last)/1000||0,.04);last=t;
+       if(active&&!paused){
+         const gas=held.gas||held.ArrowUp||held.KeyW,br=held.brake||held.ArrowDown||held.KeyS;
+         const l=held.left||held.ArrowLeft||held.KeyA,rr=held.right||held.ArrowRight||held.KeyD;
+         speed=Math.max(-8,Math.min(65,speed+(gas?18:-4)*dt-(br?28*dt:0)));
+         angle+=(Number(rr)-Number(l))*dt*(.8+Math.abs(speed)*.018);
+         x+=Math.sin(angle)*speed*dt*.22;z+=Math.cos(angle)*speed*dt*.22;
+         document.getElementById('speed').textContent=Math.round(Math.abs(speed));
+         document.getElementById('gear').textContent=speed>1?'D • JAZDA':speed< -1?'R • COFANIE':'P • POSTÓJ';
+       }
+       const w=innerWidth,h=innerHeight;ctx.fillStyle='#789b75';ctx.fillRect(0,0,w,h);
+       ctx.save();ctx.translate(w/2,h/2);ctx.rotate(-angle);ctx.translate(-w/2,-h/2);
+       const step=100,ox=(x*2)%step,oz=(z*2)%step;ctx.strokeStyle='#c8cbc2';ctx.lineWidth=44;
+       for(let i=-7;i<8;i++){let px=w/2+i*step-ox,pz=h/2+i*step-oz;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,pz);ctx.lineTo(w,pz);ctx.stroke()}
+       ctx.strokeStyle='#f6d45b';ctx.lineWidth=2;ctx.setLineDash([15,13]);
+       for(let i=-7;i<8;i++){let px=w/2+i*step-ox,pz=h/2+i*step-oz;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,pz);ctx.lineTo(w,pz);ctx.stroke()}
+       ctx.restore();ctx.save();ctx.translate(w/2,h/2);ctx.rotate(angle);ctx.fillStyle='#142b3a';ctx.fillRect(-15,-27,30,54);ctx.fillStyle='#42b9ef';ctx.fillRect(-12,-20,24,13);ctx.restore();
+     };requestAnimationFrame(loop);
+     addEventListener('keydown',e=>{held[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});
+     addEventListener('keyup',e=>held[e.code]=false);
+     document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();held[k]=true});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>held[k]=false))});
+     document.getElementById('loading').style.display='none';
+     document.getElementById('worldLabel').textContent='TRYB AWARYJNY • 2D';
+   }
+   active=true;paused=false;document.getElementById('menu').style.display='none';
+   document.getElementById('hint').textContent='Tryb jazdy 2D — sterowanie dotykowe i klawiatura aktywne.';
+   if(demonstration){held.gas=true;setTimeout(()=>held.gas=false,5000)}
+ }
+ const handler=(demo)=>e=>{if(typeof start.onclick==='function')return;e.preventDefault();boot2D(demo)};
+ start.addEventListener('click',handler(false));demo.addEventListener('click',handler(true));
+})();
+</script>
+
 </body></html>
