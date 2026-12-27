@@ -496,14 +496,17 @@ async function loadOSM(){
     const dormerGlass=new THREE.MeshStandardMaterial({color:0x38596b,roughness:.3,metalness:.1});
     const dormerCount=Math.min(3,Math.max(1,Math.floor(width/8)));
     for(let di=0;di<dormerCount;di++){
-     const dx=minX+width*(di+1)/(dormerCount+1);
-     const dz=ridgeAlongX?minZ+depth*.23:minZ+depth*.23;
+     const along=(di+1)/(dormerCount+1);
+     const dx=ridgeAlongX?minX+width*along:minX+width*.23;
+     const dz=ridgeAlongX?minZ+depth*.23:minZ+depth*along;
+     const slope=ridgeAlongX?Math.abs(dz-(minZ+maxZ)/2)/(depth/2):Math.abs(dx-(minX+maxX)/2)/(width/2);
+     const dormerY=h+roofH*(1-clamp(slope,0,1))+.18;
      const dormer=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.05,.82),dormerMat);
-     dormer.position.set(dx,h+roofH*.48,dz);scene.add(dormer);
+     dormer.position.set(dx,dormerY,dz);scene.add(dormer);
      const dormerPane=new THREE.Mesh(new THREE.BoxGeometry(.62,.58,.055),dormerGlass);
-     dormerPane.position.set(dx,h+roofH*.5,dz-.43);scene.add(dormerPane);
+     dormerPane.position.set(dx,dormerY,dz-(ridgeAlongX?-.43:.43));scene.add(dormerPane);
      const dormerCap=new THREE.Mesh(new THREE.ConeGeometry(.78,.48,4),eaveMat);
-     dormerCap.position.set(dx,h+roofH*.48+.78,dz);dormerCap.rotation.y=Math.PI/4;scene.add(dormerCap);
+     dormerCap.position.set(dx,dormerY+.78,dz);dormerCap.rotation.y=Math.PI/4;scene.add(dormerCap);
     }
    }
    if(isRynekFrontage&&width>5&&depth>5){
