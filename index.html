@@ -175,6 +175,20 @@ function makeTrafficSignal(x,z){
  colors.forEach((c,i)=>{const bulbMat=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.08,roughness:.3});const bulb=new THREE.Mesh(new THREE.CircleGeometry(.145,12),bulbMat);bulb.position.set(x,3.82-i*.37,z-1.16);scene.add(bulb);bulbs.push(bulbMat)});
  trafficSignals.push({x,z,bulbs,offset:rand(0,24),state:'red'});
 }
+function makeBusStop(x,z,name='Przystanek autobusowy'){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const poleMat=mat(0x555d61,.72,.2),signMat=mat(0x2674ad,.65,.1),glassMat=new THREE.MeshStandardMaterial({color:0x83aeb9,transparent:true,opacity:.48,roughness:.25,side:THREE.DoubleSide});
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,2.65,7),poleMat);pole.position.set(0,1.325,0);g.add(pole);
+ const sign=new THREE.Mesh(new THREE.BoxGeometry(.48,.62,.07),signMat);sign.position.set(0,2.35,0);g.add(sign);
+ const busIcon=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,.025),mat(0xf1f3ed,.8));busIcon.position.set(0,2.35,.05);g.add(busIcon);
+ const bench=new THREE.Mesh(new THREE.BoxGeometry(1.35,.12,.38),mat(0x806344,.85));bench.position.set(.9,.55,0);g.add(bench);
+ const legs=mat(0x4b5051,.8);for(const x0 of [.38,1.42]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.07,.52,.07),legs);leg.position.set(x0,.28,0);g.add(leg)}
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(2.15,.12,1.15),mat(0x48545a,.72,.12));roof.position.set(.9,2.35,0);g.add(roof);
+ for(const side of [-1,1]){const pane=new THREE.Mesh(new THREE.BoxGeometry(.055,1.55,1.05),glassMat);pane.position.set(side*.16,1.52,0);g.add(pane)}
+ const back=new THREE.Mesh(new THREE.BoxGeometry(1.95,1.55,.055),glassMat);back.position.set(.9,1.52,-.52);g.add(back);
+ scene.add(g);
+ if(name&&name!=='Przystanek autobusowy')makePlaceLabel(x,2.9,z,name);
+}
 function makeFountain(x,z,radius=1.55){
  const g=new THREE.Group();g.position.set(x,0,z);
  const stone=mat(0xaaa79c,.9,.05),water=new THREE.MeshStandardMaterial({color:0x4f9bb2,roughness:.22,metalness:.12});
@@ -194,7 +208,7 @@ function makePrioritySign(x,z,isStop){
  trafficControls.push({x,z,type:isStop?'stop':'give_way'});
 }
 async function loadOSM(){
- const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');way["amenity"="fountain"]('+bbox+');node["amenity"="fountain"]('+bbox+');way["area:highway"]('+bbox+');node["highway"~"traffic_signals|stop|give_way|crossing"]('+bbox+');node["traffic_calming"]('+bbox+'););out geom;';
+ const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');way["amenity"="fountain"]('+bbox+');node["amenity"="fountain"]('+bbox+');way["amenity"="parking"]('+bbox+');node["highway"="bus_stop"]('+bbox+');node["public_transport"="platform"]('+bbox+');way["area:highway"]('+bbox+');node["highway"~"traffic_signals|stop|give_way|crossing"]('+bbox+');node["traffic_calming"]('+bbox+'););out geom;';
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
  if(fallbackBuilt)return;
@@ -206,6 +220,7 @@ async function loadOSM(){
    if(el.tags.amenity==='fountain')makeFountain(p.x,p.z,1.35);
    else if(el.tags.highway==='traffic_signals')makeTrafficSignal(p.x,p.z);
    else if(el.tags.highway==='stop'||el.tags.highway==='give_way')makePrioritySign(p.x,p.z,el.tags.highway==='stop');
+   else if(el.tags.highway==='bus_stop'||el.tags.public_transport==='platform')makeBusStop(p.x,p.z,String(el.tags.name||'Przystanek autobusowy'));
    else if(el.tags.highway==='crossing')crossingNodes.push(p);
    if(el.tags.traffic_calming)calmingNodes.push({point:p,type:String(el.tags.traffic_calming)});
    continue;
@@ -391,6 +406,24 @@ async function loadOSM(){
    scene.add(areaMesh);
    if(el.tags.name)makePlaceLabel((Math.min(...outline.map(p=>p.x))+Math.max(...outline.map(p=>p.x)))/2,1.8,(Math.min(...outline.map(p=>p.z))+Math.max(...outline.map(p=>p.z)))/2,el.tags.name);
    }
+  }
+ }
+ else if(el.tags&&el.tags.amenity==='parking'&&pts.length>=4){
+  const poly=pts.slice();if(poly[0].distanceTo(poly[poly.length-1])<.5)poly.pop();
+  if(poly.length>=3){
+   const shape=new THREE.Shape();poly.forEach((p,i)=>i?shape.lineTo(p.x,-p.z):shape.moveTo(p.x,-p.z));shape.closePath();
+   const geo=new THREE.ShapeGeometry(shape);
+   const asphalt=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x42484a,roughness:.96,side:THREE.DoubleSide}));
+   asphalt.rotation.x=-Math.PI/2;asphalt.position.y=.045;scene.add(asphalt);
+   const edgeMat=new THREE.MeshStandardMaterial({color:0xe6e5dc,roughness:.9});
+   for(let i=0;i<poly.length;i++){
+    const p=poly[i],q=poly[(i+1)%poly.length],dx=q.x-p.x,dz=q.z-p.z,len=Math.hypot(dx,dz);
+    if(len<.5)continue;
+    const edge=new THREE.Mesh(new THREE.BoxGeometry(.11,.025,len),edgeMat);
+    edge.position.set((p.x+q.x)/2,.075,(p.z+q.z)/2);edge.rotation.y=Math.atan2(dx,dz);scene.add(edge);
+   }
+   const cx=poly.reduce((v,p)=>v+p.x,0)/poly.length,cz=poly.reduce((v,p)=>v+p.z,0)/poly.length;
+   if(el.tags.name)makePlaceLabel(cx,1.1,cz,String(el.tags.name));
   }
  }
  else if(el.tags&&el.tags.building){
