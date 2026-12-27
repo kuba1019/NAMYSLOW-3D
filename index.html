@@ -31,9 +31,9 @@ const mats={road:mat(0x303943),side:mat(0xb7b9b5),grass:mat(0x537d55),white:mat(
 function init(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbbd0);scene.fog=new THREE.Fog(0x9bbbd0,260,950);
  camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,2200);
- renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.appendChild(renderer.domElement);
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.NoToneMapping;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xd9edff,0x40513c,2));
- const sun=new THREE.DirectionalLight(0xfff0d7,2.1);sun.position.set(-120,190,90);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-250;sun.shadow.camera.right=250;sun.shadow.camera.top=250;sun.shadow.camera.bottom=-250;scene.add(sun);scene.userData.sun=sun;
+ const sun=new THREE.DirectionalLight(0xfff0d7,2.1);sun.position.set(-120,190,90);sun.castShadow=false;scene.add(sun);scene.userData.sun=sun;
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),mats.grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
  makeCar();makeFallbackCity();clock=new THREE.Clock();$('loading').style.display='none';animate();loadOSM();
 }
@@ -74,13 +74,13 @@ async function loadOSM(){
  const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:18];(way["highway"]('+bbox+');way["building"]('+bbox+'););out geom;';
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
- if(!data){$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
+ if(!data){makeFallbackCity();$('hint').textContent='Miasto działa w trybie proceduralnym. Brak połączenia z mapą OSM.';toast('Nie udało się pobrać mapy — uruchomiono tryb demo');return}
  let roads=0,blds=0;
  for(const el of data.elements||[]){if(!el.geometry||el.geometry.length<2)continue;const pts=el.geometry.map(p=>project(p.lat,p.lon));
  if(el.tags&&el.tags.highway){const type=el.tags.highway;const width=type==='motorway'?12:['primary','secondary','trunk'].includes(type)?9:['tertiary','residential','unclassified'].includes(type)?6:3.5;const grp=new THREE.Group();const material=mat(type==='footway'||type==='path'?0x777e7d:0x303943);for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.2)continue;const seg=new THREE.Mesh(new THREE.BoxGeometry(width,.12,len),material);seg.position.set((a.x+b.x)/2,.02,(a.z+b.z)/2);seg.rotation.y=Math.atan2(dx,dz);seg.receiveShadow=true;grp.add(seg)}scene.add(grp);roads++}
- else if(el.tags&&el.tags.building){const shape=new THREE.Shape();pts.forEach((p,i)=>{const xx=p.x,zz=p.z;i?shape.lineTo(xx,zz):shape.moveTo(xx,zz)});shape.closePath();const h=rand(5,20);const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});geo.rotateX(-Math.PI/2);const mesh=new THREE.Mesh(geo,mat([0xcabda9,0xd7d0c3,0xb8c3c4,0xb8a998][blds%4]));mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);blds++}
+ else if(el.tags&&el.tags.building){const shape=new THREE.Shape();pts.forEach((p,i)=>{const xx=p.x,zz=p.z;i?shape.lineTo(xx,zz):shape.moveTo(xx,zz)});shape.closePath();const levels=Number(el.tags['building:levels']||0);const taggedHeight=parseFloat(String(el.tags.height||'').replace('m',''));const h=Number.isFinite(taggedHeight)&&taggedHeight>2?Math.min(taggedHeight,65):(levels>0?Math.min(levels*3.1,65):rand(7,16));const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);const mesh=new THREE.Mesh(geo,mat([0xcabda9,0xd7d0c3,0xb8c3c4,0xb8a998][blds%4]));mesh.castShadow=false;mesh.receiveShadow=false;scene.add(mesh);blds++}
  }
- osmRoads=roads;if(roads>0){$('worldLabel').textContent='NAMYSŁÓW • MAPA OPENSTREETMAP';$('hint').textContent='Mapa miasta pobrana z OpenStreetMap. Użyj gazu i skrętu, aby ruszyć.';toast('Załadowano ulice: '+roads+' • budynki: '+blds)}
+ osmRoads=roads;if(roads===0){makeFallbackCity();$('hint').textContent='Brak dróg w danych mapy — uruchomiono miasto zastępcze.'}if(roads>0){$('worldLabel').textContent='NAMYSŁÓW • MAPA OPENSTREETMAP';$('hint').textContent='Mapa miasta pobrana z OpenStreetMap. Użyj gazu i skrętu, aby ruszyć.';toast('Załadowano ulice: '+roads+' • budynki: '+blds)}
  for(let i=0;i<18;i++)makePerson(rand(-130,130),rand(-130,130));
  worldReady=true;
 }
