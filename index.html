@@ -194,7 +194,7 @@ function makePrioritySign(x,z,isStop){
  trafficControls.push({x,z,type:isStop?'stop':'give_way'});
 }
 async function loadOSM(){
- const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');way["amenity"="fountain"]('+bbox+');node["amenity"="fountain"]('+bbox+');node["highway"~"traffic_signals|stop|give_way|crossing"]('+bbox+'););out geom;';
+ const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');way["amenity"="fountain"]('+bbox+');node["amenity"="fountain"]('+bbox+');way["area:highway"]('+bbox+');node["highway"~"traffic_signals|stop|give_way|crossing"]('+bbox+'););out geom;';
  const urls=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let data=null;for(const u of urls){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const res=await fetch(u,{method:'POST',body:q,signal:c.signal});clearTimeout(t);if(res.ok){data=await res.json();break}}catch(e){}}
  if(fallbackBuilt)return;
@@ -299,6 +299,29 @@ async function loadOSM(){
   if(mid)makePlaceLabel(mid.x,2.6,mid.z,String(el.tags.name));
  }
  if(!walk&&pts.length>1){pts.roadWidth=width;let lim=parseInt(String(el.tags.maxspeed||''),10);if(!Number.isFinite(lim)){lim=type==='motorway'?100:type==='trunk'?90:type==='living_street'?20:type==='residential'?30:50}pts.trafficRule={oneway:el.tags.oneway==='yes'||el.tags.junction==='roundabout'?1:el.tags.oneway==='-1'?-1:0,speedLimit:lim};roadPaths.push(pts);for(let j=1;j<pts.length;j++)roadLimits.push({a:pts[j-1],b:pts[j],limit:lim})}roads++}
+ else if(el.tags&&el.tags['area:highway']){
+  // Place i deptaki oznaczone jako rzeczywiste powierzchnie w OpenStreetMap.
+  const closed=pts.length>=4&&pts[0].distanceTo(pts[pts.length-1])<1.2;
+  if(closed){
+   const outline=pts.slice(0,-1),shape=new THREE.Shape();
+   outline.forEach((p,i)=>i?shape.lineTo(p.x,-p.z):shape.moveTo(p.x,-p.z));
+   shape.closePath();
+   const paving=new THREE.ShapeGeometry(shape);paving.rotateX(-Math.PI/2);
+   const surface=String(el.tags.surface||'').toLowerCase();
+   const color=/cobblestone|sett/.test(surface)?0x77736a:/paving_stones|paved/.test(surface)?0x89877e:/concrete/.test(surface)?0x858887:/asphalt/.test(surface)?0x454b50:0x777e7d;
+   const plaza=new THREE.Mesh(paving,new THREE.MeshStandardMaterial({color,roughness:.94,side:THREE.DoubleSide}));
+   plaza.position.y=.018;plaza.receiveShadow=true;scene.add(plaza);
+   // Niski obrzeżnik tylko na obwodzie placu, bez sztucznego zamykania przejść.
+   const edgeMat=mat(0xaaa99f,.94,.02);
+   for(let i=0;i<outline.length;i++){
+    const a=outline[i],b=outline[(i+1)%outline.length],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+    if(len<.5||len>180)continue;
+    const edge=new THREE.Mesh(new THREE.BoxGeometry(.12,.07,len),edgeMat);
+    edge.position.set((a.x+b.x)/2,.055,(a.z+b.z)/2);edge.rotation.y=Math.atan2(dx,dz);scene.add(edge);
+   }
+   if(el.tags.name)makePlaceLabel((Math.min(...outline.map(p=>p.x))+Math.max(...outline.map(p=>p.x)))/2,1.9,(Math.min(...outline.map(p=>p.z))+Math.max(...outline.map(p=>p.z)))/2,String(el.tags.name));
+  }
+ }
  else if(el.tags&&(el.tags.amenity==='fountain'||el.tags.leisure||el.tags.landuse||el.tags.natural==='water'||el.tags.waterway==='riverbank')){
   // Rzeczywiste obszary zieleni i wody z OSM jako powierzchnie terenu.
   const closed=pts.length>=4&&pts[0].distanceTo(pts[pts.length-1])<1.2;
