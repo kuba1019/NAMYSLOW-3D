@@ -90,14 +90,15 @@ async function loadOSM(){
   // Pomijamy wadliwe obrysy oraz relacje/obiekty o nienaturalnych rozmiarach.
   if(width<2||depth<2||width>180||depth>180||areaAbs<8||areaAbs>18000)continue;
   const shape=new THREE.Shape();
-  clean.forEach((p,i)=>i?shape.lineTo(p.x,p.z):shape.moveTo(p.x,p.z));
+  clean.forEach((p,i)=>i?shape.lineTo(p.x,-p.z):shape.moveTo(p.x,-p.z));
   shape.closePath();
   const levels=Number(el.tags['building:levels']||0);
   const taggedHeight=parseFloat(String(el.tags.height||'').replace(/[^0-9.]/g,''));
   const h=Number.isFinite(taggedHeight)&&taggedHeight>2?Math.min(taggedHeight,55):(levels>0?Math.min(levels*3.0,55):9);
   const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:1,steps:1});
-  // Ważne: +PI/2 ustawia oś wyciągania w górę (+Y), a nie pod ziemię.
-  geo.rotateX(Math.PI/2);
+  // Odbicie współrzędnej Z przed obrotem zachowuje położenie na mapie,
+  // a obrót -PI/2 kieruje wyciąganie budynku w górę (+Y).
+  geo.rotateX(-Math.PI/2);
   geo.computeVertexNormals();
   const material=new THREE.MeshStandardMaterial({color:[0xcabda9,0xd7d0c3,0xb8c3c4,0xb8a998][blds%4],roughness:.92,metalness:0});
   const mesh=new THREE.Mesh(geo,material);
