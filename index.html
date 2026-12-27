@@ -109,7 +109,7 @@ function makeFallbackCity(){
 }
 function trafficCar(){const g=new THREE.Group();const color=[0xb83c36,0xe1e1e1,0x303c4d,0xc9a33b,0x47815f,0xeeeeee][Math.floor(rand(0,6))];box(1.8,.65,3.8,0,.7,0,mat(color,.4),g);box(1.5,.7,1.8,0,1.28,-.15,mats.glass,g);scene.add(g);traffic.push(g);return g}
 function makeTraffic(x,z){const g=trafficCar();g.position.set(x,0,z);g.userData={angle:Math.random()<.5?0:Math.PI/2,speed:rand(3,8)}}
-function makeTrafficOnPath(path,progress,direction=1){const total=path.reduce((n,p,i)=>i?n+p.distanceTo(path[i-1]):0,0);if(total<45)return;const g=trafficCar();g.userData={path,progress,direction,speed:rand(5,11),total};placeTrafficOnPath(g);return g}
+function makeTrafficOnPath(path,progress,direction=1){const total=path.reduce((n,p,i)=>i?n+p.distanceTo(path[i-1]):0,0);if(total<45)return;const g=trafficCar();const baseSpeed=rand(5,8);g.userData={path,progress,direction,speed:baseSpeed,baseSpeed,total};placeTrafficOnPath(g);return g}
 function placeTrafficOnPath(g){const u=g.userData;if(!u.path)return;let d=((u.progress%u.total)+u.total)%u.total;if(u.direction<0)d=u.total-d;for(let i=1;i<u.path.length;i++){const a=u.path[i-1],b=u.path[i],len=a.distanceTo(b);if(d<=len){const t=len?d/len:0;g.position.set(a.x+(b.x-a.x)*t,0,a.z+(b.z-a.z)*t);g.rotation.y=Math.atan2(-(b.x-a.x)*u.direction,-(b.z-a.z)*u.direction);return}d-=len}g.position.copy(u.path[u.path.length-1]);}
 function makePerson(x,z){const g=new THREE.Group();const torso=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.9,7),mat(0x345c89));torso.position.y=1.05;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),mat(0xd7ad8a));head.position.y=1.65;g.add(head);g.position.set(x,0,z);g.userData={phase:rand(0,6),origin:new THREE.Vector3(x,0,z)};scene.add(g);people.push(g)}
 function project(lat,lon){const x=(lon-origin.lon)*Math.cos(origin.lat*Math.PI/180)*scale,z=-(lat-origin.lat)*scale;return new THREE.Vector3(x,0,z)}
@@ -412,7 +412,29 @@ function update(dt){
  if(gas)speed+=15*dt;else speed-=3.5*dt;if(brake)speed-=27*dt;speed=clamp(speed,-8,70);
  const steerInput=demoMode?Math.sin(clock.elapsedTime*.22)*.12:(right?1:0)-(left?1:0);steer+=(steerInput-steer)*Math.min(1,dt*5);carWheels.forEach(w=>w.rotation.x+=speed*dt*.16);brakeLights.forEach(l=>l.material.color.setHex(brake?0xff2015:0x7d1717));
  car.rotation.y-=steer*dt*(.45+Math.abs(speed)*.012);const forward=new THREE.Vector3(-Math.sin(car.rotation.y),0,-Math.cos(car.rotation.y));const prevX=car.position.x,prevZ=car.position.z;car.position.addScaledVector(forward,speed*dt/3.6);car.position.x=clamp(car.position.x,-600,600);car.position.z=clamp(car.position.z,-600,600);if(buildingBounds.some(b=>car.position.x>b.minX-1.25&&car.position.x<b.maxX+1.25&&car.position.z>b.minZ-1.25&&car.position.z<b.maxZ+1.25)){car.position.set(prevX,0,prevZ);speed=0}
- traffic.forEach(t=>{const u=t.userData;if(u.path){u.progress+=u.speed*dt;placeTrafficOnPath(t)}else{const a=u.angle;t.position.x+=Math.sin(a)*u.speed*dt;t.position.z+=Math.cos(a)*u.speed*dt;if(Math.abs(t.position.x)>250)t.position.x=-Math.sign(t.position.x)*240;if(Math.abs(t.position.z)>250)t.position.z=-Math.sign(t.position.z)*240}});
+ // Płynniejszy ruch: pojazdy na tej samej trasie zachowują odstęp, a auta zwalniają przed graczem.
+ traffic.forEach((t,index)=>{
+  const u=t.userData;
+  if(u.path){
+   let targetSpeed=u.baseSpeed||u.speed||7;
+   let nearest=Infinity;
+   for(let j=0;j<traffic.length;j++){
+    if(j===index)continue;const other=traffic[j].userData;
+    if(other.path!==u.path||other.direction!==u.direction)continue;
+    let gap=(other.progress-u.progress)*u.direction;
+    if(gap>0&&gap<nearest)nearest=gap;
+   }
+   if(nearest<13)targetSpeed=Math.min(targetSpeed,Math.max(1.2,(nearest-4)*.55));
+   const carDx=car.position.x-t.position.x,carDz=car.position.z-t.position.z,carDist=Math.hypot(carDx,carDz);
+   if(carDist<10){const carAhead=carDx*Math.sin(car.rotation.y)+carDz*Math.cos(car.rotation.y);if(carAhead>0)targetSpeed=Math.min(targetSpeed,Math.max(0,carDist-3)*.65)}
+   u.speed+=(targetSpeed-u.speed)*Math.min(1,dt*2.4);
+   u.progress+=u.speed*dt;placeTrafficOnPath(t);
+  }else{
+   const a=u.angle;t.position.x+=Math.sin(a)*u.speed*dt;t.position.z+=Math.cos(a)*u.speed*dt;
+   if(Math.abs(t.position.x)>250)t.position.x=-Math.sign(t.position.x)*240;
+   if(Math.abs(t.position.z)>250)t.position.z=-Math.sign(t.position.z)*240;
+  }
+ });
  people.forEach(p=>{p.userData.phase+=dt;p.position.x=p.userData.origin.x+Math.sin(p.userData.phase*.4)*1.8;p.position.z=p.userData.origin.z+Math.cos(p.userData.phase*.4)*1.8});
  const target=new THREE.Vector3(car.position.x+Math.sin(car.rotation.y)* (cameraMode===1?2:0),cameraMode===1?2.8:cameraMode===2?15:7,car.position.z+Math.cos(car.rotation.y)*(cameraMode===1?7:cameraMode===2?18:13));
  camera.position.lerp(target,1-Math.exp(-dt*4));camera.lookAt(car.position.x,car.position.y+(cameraMode===2?0:1.2),car.position.z);
