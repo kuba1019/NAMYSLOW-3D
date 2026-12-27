@@ -126,9 +126,13 @@ function placeTrafficOnPath(g){
   const a=u.path[u.path.length-2],b=u.path[u.path.length-1],len=Math.max(a.distanceTo(b),.001);
   return {x:b.x,z:b.z,dx:(b.x-a.x)/len,dz:(b.z-a.z)/len};
  };
- const p=sample(u.progress),ahead=sample(u.progress+3.2);
+ const p=sample(u.progress),ahead=sample(u.progress+3.2),farAhead=sample(u.progress+11);
  const dx=ahead.x-p.x,dz=ahead.z-p.z,len=Math.hypot(dx,dz)||1;
  const dir=u.direction||1;
+ // Ocena ostrości zakrętu z wyprzedzeniem — pojazd zwalnia przed ciasnym łukiem.
+ const dot=clamp((ahead.dx*farAhead.dx+ahead.dz*farAhead.dz),-1,1);
+ const bend=Math.acos(dot);
+ u.turnSlow=clamp(1-bend*.72,.48,1);
  // Prawostronny tor jazdy: każdy kierunek otrzymuje własne przesunięcie od osi drogi.
  const lane=dir*.82;
  g.position.set(p.x+(dz/len)*lane,.015,p.z-(dx/len)*lane);
@@ -440,7 +444,7 @@ function update(dt){
  traffic.forEach((t,index)=>{
   const u=t.userData;
   if(u.path){
-   let targetSpeed=u.baseSpeed||u.speed||7;
+   let targetSpeed=(u.baseSpeed||u.speed||7)*(u.turnSlow||1);
    let nearest=Infinity;
    for(let j=0;j<traffic.length;j++){
     if(j===index)continue;const other=traffic[j].userData;
