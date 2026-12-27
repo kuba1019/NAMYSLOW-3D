@@ -23,7 +23,7 @@
 <script>
 (()=>{let attempts=0;function fallback2D(reason='Silnik 3D niedostępny'){const canvas=document.createElement('canvas');canvas.id='fallback-drive';canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:2;touch-action:none';document.body.appendChild(canvas);const ctx=canvas.getContext('2d');let x=0,z=0,a=0,v=0,last=0,active=false,paused=false,cam=0,nightMode=false;const held={};function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}resize();addEventListener('resize',resize);function say(s){const t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(say.t);say.t=setTimeout(()=>t.style.opacity=0,1700)}function start2(){active=true;paused=false;document.getElementById('menu').style.display='none';document.getElementById('hint').textContent='Tryb awaryjny 2D — sterowanie działa bez pobierania silnika 3D.'}document.getElementById('start').onclick=start2;document.getElementById('demo').onclick=()=>{start2();say('Uruchomiono tryb demonstracyjny 2D')};document.getElementById('camera').onclick=()=>{cam=(cam+1)%3;say('Widok '+(cam+1)+'/3')};document.getElementById('lights').onclick=()=>say('Światła: tryb 2D');document.getElementById('weather').onclick=e=>{e.currentTarget.textContent=e.currentTarget.textContent.includes('sucho')?'Pogoda: mokro':'Pogoda: sucho'};document.getElementById('cycle').onclick=()=>{nightMode=!nightMode;say(nightMode?'Tryb nocny':'Tryb dzienny')};document.getElementById('pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'Wznów':'Pauza'};addEventListener('keydown',e=>{held[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>held[e.code]=false);document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();held[k]=true});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,e=>{e.preventDefault();held[k]=false}))});function frame(t){requestAnimationFrame(frame);const dt=Math.min((t-last)/1000||0,.04);last=t;if(active&&!paused){const gas=held.gas||held.ArrowUp||held.KeyW,br=held.brake||held.ArrowDown||held.KeyS,l=held.left||held.ArrowLeft||held.KeyA,r=held.right||held.ArrowRight||held.KeyD;v=Math.max(-8,Math.min(70,v+(gas?18:-4)*dt-(br?28*dt:0)));a+=(Number(r)-Number(l))*dt*(.8+Math.abs(v)*.018);x+=Math.sin(a)*v*dt*.22;z+=Math.cos(a)*v*dt*.22;document.getElementById('speed').textContent=Math.round(Math.abs(v));document.getElementById('gear').textContent=v>1?'D • JAZDA':v< -1?'R • COFANIE':'P • POSTÓJ'}const w=innerWidth,h=innerHeight;ctx.fillStyle=nightMode?'#101c2a':'#789b75';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);ctx.rotate(-a);ctx.translate(-w/2,-h/2);const step=100,ox=((x*2)%step),oz=((z*2)%step);ctx.strokeStyle=nightMode?'#53616c':'#d0d2c7';ctx.lineWidth=44;for(let i=-6;i<8;i++){let px=w/2+i*step-ox,pz=h/2+i*step-oz;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,pz);ctx.lineTo(w,pz);ctx.stroke()}ctx.strokeStyle='#f6d45b';ctx.lineWidth=2;ctx.setLineDash([15,13]);for(let i=-6;i<8;i++){let px=w/2+i*step-ox,pz=h/2+i*step-oz;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,pz);ctx.lineTo(w,pz);ctx.stroke()}ctx.setLineDash([]);ctx.restore();ctx.save();ctx.translate(w/2,h/2);ctx.rotate(a);ctx.fillStyle='#152a3a';ctx.fillRect(-15,-27,30,54);ctx.fillStyle='#38b8ef';ctx.fillRect(-12,-22,24,14);ctx.fillStyle='#e7e7e7';ctx.fillRect(-12,10,24,12);ctx.restore()}requestAnimationFrame(frame);document.getElementById('loading').style.display='none';document.getElementById('worldLabel').textContent='TRYB AWARYJNY • 2D';document.getElementById('hint').textContent='TRYB 2D • Przyczyna: '+reason;say('Tryb 2D: '+reason)}const boot=()=>{if(!window.THREE){if(++attempts>55){fallback2D('Nie udało się pobrać biblioteki Three.js z serwera CDN.');return}setTimeout(boot,150);return;} (()=>{'use strict';
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
-let scene,camera,renderer,car,carBody,frontLights=[],headlightBeams=[],brakeLights=[],carWheels=[],traffic=[],people=[],buildings=[],roadLines=[],streetLights=[],roadPaths=[],roadLimits=[],roadMaterials=[],placeLabels=[],buildingBounds=[],rainPoints=null,rainArray=null,limitCheck=0,currentSpeedLimit=50,keys={},touch={},running=false,paused=false,night=false,wet=false,cameraMode=0,headlights=false,clock,last=0,speed=0,steer=0,worldReady=false,demoMode=false,osmRoads=0;
+let scene,camera,renderer,car,carBody,frontLights=[],headlightBeams=[],brakeLights=[],carWheels=[],traffic=[],trafficSignals=[],trafficControls=[],people=[],buildings=[],roadLines=[],streetLights=[],roadPaths=[],roadLimits=[],roadMaterials=[],placeLabels=[],buildingBounds=[],rainPoints=null,rainArray=null,limitCheck=0,currentSpeedLimit=50,keys={},touch={},running=false,paused=false,night=false,wet=false,cameraMode=0,headlights=false,clock,last=0,speed=0,steer=0,worldReady=false,demoMode=false,osmRoads=0;
 const origin={lat:51.0755,lon:17.7220},scale=8500;
 function toast(s){const e=$('toast');e.textContent=s;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,1900)}
 function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
@@ -146,14 +146,16 @@ function makeTrafficSignal(x,z){
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.075,.095,4.1,7),poleMat);pole.position.set(x,2.05,z);scene.add(pole);
  const arm=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,1.05),poleMat);arm.position.set(x,3.92,z-.48);scene.add(arm);
  const housing=new THREE.Mesh(new THREE.BoxGeometry(.48,1.18,.34),caseMat);housing.position.set(x,3.45,z-.98);scene.add(housing);
- const colors=[0xf0443e,0xffc342,0x39c96b];
- colors.forEach((c,i)=>{const bulbMat=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i===0?1.35:.18,roughness:.3});const bulb=new THREE.Mesh(new THREE.CircleGeometry(.145,12),bulbMat);bulb.position.set(x,3.82-i*.37,z-1.16);scene.add(bulb)});
+ const colors=[0xf0443e,0xffc342,0x39c96b],bulbs=[];
+ colors.forEach((c,i)=>{const bulbMat=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.08,roughness:.3});const bulb=new THREE.Mesh(new THREE.CircleGeometry(.145,12),bulbMat);bulb.position.set(x,3.82-i*.37,z-1.16);scene.add(bulb);bulbs.push(bulbMat)});
+ trafficSignals.push({x,z,bulbs,offset:rand(0,24),state:'red'});
 }
 function makePrioritySign(x,z,isStop){
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,2.25,6),mat(0x777b7d));pole.position.set(x,1.125,z);scene.add(pole);
  const signMat=new THREE.MeshStandardMaterial({color:isStop?0xd52f2f:0xf5df35,roughness:.65,side:THREE.DoubleSide});
  const sign=new THREE.Mesh(isStop?new THREE.CylinderGeometry(.48,.48,.055,8):new THREE.ConeGeometry(.52,.92,3),signMat);
  sign.position.set(x,2.18,z);sign.rotation.x=Math.PI/2;if(!isStop)sign.rotation.z=Math.PI;scene.add(sign);
+ trafficControls.push({x,z,type:isStop?'stop':'give_way'});
 }
 async function loadOSM(){
  const bbox='51.060,17.690,51.092,17.752';const q='[out:json][timeout:22];(way["highway"]('+bbox+');way["building"]('+bbox+');way["historic"]('+bbox+');way["tourism"]('+bbox+');way["amenity"="place_of_worship"]('+bbox+');way["leisure"~"park|garden|pitch"]('+bbox+');way["landuse"~"grass|meadow|forest|recreation_ground"]('+bbox+');way["natural"~"water|wood"]('+bbox+');way["waterway"~"riverbank|canal"]('+bbox+');node["highway"~"traffic_signals|stop|give_way"]('+bbox+'););out geom;';
@@ -440,7 +442,14 @@ function update(dt){
  if(gas)speed+=15*dt;else speed-=3.5*dt;if(brake)speed-=27*dt;speed=clamp(speed,-8,70);
  const steerInput=demoMode?Math.sin(clock.elapsedTime*.22)*.12:(right?1:0)-(left?1:0);steer+=(steerInput-steer)*Math.min(1,dt*5);carWheels.forEach(w=>w.rotation.x+=speed*dt*.16);brakeLights.forEach(l=>l.material.color.setHex(brake?0xff2015:0x7d1717));
  car.rotation.y-=steer*dt*(.45+Math.abs(speed)*.012);const forward=new THREE.Vector3(-Math.sin(car.rotation.y),0,-Math.cos(car.rotation.y));const prevX=car.position.x,prevZ=car.position.z;car.position.addScaledVector(forward,speed*dt/3.6);car.position.x=clamp(car.position.x,-600,600);car.position.z=clamp(car.position.z,-600,600);if(buildingBounds.some(b=>car.position.x>b.minX-1.25&&car.position.x<b.maxX+1.25&&car.position.z>b.minZ-1.25&&car.position.z<b.maxZ+1.25)){car.position.set(prevX,0,prevZ);speed=0}
- // Płynniejszy ruch: pojazdy na tej samej trasie zachowują odstęp, a auta zwalniają przed graczem.
+ // Sygnalizacja działa cyklicznie: czerwone, czerwono-żółte, zielone i żółte.
+ trafficSignals.forEach(sig=>{
+  const phase=(clock.elapsedTime+sig.offset)%24;
+  sig.state=phase<10?'red':phase<11?'redamber':phase<21?'green':'amber';
+  const power=sig.state==='red'?[1.5,.07,.07]:sig.state==='redamber'?[1.35,.8,.06]:sig.state==='green'?[.06,.07,1.45]:[.06,.9,.07];
+  sig.bulbs.forEach((m,i)=>m.emissiveIntensity=power[i]);
+ });
+ // Pojazdy reagują na najbliższe światła i znaki, jeśli znajdują się przed nimi.
  traffic.forEach((t,index)=>{
   const u=t.userData;
   if(u.path){
@@ -455,6 +464,19 @@ function update(dt){
    if(nearest<13)targetSpeed=Math.min(targetSpeed,Math.max(1.2,(nearest-4)*.55));
    const carDx=car.position.x-t.position.x,carDz=car.position.z-t.position.z,carDist=Math.hypot(carDx,carDz);
    if(carDist<10){const carAhead=carDx*Math.sin(car.rotation.y)+carDz*Math.cos(car.rotation.y);if(carAhead>0)targetSpeed=Math.min(targetSpeed,Math.max(0,carDist-3)*.65)}
+   const headingX=-Math.sin(t.rotation.y),headingZ=-Math.cos(t.rotation.y);
+   for(const sig of trafficSignals){
+    const sx=sig.x-t.position.x,sz=sig.z-t.position.z,dist=Math.hypot(sx,sz);
+    const ahead=sx*headingX+sz*headingZ;
+    if(dist<13&&ahead>0&&ahead<dist+1){
+     if(sig.state==='red'||sig.state==='redamber')targetSpeed=Math.min(targetSpeed,dist<7?0:Math.max(0,(dist-5)*.8));
+     else if(sig.state==='amber')targetSpeed=Math.min(targetSpeed,Math.max(1,(dist-3)*.65));
+    }
+   }
+   for(const sign of trafficControls){
+    const sx=sign.x-t.position.x,sz=sign.z-t.position.z,dist=Math.hypot(sx,sz);
+    if(dist<7&&sx*headingX+sz*headingZ>0)targetSpeed=Math.min(targetSpeed,Math.max(0,(dist-2)*.75));
+   }
    u.speed+=(targetSpeed-u.speed)*Math.min(1,dt*2.4);
    // Na końcu odcinka auto zawraca po tej samej drodze zamiast teleportować się na początek.
    u.progress+=u.speed*dt;
