@@ -217,12 +217,32 @@ async function loadOSM(){
      mark.position.set(a.x+dx*along/len,roadY+.062,a.z+dz*along/len);mark.rotation.y=yaw;grp.add(mark);
     }
    }
-   // Oznakowanie poziome dla ważniejszych ulic; kreski są dopasowane do przebiegu drogi OSM.
-   if(!walk&&['primary','secondary','tertiary'].includes(type)){
-    const dashLen=type==='primary'?5:3.2,step=dashLen+4.2;
-    for(let along=step/2;along<len-1;along+=step){
-     const mark=new THREE.Mesh(new THREE.BoxGeometry(.13,.018,dashLen),mats.yellow);
-     mark.position.set(a.x+dx*along/len,roadY+.055,a.z+dz*along/len);mark.rotation.y=yaw;grp.add(mark);
+   // Oznakowanie zgodne z ruchem prawostronnym: białe linie pasów,
+   // bez żółtej linii osiowej stosowanej błędnie na zwykłych ulicach.
+   if(!walk&&['primary','secondary','tertiary','trunk'].includes(type)){
+    const laneCount=Number.isFinite(lanes)&&lanes>0?Math.min(6,lanes):(type==='trunk'||type==='primary'?2:width>=7.2?2:1);
+    const oneWay=el.tags.oneway==='yes'||el.tags.oneway==='-1'||el.tags.junction==='roundabout';
+    const dividerCount=oneWay?laneCount-1:(laneCount>=2?1:0);
+    if(dividerCount>0){
+     const markMat=new THREE.MeshStandardMaterial({color:0xe4e5df,roughness:.92});
+     const offsets=[];
+     if(oneWay){for(let lane=1;lane<laneCount;lane++)offsets.push(-width/2+width*lane/laneCount)}
+     else offsets.push(0);
+     const dashLen=type==='primary'||type==='trunk'?4.2:3.1,step=dashLen+4.1;
+     for(const offset of offsets)for(let along=step/2;along<len-1;along+=step){
+      const mark=new THREE.Mesh(new THREE.BoxGeometry(.12,.022,dashLen),markMat);
+      mark.position.set(a.x+dx*along/len+dz/len*offset,roadY+.057,a.z+dz*along/len-dx/len*offset);
+      mark.rotation.y=yaw;grp.add(mark);
+     }
+    }
+    // Krawędziowe linie na drogach wyższej klasy poprawiają czytelność jezdni.
+    if(type==='trunk'||type==='primary'){
+     const edgeMat=new THREE.MeshStandardMaterial({color:0xc9cbc5,roughness:.95});
+     for(const side of [-1,1]){
+      const edgeLine=new THREE.Mesh(new THREE.BoxGeometry(.1,.018,len),edgeMat);
+      edgeLine.position.set((a.x+b.x)/2+dz/len*side*(width/2-.16),roadY+.052,(a.z+b.z)/2-dx/len*side*(width/2-.16));
+      edgeLine.rotation.y=yaw;grp.add(edgeLine);
+     }
     }
    }}
  // Latarnie wzdłuż ulic z mapy OSM; odstępy i położenie wynikają z geometrii drogi.
