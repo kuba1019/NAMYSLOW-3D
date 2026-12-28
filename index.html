@@ -423,10 +423,13 @@ async function pumpOSMTileQueue(){
    }
    if(newRoads.length)indexRoadSegments(newRoads);
    if(newFacades.length){osmFacadeCandidates.push(...newFacades);rebuildFacadeGrid();refreshFacadeDetails();}
-   for(const area of tileGreenAreas)addGreenArea(area,tileBatch);
-   for(const tree of tileTrees.slice(0,100))addTree(tree.point,tree.tags,tileBatch);
-   for(const point of tileCrossings.slice(0,80))addCrossing(point,driveRoads,tileBatch);
-   for(const item of tileStreetObjects.slice(0,100))addStreetObject(item.point,item.type,tileBatch);
+   // Rozkładaj tworzenie ciężkich encji na krótkie porcje, aby nie blokować sterowania.
+   let detailItems=0;
+   const yieldDetails=async()=>{if(++detailItems%12===0)await new Promise(resolve=>setTimeout(resolve,0));};
+   for(const area of tileGreenAreas){addGreenArea(area,tileBatch);await yieldDetails();}
+   for(const tree of tileTrees.slice(0,100)){addTree(tree.point,tree.tags,tileBatch);await yieldDetails();}
+   for(const point of tileCrossings.slice(0,80)){addCrossing(point,driveRoads,tileBatch);await yieldDetails();}
+   for(const item of tileStreetObjects.slice(0,100)){addStreetObject(item.point,item.type,tileBatch);await yieldDetails();}
    updateBuildingSectorVisibility(true);osmStreamTileEntityRecords.set(key,{x:(tile.tx+.5)*size,y:(tile.ty+.5)*size,entities:tileBatch,visible:true});osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);
    status.textContent='Doczytano otoczenie • '+addedRoads+' dróg • '+addedBuildings+' budynków • kafel '+key;viewer.scene.requestRender();
    // Jeden kafel na cykl: przeglądarka odzyskuje czas na render i obsługę sterowania.
