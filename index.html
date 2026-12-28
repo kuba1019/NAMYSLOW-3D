@@ -751,8 +751,15 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    if(lod===0&&hasBalconies&&f>0&&w%3===1){
     const balcony=world(x,y+ny*sign*.42,z-.36);
     add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.25,.62,.13),material:Cesium.Color.fromCssColorString('#aaa69d')}});
-    const rail=world(x,y+ny*sign*.69,z-.02);
-    add({position:rail,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.08,.72),material:Cesium.Color.fromCssColorString('#555e62').withAlpha(.92)}});
+    // Balustrada balkonu: poręcz górna, dolna i pionowe szczeble jako jedna linia.
+    const railY=y+ny*sign*.69,halfRail=.61,railLow=z-.35,railHigh=z+.31;
+    const railPoints=[world(x-dx/len*halfRail,railY,railHigh),world(x+dx/len*halfRail,railY,railHigh),world(x+dx/len*halfRail,railY,railLow),world(x-dx/len*halfRail,railY,railLow),world(x-dx/len*halfRail,railY,railHigh)];
+    for(let post=1;post<=4;post++){
+     const px=x-dx/len*halfRail+(dx/len)*(1.22*post/5);
+     const py=y-dy/len*halfRail+(dy/len)*(1.22*post/5)+ny*sign*.69;
+     railPoints.push(world(px,py,railLow),world(px,py,railHigh));
+    }
+    add({polyline:{positions:railPoints,width:2.1,material:Cesium.Color.fromCssColorString('#555e62')}});
    }
   }
   // Cienkie gzymsy między kondygnacjami i cokół podkreślają podział elewacji.
