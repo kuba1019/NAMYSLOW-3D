@@ -326,6 +326,28 @@ function addFacadeDetails(coords,height,batch,tags={}){
   }else{
    addRoofFace([e1,e2,r2,r1]);addRoofFace([r1,r2,e3,e4]);
   }
+  // Lukarny: niewielkie nadbudówki z oknem na połaci od strony okapu.
+  if(['house','detached','semidetached_house','residential','apartments'].includes(type)&&['gabled','half-hipped','saltbox'].includes(roofShape)){
+   const dormerCount=Math.min(3,Math.max(1,Math.floor((amax-amin)/7)));
+   const slopeZ=roofZ+ridgeHeight*.48;
+   for(let d=0;d<dormerCount;d++){
+    const u=(d+1)/(dormerCount+1),alongPos=amin+(amax-amin)*u;
+    const base=point(alongPos,cmin+(cm-cmin)*.53,slopeZ+.16);
+    const heading=Math.atan2(ux,uy),q=Cesium.Transforms.headingPitchRollQuaternion(base,new Cesium.HeadingPitchRoll(heading,0,0));
+    add({position:base,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.92,.82),material:Cesium.Color.fromCssColorString(facade),outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
+    const win=world(ux*alongPos+vx*(cmin+(cm-cmin)*.53)-ny*0,uy*alongPos+vy*(cmin+(cm-cmin)*.53),slopeZ+.22);
+    add({position:win,orientation:q,box:{dimensions:new Cesium.Cartesian3(.72,.08,.48),material:Cesium.Color.fromCssColorString(glass),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
+    const cap=world(ux*alongPos+vx*(cmin+(cm-cmin)*.53),uy*alongPos+vy*(cmin+(cm-cmin)*.53),slopeZ+.62);
+    add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.38,1.02,.12),material:roofColor}});
+   }
+  }
+  // Komin przy kalenicy; wysokość liczona od rzeczywistej powierzchni dachu.
+  if(['house','detached','semidetached_house'].includes(type)){
+   const chimneyBase=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.88);
+   add({position:chimneyBase,box:{dimensions:new Cesium.Cartesian3(.62,.62,1.35),material:Cesium.Color.fromCssColorString('#875f4e'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#55463d')}});
+   const chimneyTop=point((amin+amax)*.57,cm,roofZ+ridgeHeight* .88+.72);
+   add({position:chimneyTop,box:{dimensions:new Cesium.Cartesian3(.78,.78,.12),material:Cesium.Color.fromCssColorString('#5c514b')}});
+  }
  }
  // Parapet at roof edge; separate segments follow the actual footprint.
  if(!pitchedRoof)for(let i=0;i<coords.length-1;i++){
