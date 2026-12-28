@@ -27,6 +27,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 let roadSpatialGrid=new Map();const ROAD_GRID_SIZE=250;
+const loadedOSMElementIds=new Set();let osmTileQueue=[],osmTilePending=new Set(),osmTileLoaded=new Set(),osmTileRetryAfter=new Map(),osmTileWorkerBusy=false,lastOSMTileSchedule=0,lastOSMTileScheduleX=Infinity,lastOSMTileScheduleY=Infinity;
 function rebuildRoadSpatialIndex(roads){roadSpatialGrid.clear();let id=0;for(const road of roads){for(let i=1;i<road.coords.length;i++){const a=road.coords[i-1],b=road.coords[i],segment={id:id++,a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width};if(segment.dx*segment.dx+segment.dy*segment.dy<.04)continue;const x0=Math.floor((Math.min(a.x,b.x)-20)/ROAD_GRID_SIZE),x1=Math.floor((Math.max(a.x,b.x)+20)/ROAD_GRID_SIZE),y0=Math.floor((Math.min(a.y,b.y)-20)/ROAD_GRID_SIZE),y1=Math.floor((Math.max(a.y,b.y)+20)/ROAD_GRID_SIZE);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=x+':'+y;if(!roadSpatialGrid.has(key))roadSpatialGrid.set(key,[]);roadSpatialGrid.get(key).push(segment);}}}}
 let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
 let lastFacadeSignature='';
@@ -110,7 +111,8 @@ function frame(now){
  requestAnimationFrame(frame);
  if(!viewer)return;
  const dt=Math.min(.05,(now-last)/1000);last=now;
- if(driving){
+ scheduleNearbyOSMTiles(now);
+  if(driving){
   const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;
   speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);
   const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);
@@ -166,7 +168,7 @@ async function loadOSM(){
  if(tileErrors.length)status.textContent='Częściowe dane miasta: '+tileErrors.join('; ');
  const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[],facadeCandidates=[];
  // Przetwarzaj odpowiedzi kafel po kaflu, bez tworzenia dodatkowej kopii wszystkich rekordów OSM.
- const seenOSMElements=new Set();
+ const seenOSMElements=loadedOSMElementIds;
  let elementIndex=0;
  for(let tileIndex=0;tileIndex<tileResults.length;tileIndex++){
   const tileElements=tileResults[tileIndex]||[];
@@ -287,6 +289,83 @@ async function loadOSM(){
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
  toast('Załadowano dane miasta');
 }
+
+const OSM_STREAM_TILE_SIZE=700,OSM_STREAM_PREFETCH=1700;
+function localToGeo(x,y){return {lat:CENTER.lat+y/6378137*180/Math.PI,lon:CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI};}
+function tileOutsideInitialBounds(tx,ty){
+ const p=localToGeo((tx+.5)*OSM_STREAM_TILE_SIZE,(ty+.5)*OSM_STREAM_TILE_SIZE),[south,west,north,east]=BBOX.split(',').map(Number);
+ return p.lat<south||p.lat>north||p.lon<west||p.lon>east;
+}
+function scheduleNearbyOSMTiles(now=performance.now()){
+ if(!viewer||osmTileWorkerBusy||now-lastOSMTileSchedule<1800)return;
+ if(Math.hypot(carX-lastOSMTileScheduleX,carY-lastOSMTileScheduleY)<130&&lastOSMTileSchedule!==0)return;
+ lastOSMTileSchedule=now;lastOSMTileScheduleX=carX;lastOSMTileScheduleY=carY;
+ const cx=Math.floor(carX/OSM_STREAM_TILE_SIZE),cy=Math.floor(carY/OSM_STREAM_TILE_SIZE),candidates=[];
+ for(let dx=-3;dx<=3;dx++)for(let dy=-3;dy<=3;dy++){
+  const tx=cx+dx,ty=cy+dy,key=tx+':'+ty;
+  if(osmTileLoaded.has(key)||osmTilePending.has(key)||(osmTileRetryAfter.get(key)||0)>now||!tileOutsideInitialBounds(tx,ty))continue;
+  const x=(tx+.5)*OSM_STREAM_TILE_SIZE,y=(ty+.5)*OSM_STREAM_TILE_SIZE,dist=Math.hypot(x-carX,y-carY);
+  if(dist>OSM_STREAM_PREFETCH)continue;
+  const forward=((x-carX)*Math.sin(heading)+(y-carY)*Math.cos(heading))/(dist||1);
+  candidates.push({tx,ty,key,score:dist-forward*260});
+ }
+ candidates.sort((a,b)=>a.score-b.score);
+ for(const tile of candidates.slice(0,12)){osmTilePending.add(tile.key);osmTileQueue.push(tile);}
+ if(osmTileQueue.length&&!osmTileWorkerBusy)pumpOSMTileQueue();
+}
+async function pumpOSMTileQueue(){
+ if(osmTileWorkerBusy)return;
+ osmTileWorkerBusy=true;
+ try{
+  while(osmTileQueue.length){
+   const tile=osmTileQueue.shift(),key=tile.key;
+   if(osmTileLoaded.has(key)){osmTilePending.delete(key);continue;}
+   const size=OSM_STREAM_TILE_SIZE,x0=tile.tx*size,y0=tile.ty*size,corners=[localToGeo(x0,y0),localToGeo(x0+size,y0+size)];
+   const south=Math.min(corners[0].lat,corners[1].lat),north=Math.max(corners[0].lat,corners[1].lat),west=Math.min(corners[0].lon,corners[1].lon),east=Math.max(corners[0].lon,corners[1].lon);
+   const box=[south,west,north,east].map(v=>v.toFixed(6)).join(',');
+   const query='[out:json][timeout:18];(way["highway"]('+box+');way["building"]('+box+'););out geom;';
+   let result=null,lastError=null;
+   for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{const response=await fetch(url,{method:'POST',body:query,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(20000)});if(!response.ok)throw new Error('HTTP '+response.status);result=await response.json();break;}catch(error){lastError=error;}
+   }
+   if(!result){osmTileRetryAfter.set(key,performance.now()+45000);status.textContent='Doczytywanie otoczenia: kafel '+key+' niedostępny — ponowię próbę.';osmTilePending.delete(key);continue;}
+   const newRoads=[],sectorInstances=new Map(),newFacades=[];let addedRoads=0,addedBuildings=0;
+   for(const el of result.elements||[]){
+    const id=el.type+':'+el.id;if(loadedOSMElementIds.has(id))continue;loadedOSMElementIds.add(id);
+    const tags=el.tags||{};if(!el.geometry||el.geometry.length<2)continue;
+    const coords=el.geometry.map(p=>projectLocal(p.lat,p.lon));
+    if(tags.building){
+     const ring=[];for(const p of coords){const prev=ring[ring.length-1];if(!prev||Math.hypot(p.x-prev.x,p.y-prev.y)>.05)ring.push(p);}
+     if(ring.length>3&&Math.hypot(ring[0].x-ring[ring.length-1].x,ring[0].y-ring[ring.length-1].y)<=.05)ring.pop();
+     if(ring.length<3)continue;
+     let area=0;for(let i=0;i<ring.length;i++){const p=ring[i],q=ring[(i+1)%ring.length];area+=p.x*q.y-q.x*p.y;}
+     if(!Number.isFinite(area)||Math.abs(area)<.5)continue;
+     let height=parseFloat(tags.height);if(!Number.isFinite(height))height=(parseFloat(tags['building:levels'])||2.5)*2.9;height=Cesium.Math.clamp(height,3,100);
+     const center=ring.reduce((a,p)=>({x:a.x+p.x/ring.length,y:a.y+p.y/ring.length}),{x:0,y:0}),sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
+     const geometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(ring.map(p=>world(p.x,p.y,0))),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}));
+     if(geometry){if(!sectorInstances.has(sectorKey))sectorInstances.set(sectorKey,[]);sectorInstances.get(sectorKey).push(new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(tags))},id:'osm-building-'+osmBuildings}));osmBuildings++;addedBuildings++;}
+     if(Math.hypot(center.x-carX,center.y-carY)<2600)newFacades.push({ring,height,tags,centerX:center.x,centerY:center.y});
+    }else if(tags.highway){
+     const width=roadWidth(tags.highway,tags),walkway=['footway','path','pedestrian','cycleway','steps'].includes(tags.highway);
+     if(!walkway){const road={coords,width,type:tags.highway};newRoads.push(road);driveRoads.push(road);}
+     const positions=coords.map(p=>world(p.x,p.y,.16));
+     viewer.entities.add({corridor:{positions,width,height:.16,material:roadColor(tags.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:tags.name||'',type:tags.highway}});
+     if(tags.name)streetNames.push(tags.name);osmRoads++;addedRoads++;
+    }
+   }
+   for(const [sectorKey,instances] of sectorInstances){
+    const primitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
+    osmBuildingPrimitives.push(primitive);const parts=sectorKey.split(':').map(Number);osmBuildingSectorRecords.push({primitive,x:(parts[0]+.5)*500,y:(parts[1]+.5)*500});
+    if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)primitive.show=false;
+   }
+   if(newRoads.length)rebuildRoadSpatialIndex(driveRoads);
+   if(newFacades.length){osmFacadeCandidates.push(...newFacades);rebuildFacadeGrid();refreshFacadeDetails(true);}
+   updateBuildingSectorVisibility(true);osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);
+   status.textContent='Doczytano otoczenie • '+addedRoads+' dróg • '+addedBuildings+' budynków • kafel '+key;viewer.scene.requestRender();
+  }
+ }catch(error){console.error('OSM streaming error',error);}finally{osmTileWorkerBusy=false;}
+}
+
 function constrainCarToRoad(){
  if(!driveRoads.length)return;
  let best=null,bestDist=Infinity;
