@@ -252,6 +252,31 @@ function toggleMeshCoverage(){
  status.textContent=meshOn?'Indeks MESH: kliknij „WYBIERZ ARKUSZ”, aby sprawdzić dane w oficjalnym API Geoportalu.':'Sprawdzanie indeksu MESH wyłączone.';
  toast(meshOn?'Włączono sprawdzanie indeksu MESH':'Wyłączono sprawdzanie indeksu MESH');
 }
+function getPickedGeoPoint(screenPosition){
+ const scene=viewer.scene;
+ let cartesian=null;
+ try{
+  if(scene.pickPositionSupported){
+   const picked=scene.pickPosition(screenPosition);
+   if(picked&&Cesium.Cartesian3.isFinite(picked))cartesian=picked;
+  }
+ }catch(e){}
+ if(!cartesian){
+  try{
+   const ray=viewer.camera.getPickRay(screenPosition);
+   if(ray)cartesian=scene.globe.pick(ray,scene);
+  }catch(e){}
+ }
+ if(!cartesian){
+  try{cartesian=viewer.camera.pickEllipsoid(screenPosition,scene.globe.ellipsoid);}catch(e){}
+ }
+ if(!cartesian)return null;
+ const carto=Cesium.Cartographic.fromCartesian(cartesian);
+ if(!carto||!Number.isFinite(carto.longitude)||!Number.isFinite(carto.latitude))return null;
+ const lon=Cesium.Math.toDegrees(carto.longitude),lat=Cesium.Math.toDegrees(carto.latitude);
+ if(!Number.isFinite(lon)||!Number.isFinite(lat)||Math.abs(lat)>90)return null;
+ return {lon,lat};
+}
 function toggleMeshPick(){
  meshPickMode=!meshPickMode;
  $('meshPick').textContent=meshPickMode?'KLIKNIJ MIEJSCE…':'WYBIERZ ARKUSZ';
@@ -262,10 +287,9 @@ function toggleMeshPick(){
   meshPickHandler.setInputAction(async movement=>{
    if(!meshPickMode)return;
    try{
-    const cartesian=viewer.camera.pickEllipsoid(movement.position,viewer.scene.globe.ellipsoid);
-    if(!cartesian){status.textContent='Nie można odczytać współrzędnych tego punktu.';return;}
-    const carto=Cesium.Cartographic.fromCartesian(cartesian);
-    const lon=Cesium.Math.toDegrees(carto.longitude),lat=Cesium.Math.toDegrees(carto.latitude);
+    const point=getPickedGeoPoint(movement.position);
+    if(!point){status.textContent='Nie można odczytać współrzędnych. Przybliż mapę do terenu i kliknij ponownie.';return;}
+    const {lon,lat}=point;
     const dLat=0.003,dLon=0.005;
     const bbox=[lon-dLon,lat-dLat,lon+dLon,lat+dLat].join(',');
     const base='https://ogcapi.geoportal.gov.pl/res/sg/foto_modele_siatkowe_3d/ogc/features/v1';
@@ -324,10 +348,9 @@ function toggleNmptPick(){
   window.nmptPickHandler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   window.nmptPickHandler.setInputAction(async movement=>{
    try{
-    const cartesian=viewer.camera.pickEllipsoid(movement.position,viewer.scene.globe.ellipsoid);
-    if(!cartesian){status.textContent='Nie można odczytać współrzędnych klikniętego punktu.';return;}
-    const carto=Cesium.Cartographic.fromCartesian(cartesian);
-    const lon=Cesium.Math.toDegrees(carto.longitude),lat=Cesium.Math.toDegrees(carto.latitude);
+    const point=getPickedGeoPoint(movement.position);
+    if(!point){status.textContent='Nie można odczytać współrzędnych. Przybliż mapę do terenu i kliknij ponownie.';return;}
+    const {lon,lat}=point;
     const xy=proj4('EPSG:4326','EPSG:2180',[lon,lat]);
     const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=NMPT';
     status.textContent='Pobieranie informacji o arkuszach NMPT GUGiK…';
@@ -366,10 +389,9 @@ function toggleLidarPick(){
   window.lidarPickHandler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   window.lidarPickHandler.setInputAction(async movement=>{
    try{
-    const cartesian=viewer.camera.pickEllipsoid(movement.position,viewer.scene.globe.ellipsoid);
-    if(!cartesian){status.textContent='Nie można odczytać współrzędnych klikniętego punktu.';return;}
-    const carto=Cesium.Cartographic.fromCartesian(cartesian);
-    const lon=Cesium.Math.toDegrees(carto.longitude),lat=Cesium.Math.toDegrees(carto.latitude);
+    const point=getPickedGeoPoint(movement.position);
+    if(!point){status.textContent='Nie można odczytać współrzędnych. Przybliż mapę do terenu i kliknij ponownie.';return;}
+    const {lon,lat}=point;
     const xy=proj4('EPSG:4326','EPSG:2180',[lon,lat]);
     const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
     status.textContent='Łączenie ze skorowidzem danych pomiarowych LiDAR GUGiK…';
