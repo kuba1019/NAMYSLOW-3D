@@ -284,7 +284,7 @@ function toggleMeshPick(){
     const carto=Cesium.Cartographic.fromCartesian(cartesian);
     const lon=Cesium.Math.toDegrees(carto.longitude),lat=Cesium.Math.toDegrees(carto.latitude);
     if(!proj4.defs('EPSG:2180'))proj4.defs('EPSG:2180','+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 +ellps=GRS80 +units=m +no_defs +type=crs');
-    const xy=proj4('EPSG:4326','EPSG:2180',[lon,lat]),pad=60;
+    const xy=proj4('EPSG:4326','EPSG:2180',[lon,lat]);
     const pad=80;
     const minx=xy[0]-pad,maxx=xy[0]+pad,miny=xy[1]-pad,maxy=xy[1]+pad;
     const filter='<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="http://www.opengis.net/gml/3.2"><fes:BBOX><fes:ValueReference>gugik:msGeometry</fes:ValueReference><gml:Envelope srsName="urn:ogc:def:crs:EPSG::2180"><gml:lowerCorner>'+miny+' '+minx+'</gml:lowerCorner><gml:upperCorner>'+maxy+' '+maxx+'</gml:upperCorner></gml:Envelope></fes:BBOX></fes:Filter>';
