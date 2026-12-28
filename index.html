@@ -90,11 +90,13 @@ async function loadOSM(){
   if(t.leisure||t.landuse){if(coords.length>=3&&greenAreas.length<55)greenAreas.push({coords,kind:t.leisure||t.landuse});continue;}
   if(t.building){
    if(coords.length<3)continue;
+   const buildingStart=batch.length;
    let height=parseFloat(t.height);if(!Number.isFinite(height))height=(parseFloat(t['building:levels'])||2.5)*2.9;
    height=Cesium.Math.clamp(height,3,100);
    const hierarchy=coords.map(p=>world(p.x,p.y,0));
    batch.push(viewer.entities.add({polygon:{hierarchy,material:buildingColor(t),height:0,extrudedHeight:height,outline:true,outlineColor:Cesium.Color.fromCssColorString('#4b5155').withAlpha(.65),perPositionHeight:false},properties:{name:t.name||t['addr:street']||'Budynek'}}));
    if(osmBuildings<85)addFacadeDetails(coords,height,batch,t);
+   osmBuildingEntities.push(...batch.slice(buildingStart));
    osmBuildings++;
   }else if(t.highway){
    const width=roadWidth(t.highway),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
@@ -506,7 +508,7 @@ function toggleLidarPick(){
  toast('Kliknij punkt na mapie, aby sprawdzić skorowidz LiDAR');
 }
 
-let gugikBuildingPrimitive=null,gugikLoading=false;
+let gugikBuildingPrimitive=null,gugikLoading=false,osmBuildingEntities=[];
 async function loadGugikBuildingGeometry(){
  if(gugikLoading)return;
  if(gugikBuildingPrimitive){gugikBuildingPrimitive.show=!gugikBuildingPrimitive.show;$('gugikLoad').textContent=gugikBuildingPrimitive.show?'GEOMETRIA: WŁ.':'GEOMETRIA GUGiK';toast(gugikBuildingPrimitive.show?'Włączono geometrię GUGiK':'Ukryto geometrię GUGiK');return;}
@@ -579,20 +581,27 @@ async function loadGugikBuildingGeometry(){
     let buildingAdded=false;
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
-     const pos=poly.getElementsByTagNameNS('*','posList')[0];if(!pos)continue;
+     const ring=poly.getElementsByTagNameNS('*','exterior')[0]||poly;
+     let pos=ring.getElementsByTagNameNS('*','posList')[0];
+     if(!pos)pos=ring.getElementsByTagNameNS('*','pos')[0];
+     if(!pos)continue;
      const raw=pos.textContent.trim().split(/\s+/).map(Number);
-     const dim=Math.max(2,Math.min(3,parseInt(pos.getAttribute('srsDimension')||pos.getAttribute('dimension')||'3',10)||3));
+     let dimAttr=pos.getAttribute('srsDimension')||pos.getAttribute('dimension')||ring.getAttribute('srsDimension')||poly.getAttribute('srsDimension');
+     let dim=Math.max(2,Math.min(3,parseInt(dimAttr||'3',10)||3));
+     if(pos.localName==='pos')dim=raw.length>=3?3:2;
      if(raw.length<dim*3)continue;
-     let srs=pos.getAttribute('srsName')||poly.getAttribute('srsName')||b.getAttribute('srsName')||doc.documentElement.getAttribute('srsName')||'EPSG:2180';
-     const verts=[];let valid=0;
+     let srs=pos.getAttribute('srsName')||ring.getAttribute('srsName')||poly.getAttribute('srsName')||b.getAttribute('srsName')||doc.documentElement.getAttribute('srsName')||'EPSG:2180';
+     const verts=[],lls=[];
      for(let k=0;k+dim-1<raw.length;k+=dim){
       const x=raw[k],y=raw[k+1],z=dim===3?raw[k+2]:0;
       if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))continue;
-      const ll=transform(x,y,srs);if(!ll)continue;
-      if(inside(ll[0],ll[1]))valid++;
-      verts.push(Cesium.Cartesian3.fromDegrees(ll[0],ll[1],z));
+      const ll=transform(x,y,srs);if(!ll||!Number.isFinite(ll[0])||!Number.isFinite(ll[1]))continue;
+      lls.push(ll);verts.push(Cesium.Cartesian3.fromDegrees(ll[0],ll[1],z));
      }
-     if(verts.length<3||valid<3)continue;
+     if(verts.length<3)continue;
+     const lons=lls.map(p=>p[0]),lats=lls.map(p=>p[1]);
+     const minLon=Math.min(...lons),maxLon=Math.max(...lons),minLat=Math.min(...lats),maxLat=Math.max(...lats);
+     if(maxLon<17.688||minLon>17.754||maxLat<51.058||minLat>51.094)continue;
      const values=new Float64Array(verts.length*3);
      verts.forEach((v,j)=>{values[j*3]=v.x;values[j*3+1]=v.y;values[j*3+2]=v.z;});
      const indices=[];for(let j=1;j<verts.length-1;j++)indices.push(0,j,j+1);
@@ -612,7 +621,9 @@ async function loadGugikBuildingGeometry(){
   if(!instances.length)throw new Error('Paczka została pobrana, ale nie znaleziono powierzchni budynków w obszarze miasta. Układ współrzędnych lub format geometrii wymaga dalszej obsługi.');
   status.textContent='Tworzenie siatki 3D: '+buildings+' budynków, '+faces+' powierzchni…';
   gugikBuildingPrimitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
-  await gugikBuildingPrimitive.readyPromise;
+  if(gugikBuildingPrimitive.readyPromise)await gugikBuildingPrimitive.readyPromise;
+  else await new Promise((resolve,reject)=>{const check=()=>{if(gugikBuildingPrimitive.ready){resolve();return;}if(gugikBuildingPrimitive._state===Cesium.PrimitiveState.FAILED){reject(new Error('Cesium nie zbudował siatki CityGML.'));return;}requestAnimationFrame(check)};check();});
+  osmBuildingEntities.forEach(entity=>{entity.show=false;});
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
   status.textContent='Wczytano CityGML GUGiK: '+buildings+' budynków, '+faces+' powierzchni. Pominięte pliki XML: '+skipped+'.';
   toast('Załadowano modele budynków GUGiK');
