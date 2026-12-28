@@ -669,15 +669,25 @@ async function loadGugikBuildingGeometry(){
      const ring=poly.getElementsByTagNameNS('*','exterior')[0]||poly;
      let pos=ring.getElementsByTagNameNS('*','posList')[0]||null;
      const posNodes=pos?[]:Array.from(ring.getElementsByTagNameNS('*','pos'));
-     if(!pos&&!posNodes.length)continue;
-     // Niektóre pliki CityGML zapisują każdy wierzchołek jako osobny gml:pos zamiast posList.
-     const raw=pos?pos.textContent.trim().split(/\s+/).map(Number):posNodes.flatMap(node=>node.textContent.trim().split(/\s+/).map(Number));
-     const coordNode=pos||posNodes[0];
+     const legacy=(!pos&&!posNodes.length)?ring.getElementsByTagNameNS('*','coordinates')[0]||null:null;
+     const coordNodes=(!pos&&!posNodes.length&&!legacy)?Array.from(ring.getElementsByTagNameNS('*','coord')):[];
+     if(!pos&&!posNodes.length&&!legacy&&!coordNodes.length)continue;
+     // CityGML/GML może używać posList, osobnych pos, starszego coordinates albo coord(X,Y,Z).
+     let raw=[],coordNode=pos||posNodes[0]||legacy||coordNodes[0];
+     if(pos)raw=pos.textContent.trim().split(/\s+/).map(Number);
+     else if(posNodes.length)raw=posNodes.flatMap(node=>node.textContent.trim().split(/\s+/).map(Number));
+     else if(legacy){
+      const cs=legacy.getAttribute('cs')||',',ts=legacy.getAttribute('ts')||' ';
+      raw=legacy.textContent.trim().split(ts).filter(Boolean).flatMap(tuple=>tuple.trim().split(cs).map(Number));
+     }else{
+      raw=coordNodes.flatMap(node=>['X','Y','Z'].map(axis=>{const el=Array.from(node.children).find(ch=>ch.localName===axis);return el?Number(el.textContent):NaN;}).filter(Number.isFinite));
+     }
      // W GML parametry CRS i wymiaru często są zapisane na LinearRing lub nadrzędnym MultiSurface.
      const inherited=(node,names)=>{for(let el=node;el&&el!==doc;el=el.parentElement){for(const name of names){const value=el.getAttribute&&el.getAttribute(name);if(value)return value;}}return '';};
      const dimAttr=inherited(coordNode,['srsDimension','dimension'])||'3';
      let dim=Math.max(2,Math.min(3,parseInt(dimAttr,10)||3));
-     if(!pos&&posNodes[0].textContent.trim().split(/\s+/).length>=2&&posNodes[0].textContent.trim().split(/\s+/).length<=3)dim=posNodes[0].textContent.trim().split(/\s+/).length;
+     if(!pos&&posNodes.length){const count=posNodes[0].textContent.trim().split(/\s+/).length;if(count>=2&&count<=3)dim=count;}
+     if(legacy){const tuple=legacy.textContent.trim().split(legacy.getAttribute('ts')||' ')[0];const count=tuple.trim().split(legacy.getAttribute('cs')||',').length;if(count>=2&&count<=3)dim=count;}
      if(raw.length<dim*3)continue;
      const srs=inherited(coordNode,['srsName'])||'EPSG:2180';
      const verts=[],lls=[];
