@@ -454,12 +454,24 @@ function toggleBuildingPick(){
      const res=await fetch(base+'&'+p.toString(),{headers:{...headers,Accept:'text/html'}});
      const body=(await res.text()).trim();
      if(!res.ok)continue;
-     const clean=body.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+     const parsed=new DOMParser().parseFromString(body,'text/html');
+     parsed.querySelectorAll('script,style,iframe,object,form').forEach(el=>el.remove());
+     const clean=(parsed.body?.textContent||body.replace(/<[^>]*>/g,' ')).replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+     const row=document.createElement('div');row.style.cssText='margin-top:8px;padding-top:7px;border-top:1px solid #ffffff30;white-space:pre-wrap;overflow-wrap:anywhere';
      if(clean&&!/no feature|no result|brak obiekt|no features/i.test(clean)){
-      const row=document.createElement('div');row.style.cssText='margin-top:8px;padding-top:7px;border-top:1px solid #ffffff30;white-space:pre-wrap';row.textContent=(layer.title||layer.name)+'\n'+clean.slice(0,2200);panel.appendChild(row);
+      const label=document.createElement('b');label.textContent=layer.title||layer.name;row.appendChild(label);
+      const detail=document.createElement('div');detail.style.marginTop='5px';detail.textContent=clean.slice(0,1800);row.appendChild(detail);
      }
+     const links=Array.from(parsed.querySelectorAll('a[href]')).map(a=>({href:a.getAttribute('href'),text:(a.textContent||'').trim()})).filter(x=>x.href);
+     for(const item of links){
+      let url;try{url=new URL(item.href,'https://mapy.geoportal.gov.pl/');}catch(e){continue;}
+      if(url.protocol!=='https:'||!(url.hostname.endsWith('geoportal.gov.pl')||url.hostname.endsWith('gugik.gov.pl')))continue;
+      const link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.text||'Pobierz model CityGML';link.style.cssText='display:block;margin-top:7px;color:#8fd3ff;font-weight:700;text-decoration:underline';
+      row.appendChild(link);
+     }
+     if(row.childNodes.length)panel.appendChild(row);
     }
-    const note=document.createElement('div');note.style.marginTop='8px';note.textContent='Modele LoD1-2024 są dostępne dla całej Polski. Wynik identyfikacji pokaże linki pobrania, jeśli usługa zwróci je dla tego punktu. Same pliki CityGML trzeba następnie przetworzyć i wczytać do sceny 3D.';panel.appendChild(note);
+    const note=document.createElement('div');note.style.marginTop='8px';note.textContent='Oficjalna usługa GUGiK udostępnia warstwy LoD1-2024 i starsze modele CityGML. Jeśli identyfikacja zwróci odnośnik, możesz pobrać paczkę z danymi. Kolejny etap to konwersja geometrii CityGML do formatu 3D używanego przez symulator.';panel.appendChild(note);
     panel.style.display='block';status.textContent='Sprawdzono katalog modeli budynków 3D GUGiK.';
    }catch(e){console.error(e);status.textContent='Nie udało się sprawdzić modeli budynków 3D: '+(e.message||'błąd')+'.';}
   },Cesium.ScreenSpaceEventType.LEFT_CLICK);
