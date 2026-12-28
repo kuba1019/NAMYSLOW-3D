@@ -741,6 +741,18 @@ async function loadGugikBuildingGeometry(){
    if(order.length===3)out.push(order[0],order[1],order[2]);
    return out;
   };
+  // GUGiK publikuje część danych w układzie PL-2000 (EPSG:2176–2179).
+  // Rejestrujemy definicje jawnie, bo Proj4js nie zawsze zawiera je w pakiecie.
+  const polishCrs={
+   'EPSG:2176':'+proj=tmerc +lat_0=0 +lon_0=15 +k=0.999923 +x_0=5500000 +y_0=0 +ellps=GRS80 +units=m +no_defs',
+   'EPSG:2177':'+proj=tmerc +lat_0=0 +lon_0=18 +k=0.999923 +x_0=6500000 +y_0=0 +ellps=GRS80 +units=m +no_defs',
+   'EPSG:2178':'+proj=tmerc +lat_0=0 +lon_0=21 +k=0.999923 +x_0=7500000 +y_0=0 +ellps=GRS80 +units=m +no_defs',
+   'EPSG:2179':'+proj=tmerc +lat_0=0 +lon_0=24 +k=0.999923 +x_0=8500000 +y_0=0 +ellps=GRS80 +units=m +no_defs',
+   'EPSG:2180':'+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 +ellps=GRS80 +units=m +no_defs'
+  };
+  for(const [code,definition] of Object.entries(polishCrs)){try{proj4.defs(code,definition);}catch(_){}}
+  const encounteredCRS=new Set();
+  let coordinateRings=0;
   const transform=(x,y,srs)=>{
    // CRS:84 zawsze zapisuje lon/lat. EPSG:4326 bywa w GML zapisany w kolejności lat/lon.
    if(/CRS:?84/i.test(srs))return [x,y];
@@ -799,6 +811,8 @@ async function loadGugikBuildingGeometry(){
      if(detectedDim>=2&&detectedDim<=3)dim=detectedDim;
      if(raw.length<dim*3)continue;
      const srs=inherited(coordNode,['srsName'])||'EPSG:2180';
+     encounteredCRS.add(srs);
+     coordinateRings++;
      const verts=[],lls=[];
      for(let k=0;k+dim-1<raw.length;k+=dim){
       const x=raw[k],y=raw[k+1],z=dim===3?raw[k+2]:0;
@@ -844,7 +858,7 @@ async function loadGugikBuildingGeometry(){
    });
    instances.push(new Cesium.GeometryInstance({geometry,attributes:{color:colorAttr(bucket.color)}}));
   }
-  if(!instances.length)throw new Error('Paczka została pobrana, ale nie znaleziono powierzchni budynków w obszarze miasta. Układ współrzędnych lub format geometrii wymaga dalszej obsługi.');
+  if(!instances.length)throw new Error('ZIP '+modelLevel+': brak powierzchni w obszarze Namysłowa. Pliki GML/XML: '+files.length+'; pominięte XML: '+skipped+'; budynki: '+processedBuildings+'; poligony: '+processedPolygons+'; pierścienie z koordynatami: '+coordinateRings+'; poza obszarem: '+outside+'; błędne pierścienie: '+badRings+'; CRS: '+([...encounteredCRS].slice(0,6).join(', ')||'brak')+'.');
   if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
   status.textContent='Optymalizacja siatek 3D: '+buildings+' budynków, '+faces+' powierzchni…';
   gugikBuildingPrimitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
