@@ -810,8 +810,8 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
 
 async function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
- if(!force&&(moved<160||performance.now()-lastFacadeRefresh<3500))return;
- // Wyznacz 65 najbliższych fasad z lokalnych komórek siatki.
+ if(!force&&(moved<220||performance.now()-lastFacadeRefresh<5000))return;
+ // Odświeżaj szczegóły po dłuższym przejechaniu, ograniczając koszt sortowania i przebudowy encji.
  const minX=Math.floor((carX-620)/FACADE_GRID_SIZE),maxX=Math.floor((carX+620)/FACADE_GRID_SIZE);
  const minY=Math.floor((carY-620)/FACADE_GRID_SIZE),maxY=Math.floor((carY+620)/FACADE_GRID_SIZE);
  const nearby=[];
