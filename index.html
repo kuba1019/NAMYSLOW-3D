@@ -48,6 +48,22 @@ function createCar(){
  viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(0,.15,.98),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(1.55,2.0,.78),material:Cesium.Color.fromCssColorString('#78b8d2').withAlpha(.88),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d7edf7')}});
  for(const x of [-.94,.94])for(const y of [-1.25,1.25])viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,y,.28),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(.32,.68,.55),material:Cesium.Color.fromCssColorString('#17191c'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#60666b')}});
  for(const x of [-.62,.62])viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,2.02,.58),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(.38,.09,.2),material:Cesium.Color.fromCssColorString('#fff2b0')}});
+ const part=(x,y,z,dx,dy,dz,color)=>viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,y,z),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(dx,dy,dz),material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#202a31')}});
+ // Zderzaki, maska, dach, szyby boczne, lusterka, grill i tylne lampy.
+ part(0,2.04,.28,1.94,.22,.34,'#aeb8bf');
+ part(0,-2.04,.29,1.94,.22,.34,'#aeb8bf');
+ part(0,1.28,.79,1.72,1.15,.22,'#1978b6');
+ part(0,-.18,1.39,1.42,1.72,.12,'#176fa8');
+ for(const x of [-.77,.77]){
+  part(x,.55,1.12,.055,1.18,.48,'#31596c');
+  part(x,-.78,1.12,.055,.82,.48,'#31596c');
+  part(x*1.28,.68,1.02,.32,.28,.18,'#167ec0');
+  part(x*1.28,.68,1.04,.24,.18,.13,'#273b48');
+ }
+ part(0,2.13,.54,.88,.08,.19,'#26343d');
+ part(-.62,-2.13,.55,.3,.08,.22,'#d72f35');
+ part(.62,-2.13,.55,.3,.08,.22,'#d72f35');
+ part(0,-2.13,.55,.42,.08,.13,'#e9e9e2');
  viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-2),12));
 }
 function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;constrainCarToRoad();carPos=world(carX,carY,.7);if(follow)updateDrivingCamera();}const kmh=Math.round(Math.abs(speed)*3.6);$('speedValue').textContent=kmh;$('gearValue').textContent=driving?(speed>.35?'D • JAZDA':speed<-.35?'R • COFANIE':'D • POSTÓJ'):'N • POSTÓJ'; }
