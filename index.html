@@ -191,7 +191,7 @@ async function loadOSM(){
    const elementKey=el.type+':'+el.id;
    if(seenOSMElements.has(elementKey))continue;
    seenOSMElements.add(elementKey);
-   if(elementIndex%4===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';await new Promise(resolve=>setTimeout(resolve,0));}
+   if(elementIndex%4===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
    elementIndex++;
   const t=el.tags||{};
   if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else if(['traffic_signals','street_lamp','stop','give_way'].includes(t.highway))streetObjects.push({point:p,type:t.highway,tags:t});continue}
@@ -205,7 +205,7 @@ async function loadOSM(){
   if(t.natural==='tree_row'&&coords.length>1){
    for(let j=1;j<coords.length;j++){
     const a=coords[j-1],b=coords[j],len=Math.hypot(b.x-a.x,b.y-a.y),count=Math.min(35,Math.floor(len/7));
-    for(let k=0;k<=count;k++){const f=count?k/count:0;trees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags:t});}
+    for(let k=0;k<=count;k++){const f=count?k/count:0;trees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags:t});if(k>0&&k%100===0){viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}}
    }
    continue;
   }
@@ -304,10 +304,13 @@ async function loadOSM(){
  }
  osmBuildingSectors.clear();
  updateBuildingSectorVisibility(true);
- for(const area of greenAreas)addGreenArea(area,batch);
- for(const tree of trees.slice(0,300))addTree(tree.point,tree.tags,batch);
- for(const p of crossings.slice(0,100))addCrossing(p,roads,batch);
- for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
+ let detailCount=0;
+ const yieldInitialDetails=async()=>{if(++detailCount%10===0){viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}};
+ for(const area of greenAreas){addGreenArea(area,batch);await yieldInitialDetails();}
+ for(const tree of trees.slice(0,300)){addTree(tree.point,tree.tags,batch);await yieldInitialDetails();}
+ for(const p of crossings.slice(0,100)){addCrossing(p,roads,batch);await yieldInitialDetails();}
+ for(const item of streetObjects.slice(0,180)){addStreetObject(item.point,item.type,batch);await yieldInitialDetails();}
+ viewer.scene.requestRender();
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
