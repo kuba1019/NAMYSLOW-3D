@@ -116,14 +116,47 @@ function frame(now){
  }
 }
 async function loadOSM(){
- const q='[out:json][timeout:25];(way["highway"]('+BBOX+');way["building"]('+BBOX+');way["leisure"~"park|garden|playground"]('+BBOX+');way["landuse"~"grass|forest|recreation_ground"]('+BBOX+');way["natural"="tree_row"]('+BBOX+');node["natural"="tree"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
- let data=null;
- for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-  try{const r=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(28000)});if(r.ok){data=await r.json();break}}catch(e){}
+ // Pobieraj miasto w czterech mniejszych kaflach zamiast jednego ciężkiego zapytania.
+ const [south,west,north,east]=BBOX.split(',').map(Number),midLat=(south+north)/2,midLon=(west+east)/2;
+ const tiles=[
+  [south,west,midLat,midLon],[south,midLon,midLat,east],
+  [midLat,west,north,midLon],[midLat,midLon,north,east]
+ ];
+ tiles.sort((a,b)=>{
+  const da=Math.hypot((a[0]+a[2])/2-CENTER.lat,((a[1]+a[3])/2-CENTER.lon)*Math.cos(CENTER.lat*Math.PI/180));
+  const db=Math.hypot((b[0]+b[2])/2-CENTER.lat,((b[1]+b[3])/2-CENTER.lon)*Math.cos(CENTER.lat*Math.PI/180));
+  return da-db;
+ });
+ const tileResults=new Array(tiles.length),tileErrors=[];
+ let nextTile=0,finishedTiles=0;
+ const loadTile=async()=>{
+  while(nextTile<tiles.length){
+   const tileIndex=nextTile++,box=tiles[tileIndex].map(v=>v.toFixed(6)).join(',');
+   const q='[out:json][timeout:22];(way["highway"]('+box+');way["building"]('+box+');way["leisure"~"park|garden|playground"]('+box+');way["landuse"~"grass|forest|recreation_ground"]('+box+');way["natural"="tree_row"]('+box+');node["natural"="tree"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+box+'););out geom;';
+   let result=null,lastError=null;
+   for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{
+     const response=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(24000)});
+     if(!response.ok)throw new Error('HTTP '+response.status);
+     result=await response.json();break;
+    }catch(error){lastError=error;}
+   }
+   if(!result)tileErrors.push('kafelek '+(tileIndex+1)+': '+(lastError&&lastError.message||'błąd pobierania'));
+   else tileResults[tileIndex]=result.elements||[];
+   finishedTiles++;
+   status.textContent='Pobieranie miasta: '+finishedTiles+'/'+tiles.length+' obszarów…';
+  }
+ };
+ await Promise.all([loadTile(),loadTile()]);
+ const merged=new Map();
+ for(const group of tileResults)for(const element of group||[]){
+  const key=element.type+':'+element.id;
+  if(!merged.has(key))merged.set(key,element);
  }
- if(!data){status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
+ const elements=Array.from(merged.values());
+ if(!elements.length){status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
+ if(tileErrors.length)status.textContent='Częściowe dane miasta: '+tileErrors.join('; ');
  const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[],facadeCandidates=[];
- const elements=data.elements||[];
  for(let elementIndex=0;elementIndex<elements.length;elementIndex++){
   if(elementIndex%12===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+elements.length+' obiektów…';await new Promise(resolve=>setTimeout(resolve,0));}
   const el=elements[elementIndex];
