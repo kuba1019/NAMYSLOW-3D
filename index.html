@@ -361,7 +361,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
   }
  }
  // Parapet at roof edge; separate segments follow the actual footprint.
- if(!pitchedRoof)for(let i=0;i<coords.length-1;i++){
+ if(!pitchedRoof)for(let i=0;i<coords.length;i++){
   const a=coords[i],b=coords[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<3)continue;
   const heading=Math.atan2(dx,dy),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-dy/len,ny=dx/len;
   const sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1;
@@ -392,7 +392,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
  }
  // Wejście i witryna na najdłuższej elewacji.
  let edge=null,maxLen=0;
- for(let i=0;i<coords.length-1;i++){const len=Math.hypot(coords[i+1].x-coords[i].x,coords[i+1].y-coords[i].y);if(len>maxLen){maxLen=len;edge=[coords[i],coords[i+1]];}}
+ for(let i=0;i<coords.length;i++){const len=Math.hypot(coords[i+1].x-coords[i].x,coords[i+1].y-coords[i].y);if(len>maxLen){maxLen=len;edge=[coords[i],coords[i+1]];}}
  if(edge&&maxLen>5){
   const [a,b]=edge,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1,heading=Math.atan2(dx,dy);
   const door=world(mx+nx*sign*.13,my+ny*sign*.13,1.05),q=Cesium.Transforms.headingPitchRollQuaternion(door,new Cesium.HeadingPitchRoll(heading,0,0));
