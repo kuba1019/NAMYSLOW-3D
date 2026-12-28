@@ -627,7 +627,13 @@ async function loadGugikBuildingGeometry(){
    return out;
   };
   const transform=(x,y,srs)=>{
-   if(/4326|CRS84/i.test(srs))return [x,y];
+   // CRS:84 zawsze zapisuje lon/lat. EPSG:4326 bywa w GML zapisany w kolejności lat/lon.
+   if(/CRS:?84/i.test(srs))return [x,y];
+   if(/4326|4258/i.test(srs)){
+    if(inside(x,y))return [x,y];
+    if(inside(y,x))return [y,x];
+    return [x,y];
+   }
    const epsg=(srs.match(/EPSG(?::|::|\/|%3A)*([0-9]{4,6})/i)||[])[1]||'2180';
    const crs='EPSG:'+epsg;
    try{
