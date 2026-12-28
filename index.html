@@ -457,15 +457,17 @@ async function pumpOSMTileQueue(){
       const sidewalkTag=String(tags.sidewalk||'').toLowerCase(),sidewalkW=['primary','secondary','tertiary'].includes(tags.highway)?1.9:1.55;
       const left=sidewalkTag==='both'||sidewalkTag==='left'||(!sidewalkTag&&tags['sidewalk:left']!=='no'),right=sidewalkTag==='both'||sidewalkTag==='right'||(!sidewalkTag&&tags['sidewalk:right']!=='no');
       if(sidewalkTag!=='no'&&(left||right)){
-       const l=[],r=[],offset=width/2+sidewalkW/2+.12;
+       const l=[],r=[],leftEdge=[],rightEdge=[],offset=width/2+sidewalkW/2+.12,outer=width/2+sidewalkW+.12;
        for(let j=0;j<coords.length;j++){
         const prev=coords[Math.max(0,j-1)],next=coords[Math.min(coords.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
-        if(left)l.push(world(coords[j].x+nx*offset,coords[j].y+ny*offset,.19));
-        if(right)r.push(world(coords[j].x-nx*offset,coords[j].y-ny*offset,.19));
+        if(left){l.push(world(coords[j].x+nx*offset,coords[j].y+ny*offset,.19));leftEdge.push(world(coords[j].x+nx*outer,coords[j].y+ny*outer,.225));}
+        if(right){r.push(world(coords[j].x-nx*offset,coords[j].y-ny*offset,.19));rightEdge.push(world(coords[j].x-nx*outer,coords[j].y-ny*outer,.225));}
         if(j>0&&j%250===0)await new Promise(resolve=>setTimeout(resolve,0));
        }
        const pavement=Cesium.Color.fromCssColorString('#aaa69b').withAlpha(.96);
        for(const side of [l,r])if(side.length>1)tileBatch.push(viewer.entities.add({corridor:{positions:side,width:sidewalkW,height:.19,material:pavement,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.5),cornerType:Cesium.CornerType.MITERED}}));
+       const curb=Cesium.Color.fromCssColorString('#d0c9b9').withAlpha(.95);
+       for(const edge of [leftEdge,rightEdge])if(edge.length>1)tileBatch.push(viewer.entities.add({polyline:{positions:edge,width:1.25,material:curb,clampToGround:false}}));
       }
       if(['motorway','trunk','primary','secondary','tertiary'].includes(tags.highway)&&addedRoads<6)addLaneDashes(coords,tileBatch,tags,width);
      }
