@@ -1002,9 +1002,15 @@ function toggleLidarPick(){
 }
 
 let gugikBuildingPrimitive=null,gugikLoading=false,gugikAbortController=null,osmBuildingEntities=[],osmBuildingPrimitives=[],osmBuildingSectors=new Map(),osmBuildingSectorRecords=[];
+let lastBuildingCullX=NaN,lastBuildingCullY=NaN,lastBuildingCullGugik=null;
 function updateBuildingSectorVisibility(force=false){
  if(!osmBuildingSectorRecords.length)return;
  const enterRadius=1250,exitRadius=1400,gugikActive=!!(gugikBuildingPrimitive&&gugikBuildingPrimitive.show);
+ // Pełny przebieg sektorów wykonuj dopiero po wyraźnym ruchu auta.
+ // Przełączenie GUGiK i dopisanie nowych sektorów nadal wymusza natychmiastową aktualizację.
+ if(!force&&gugikActive===lastBuildingCullGugik&&Number.isFinite(lastBuildingCullX)&&
+    (carX-lastBuildingCullX)*(carX-lastBuildingCullX)+(carY-lastBuildingCullY)*(carY-lastBuildingCullY)<35*35)return;
+ lastBuildingCullX=carX;lastBuildingCullY=carY;lastBuildingCullGugik=gugikActive;
  for(const sector of osmBuildingSectorRecords){
   // Licz odległość od krawędzi sektora 500 × 500 m, nie od jego środka.
   const dx=Math.max(0,Math.abs(sector.x-carX)-250),dy=Math.max(0,Math.abs(sector.y-carY)-250);
