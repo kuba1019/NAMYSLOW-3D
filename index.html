@@ -502,7 +502,7 @@ function addTree(p,tags,batch){
 function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
  const taggedFloors=parseFloat(tags['building:levels']);
- const floorLimit=lod>=2?3:lod===1?6:10;
+ const floorLimit=lod>=2?2:lod===1?6:10;
  const floors=Math.min(floorLimit,Math.max(1,Number.isFinite(taggedFloors)&&taggedFloors>0?Math.round(taggedFloors):Math.floor(height/2.9)));
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:material']||'').toLowerCase();
@@ -583,7 +583,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   const mid=world(mx+nx*sign*.04,my+ny*sign*.04,height+.34);
   if(lod<2)add({position:mid,orientation:Cesium.Transforms.headingPitchRollQuaternion(mid,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.22,.62),material:Cesium.Color.fromCssColorString(trim)}});
   if(len<5)continue;
-  const count=Math.min(lod>=2?3:lod===1?6:9,Math.max(1,Math.floor(len/(lod>=2?5.5:lod===1?3.5:2.35))));
+  const count=Math.min(lod>=2?2:lod===1?6:9,Math.max(1,Math.floor(len/(lod>=2?7.5:lod===1?3.5:2.35))));
   for(let f=0;f<floors;f++)for(let w=0;w<count;w++){
    const u=(w+1)/(count+1),x=a.x+dx*u+nx*sign*.105,y=a.y+dy*u+ny*sign*.105,z=f*2.9+1.55;
    const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
@@ -591,8 +591,10 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    add({position:pos,orientation:q,box:{dimensions:new Cesium.Cartesian3(windowWidth,.13,windowHeight),material:Cesium.Color.fromCssColorString(facade),outline:false}});
    const glassPos=world(x,y+ny*sign*.075,z+.025);
    add({position:glassPos,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth,.055,glassHeight),material:Cesium.Color.fromCssColorString(glass).withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
-   const sill=world(x,y+ny*sign*.11,z-.61);
-   add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.12,.16,.12),material:Cesium.Color.fromCssColorString(trim)}});
+   if(lod<2){
+    const sill=world(x,y+ny*sign*.11,z-.61);
+    add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.12,.16,.12),material:Cesium.Color.fromCssColorString(trim)}});
+   }
    // Balkony na wybranych kondygnacjach budynków mieszkalnych.
    if(lod===0&&hasBalconies&&f>0&&w%3===1){
     const balcony=world(x,y+ny*sign*.42,z-.36);
