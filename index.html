@@ -360,9 +360,12 @@ async function loadOSM(){
  viewer.scene.requestRender();
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
- status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
+ const loadSummary={roads:osmRoads,buildings:osmBuildings,crossings:crossings.length,streetObjects:streetObjects.length,loadedTiles:finishedTiles-tileErrors.length,totalTiles:tiles.length,errors:tileErrors.slice()};
+ window.NAMYSLOW_LOAD_DIAGNOSTICS=loadSummary;
+ status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść'+(tileErrors.length?' • błędy: '+tileErrors.join(' | '):' • wszystkie obszary pobrane');
  osmInitialLoadComplete=true;
- toast('Załadowano dane miasta');
+ if(tileErrors.length){console.warn('Niepełne pobranie danych OSM:',loadSummary);toast('Miasto wczytane częściowo — '+tileErrors.length+' obszary z błędem');}
+ else toast('Załadowano dane miasta');
 }
 
 const OSM_STREAM_TILE_SIZE=700,OSM_STREAM_PREFETCH=1700;
