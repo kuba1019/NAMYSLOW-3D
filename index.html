@@ -416,7 +416,7 @@ function addCrossing(point,roads,batch){
   const t=Cesium.Math.clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/l2,0,1),x=a.x+t*dx,y=a.y+t*dy,dist=Math.hypot(point.x-x,point.y-y);
   if(dist<bestDist){bestDist=dist;best={x,y,dx,dy,width:road.width};}
  }}
- if(!best||bestDist>14)return;
+ if(!best||bestDist>Math.max(4.5,best.width*1.15))return;
  const len=Math.hypot(best.dx,best.dy)||1,tx=best.dx/len,ty=best.dy/len,nx=-ty,ny=tx,span=Math.max(2.8,best.width-.38);
  // Siedem równych pasów zebry, poprowadzonych poprzecznie do osi jezdni.
  const stripeCount=7,stripeSpacing=.68,stripeWidth=.43;
