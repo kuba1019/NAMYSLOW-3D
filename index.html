@@ -58,6 +58,13 @@ function rebuildFacadeGrid(){
 const CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
+function buildingWallHeight(tags){
+ const explicitHeight=parseFloat(tags.height),levels=parseFloat(tags['building:levels']),roofHeight=parseFloat(tags['roof:height']);
+ // OSM height zwykle opisuje całość do kalenicy; building:levels opisuje kondygnacje ścian.
+ // Gdy wysokość całkowita jest znana, odejmij oznaczoną wysokość dachu, aby nie doliczać jej drugi raz.
+ let wallHeight=Number.isFinite(explicitHeight)?explicitHeight-(Number.isFinite(roofHeight)&&roofHeight>0?roofHeight:0):(Number.isFinite(levels)&&levels>0?levels*2.9:2.5*2.9);
+ return Cesium.Math.clamp(wallHeight,3,100);
+}
 function world(x,y,z=0){const p=projectLocal(CENTER.lat,CENTER.lon);return Cesium.Cartesian3.fromDegrees(CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI,CENTER.lat+y/6378137*180/Math.PI,z)}
 function init(){
  if(!window.Cesium){status.textContent='Błąd: nie udało się załadować silnika CesiumJS.';$('loading').innerHTML='Nie udało się pobrać silnika CesiumJS. Sprawdź połączenie z internetem.';return}
@@ -233,8 +240,7 @@ async function loadOSM(){
    let twiceArea=0;for(let k=0;k<buildingCoords.length;k++){const p=buildingCoords[k],q=buildingCoords[(k+1)%buildingCoords.length];twiceArea+=p.x*q.y-q.x*p.y;}
    if(!Number.isFinite(twiceArea)||Math.abs(twiceArea)<.5)continue;
    const buildingRing=buildingCoords;
-   let height=parseFloat(t.height);if(!Number.isFinite(height))height=(parseFloat(t['building:levels'])||2.5)*2.9;
-   height=Cesium.Math.clamp(height,3,100);
+   const height=buildingWallHeight(t);
    const center=buildingRing.reduce((a,p)=>({x:a.x+p.x/buildingRing.length,y:a.y+p.y/buildingRing.length}),{x:0,y:0});
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    // Zbieraj kandydatów; wybór najbliższych fasad wykonaj po odczytaniu całego OSM.
@@ -432,7 +438,7 @@ async function pumpOSMTileQueue(){
      if(!Number.isFinite(area)||Math.abs(area)<.5)continue;
      // Budowa geometrii brył jest kosztowna; oddaj sterowanie co 12 budynków.
      if(addedBuildings>0&&addedBuildings%12===0)await new Promise(resolve=>setTimeout(resolve,0));
-     let height=parseFloat(tags.height);if(!Number.isFinite(height))height=(parseFloat(tags['building:levels'])||2.5)*2.9;height=Cesium.Math.clamp(height,3,100);
+     const height=buildingWallHeight(tags);
      const center=ring.reduce((a,p)=>({x:a.x+p.x/ring.length,y:a.y+p.y/ring.length}),{x:0,y:0}),sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
      const geometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(ring.map(p=>world(p.x,p.y,0))),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}));
      if(geometry){if(!sectorInstances.has(sectorKey))sectorInstances.set(sectorKey,[]);sectorInstances.get(sectorKey).push(new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(tags))},id:'osm-building-'+osmBuildings}));osmBuildings++;addedBuildings++;}
