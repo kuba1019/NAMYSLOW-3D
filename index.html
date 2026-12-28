@@ -573,7 +573,7 @@ async function loadGugikBuildingGeometry(){
    status.textContent='Pobieranie paczki wskazanej przez GUGiK: '+downloadLabel+'…';
    file=await fetch(base+'?DATASET=BUILDINGS_FILE&URL='+encodeURIComponent(downloadUrl),{headers});
   }else{
-   status.textContent='WMS nie podał bezpośredniego odnośnika. Próba pobrania oficjalnego archiwum LoD1 powiatu namysłowskiego…';
+   status.textContent='WMS nie podał bezpośredniego odnośnika. Próba pobrania oficjalnego archiwum LoD2, z awaryjnym przejściem na LoD1…';
    file=await fetch(base+'?DATASET=BUILDINGS_GML',{headers});
   }
   if(!file.ok){const detail=await file.text().catch(()=> '');throw new Error('Pobieranie paczki HTTP '+file.status+(detail?': '+detail.slice(0,220):''));}
