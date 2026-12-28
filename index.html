@@ -372,7 +372,7 @@ function updateOSMStreamTileVisibility(now=performance.now()){
  if(now-lastStreamTileCull<900)return;
  lastStreamTileCull=now;
  for(const tile of osmStreamTileEntityRecords.values()){
-  const distance=Math.hypot(tile.x-carX,tile.y-carY),limit=tile.visible?3000:2600,visible=distance<=limit;
+  const distance=Math.hypot(tile.x-carX,tile.y-carY),limit=tile.visible?2450:2200,visible=distance<=limit;
   if(visible===tile.visible)continue;
   tile.visible=visible;
   for(const entity of tile.entities)entity.show=visible;
