@@ -319,6 +319,9 @@ async function loadOSM(){
  driveRoads=roads.filter(r=>!['footway','path','cycleway','steps','pedestrian'].includes(r.type));
   rebuildRoadSpatialIndex(driveRoads);
  snapCarToRoad(driveRoads);
+ // Po przetworzeniu rekordów zwolnij duże odpowiedzi Overpass (w tym wszystkie geometrie).
+ // Nie trzymaj całego JSON-u miasta w pamięci podczas budowania prymitywów Cesium.
+ tileResults.length=0;
  // Budynki OSM są łączone w sektory 500 × 500 m. GPU renderuje małą liczbę
  // dużych siatek zamiast tysięcy niezależnych encji Cesium.
  let sectorIndex=0;
