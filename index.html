@@ -414,6 +414,9 @@ async function pumpOSMTileQueue(){
       if(['motorway','trunk','primary','secondary','tertiary'].includes(tags.highway)&&addedRoads<6)addLaneDashes(coords,tileBatch,tags,width);
      }
      if(tags.name)streetNames.push(tags.name);osmRoads++;addedRoads++;
+     // Długie drogi tworzą kilka ciężkich encji (jezdnia i chodniki).
+     // Oddaj sterowanie także po porcjach dróg, nie tylko po elementach OSM.
+     if(addedRoads%8===0)await new Promise(resolve=>setTimeout(resolve,0));
     }
    }
    for(const [sectorKey,instances] of sectorInstances){
