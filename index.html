@@ -776,11 +776,18 @@ function toggleBuildingPick(){
     const cap=await fetch(base+'&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities',{headers});
     if(!cap.ok)throw new Error('WMS modele budynków HTTP '+cap.status);
     const doc=new DOMParser().parseFromString(await cap.text(),'text/xml');
-    const layers=Array.from(doc.getElementsByTagName('Layer')).map(el=>({
-     name:el.getElementsByTagName('Name')[0]?.textContent?.trim(),
-     title:el.getElementsByTagName('Title')[0]?.textContent?.trim(),
-     queryable:el.getAttribute('queryable')==='1'
-    })).filter(x=>x.name&&x.queryable&&/lod|budynk|model/i.test((x.name||'')+' '+(x.title||'')));
+    const layers=Array.from(doc.getElementsByTagName('Layer')).map(el=>{
+     let queryable=false;
+     for(let node=el;node;node=node.parentElement){
+      const value=node.getAttribute&&node.getAttribute('queryable');
+      if(value!==null){queryable=value==='1';break;}
+     }
+     return {
+      name:el.getElementsByTagName('Name')[0]?.textContent?.trim(),
+      title:el.getElementsByTagName('Title')[0]?.textContent?.trim(),
+      queryable
+     };
+    }).filter(x=>x.name&&x.queryable&&/lod|budynk|model/i.test((x.name||'')+' '+(x.title||'')));
     const panel=$('meshResult');panel.innerHTML='';
     const h=document.createElement('b');h.textContent='GUGiK — modele 3D budynków (CityGML)';panel.appendChild(h);
     const info=document.createElement('div');info.style.marginTop='7px';info.textContent='Kliknięty punkt: '+point.lat.toFixed(6)+', '+point.lon.toFixed(6);panel.appendChild(info);
