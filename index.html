@@ -723,11 +723,25 @@ function addLaneDashes(coords,batch,tags={},roadW=5){
 }
 function addCrossing(point,roads,batch){
  let best=null,bestDist=Infinity;
- for(const road of roads){const pts=road.coords;for(let i=1;i<pts.length;i++){
-  const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;if(l2<.01)continue;
-  const t=Cesium.Math.clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/l2,0,1),x=a.x+t*dx,y=a.y+t*dy,dist=Math.hypot(point.x-x,point.y-y);
-  if(dist<bestDist){bestDist=dist;best={x,y,dx,dy,width:road.width};}
- }}
+ const gx=Math.floor(point.x/ROAD_GRID_SIZE),gy=Math.floor(point.y/ROAD_GRID_SIZE),nearby=new Map();
+ // Przejście zwykle leży tuż przy jezdni. Indeks 250 m ogranicza wyszukiwanie
+ // do lokalnych segmentów zamiast skanować wszystkie drogi w całym mieście.
+ for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)
+  for(const seg of roadSpatialGrid.get(x+':'+y)||[])nearby.set(seg.id,seg);
+ const visit=seg=>{
+  const {a,b,dx,dy,width}=seg,l2=dx*dx+dy*dy;if(l2<.01)return;
+  const t=Cesium.Math.clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/l2,0,1);
+  const x=a.x+t*dx,y=a.y+t*dy,dist=Math.hypot(point.x-x,point.y-y);
+  if(dist<bestDist){bestDist=dist;best={x,y,dx,dy,width};}
+ };
+ if(nearby.size){for(const seg of nearby.values())visit(seg);}
+ else{
+  // Awaryjnie zachowaj pełne wyszukiwanie, jeśli punkt nie ma wpisów w indeksie.
+  for(const road of roads)for(let i=1;i<road.coords.length;i++){
+   const a=road.coords[i-1],b=road.coords[i];
+   visit({a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width});
+  }
+ }
  if(!best||bestDist>Math.max(4.5,best.width*1.15))return;
  const len=Math.hypot(best.dx,best.dy)||1,tx=best.dx/len,ty=best.dy/len,nx=-ty,ny=tx,span=Math.max(2.8,best.width-.38);
  // Siedem równych pasów zebry, poprowadzonych poprzecznie do osi jezdni.
