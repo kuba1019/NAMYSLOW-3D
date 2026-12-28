@@ -541,10 +541,15 @@ async function loadGugikBuildingGeometry(){
    }
    if(downloadUrl)break;
   }
-  if(!downloadUrl)throw new Error('GUGiK nie zwrócił linku do paczki dla wskazanego punktu. Nie pobieram zastępczego ani niepotwierdzonego pliku.');
-  status.textContent='Pobieranie oficjalnej paczki: '+downloadLabel+'…';
-  const file=await fetch(base+'?DATASET=BUILDINGS_FILE&URL='+encodeURIComponent(downloadUrl),{headers});
-  if(!file.ok)throw new Error('Pobieranie paczki HTTP '+file.status);
+  let file;
+  if(downloadUrl){
+   status.textContent='Pobieranie paczki wskazanej przez GUGiK: '+downloadLabel+'…';
+   file=await fetch(base+'?DATASET=BUILDINGS_FILE&URL='+encodeURIComponent(downloadUrl),{headers});
+  }else{
+   status.textContent='WMS nie podał bezpośredniego odnośnika. Próba pobrania oficjalnego archiwum LoD1 powiatu namysłowskiego…';
+   file=await fetch(base+'?DATASET=BUILDINGS_GML',{headers});
+  }
+  if(!file.ok){const detail=await file.text().catch(()=> '');throw new Error('Pobieranie paczki HTTP '+file.status+(detail?': '+detail.slice(0,220):''));}
   const buffer=await file.arrayBuffer();
   if(buffer.byteLength<1000)throw new Error('Pobrany plik jest zbyt mały, aby być archiwum CityGML.');
   status.textContent='Rozpakowywanie CityGML ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
