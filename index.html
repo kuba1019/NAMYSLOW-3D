@@ -46,7 +46,15 @@ function createCar(){
  carX=0;carY=0;carPos=world(carX,carY,.7);
  car=viewer.entities.add({position:new Cesium.CallbackProperty(()=>carPos,false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(1.9,4.1,1.35),material:Cesium.Color.fromCssColorString('#167ec0'),outline:true,outlineColor:Cesium.Color.WHITE}});
  viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(0,.15,.98),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(1.55,2.0,.78),material:Cesium.Color.fromCssColorString('#78b8d2').withAlpha(.88),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d7edf7')}});
- for(const x of [-.94,.94])for(const y of [-1.25,1.25])viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,y,.28),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(.32,.68,.55),material:Cesium.Color.fromCssColorString('#17191c'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#60666b')}});
+ // Koła z oponami i metalowymi felgami; osie ustawione poprzecznie do nadwozia.
+ const wheelRotation=Cesium.Quaternion.fromAxisAngle(Cesium.Cartesian3.UNIT_Y,Cesium.Math.PI_OVER_TWO,new Cesium.Quaternion());
+ const wheelOrientation=()=>Cesium.Quaternion.multiply(carOrientation(),wheelRotation,new Cesium.Quaternion());
+ for(const x of [-.96,.96])for(const y of [-1.28,1.28]){
+  const wheelPos=()=>carOffset(x,y,.32);
+  viewer.entities.add({position:new Cesium.CallbackProperty(wheelPos,false),orientation:new Cesium.CallbackProperty(wheelOrientation,false),cylinder:{length:.34,topRadius:.35,bottomRadius:.35,material:Cesium.Color.fromCssColorString('#17191b'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#08090a')}});
+  viewer.entities.add({position:new Cesium.CallbackProperty(wheelPos,false),orientation:new Cesium.CallbackProperty(wheelOrientation,false),cylinder:{length:.365,topRadius:.205,bottomRadius:.205,material:Cesium.Color.fromCssColorString('#aeb7bd'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#525c62')}});
+  viewer.entities.add({position:new Cesium.CallbackProperty(wheelPos,false),orientation:new Cesium.CallbackProperty(wheelOrientation,false),cylinder:{length:.372,topRadius:.065,bottomRadius:.065,material:Cesium.Color.fromCssColorString('#5d6970')}});
+ }
  for(const x of [-.62,.62])viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,2.02,.58),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(.38,.09,.2),material:Cesium.Color.fromCssColorString('#fff2b0')}});
  const part=(x,y,z,dx,dy,dz,color)=>viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,y,z),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(dx,dy,dz),material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#202a31')}});
  // Zderzaki, maska, dach, szyby boczne, lusterka, grill i tylne lampy.
