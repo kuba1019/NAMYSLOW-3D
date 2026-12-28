@@ -551,43 +551,29 @@ async function loadGugikBuildingGeometry(){
  const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
  const headers={apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu'};
  try{
-  status.textContent='Wyszukiwanie właściwego archiwum CityGML dla powiatu namysłowskiego w katalogu WMS GUGiK…';
-  const cap=await fetch(base+'?DATASET=BUILDINGS&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities',{headers});
-  if(!cap.ok)throw new Error('Katalog GUGiK HTTP '+cap.status);
-  const caps=new DOMParser().parseFromString(await cap.text(),'application/xml');
-  const layers=Array.from(caps.getElementsByTagName('Layer')).map(el=>({name:el.getElementsByTagName('Name')[0]?.textContent?.trim(),title:el.getElementsByTagName('Title')[0]?.textContent?.trim(),queryable:el.getAttribute('queryable')==='1'})).filter(x=>x.name&&x.queryable&&/lod1|lod2|2024|budynk/i.test((x.name||'')+' '+(x.title||'')));
-  if(!layers.length)throw new Error('WMS nie zwrócił warstw identyfikacji LoD1/LoD2.');
-  const xy=proj4('EPSG:4326','EPSG:2180',[CENTER.lon,CENTER.lat]);
-  const bbox=[xy[0]-1400,xy[1]-1400,xy[0]+1400,xy[1]+1400].join(',');
-  let downloadUrl=null,downloadLabel='';
-  for(const layer of layers){
-   status.textContent='Identyfikacja powiatu w warstwie '+(layer.title||layer.name)+'…';
-   const q=new URLSearchParams({SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetFeatureInfo',LAYERS:layer.name,QUERY_LAYERS:layer.name,STYLES:'',SRS:'EPSG:2180',BBOX:bbox,WIDTH:'256',HEIGHT:'256',X:'128',Y:'128',INFO_FORMAT:'text/html',FEATURE_COUNT:'20'});
-   const info=await fetch(base+'?DATASET=BUILDINGS&'+q.toString(),{headers:{...headers,Accept:'text/html'}});
-   if(!info.ok)continue;
-   const html=await info.text(),doc=new DOMParser().parseFromString(html,'text/html');
-   for(const a of Array.from(doc.querySelectorAll('a[href]'))){
-    try{
-     const u=new URL(a.getAttribute('href'), 'https://mapy.geoportal.gov.pl/');
-     const host=u.hostname.toLowerCase(),label=(a.textContent||'').trim();
-     if(u.protocol==='https:'&&(host==='geoportal.gov.pl'||host.endsWith('.geoportal.gov.pl')||host==='gugik.gov.pl'||host.endsWith('.gugik.gov.pl'))&&(/pobierz|download|citygml|gml|zip/i.test(label+' '+u.href))){
-      downloadUrl=u.href;downloadLabel=label||layer.title||layer.name;break;
-     }
-    }catch(_){}
-   }
-   if(downloadUrl)break;
-  }
-  let file;
-  if(downloadUrl){
-   status.textContent='Pobieranie paczki wskazanej przez GUGiK: '+downloadLabel+'…';
-   file=await fetch(base+'?DATASET=BUILDINGS_FILE&URL='+encodeURIComponent(downloadUrl),{headers});
-  }else{
-   status.textContent='WMS nie podał bezpośredniego odnośnika. Próba pobrania oficjalnego archiwum LoD2, z awaryjnym przejściem na LoD1…';
-   file=await fetch(base+'?DATASET=BUILDINGS_GML',{headers});
-  }
-  if(!file.ok){const detail=await file.text().catch(()=> '');throw new Error('Pobieranie paczki HTTP '+file.status+(detail?': '+detail.slice(0,220):''));}
+  status.textContent='Pobieranie modeli 3D Namysłowa z GUGiK (LoD2 / LoD1)…';
+  const file=await fetch(base+'?DATASET=BUILDINGS_GML',{headers,signal:AbortSignal.timeout(95000)});
+  if(!file.ok){const detail=await file.text().catch(()=> '');throw new Error('GUGiK HTTP '+file.status+(detail?': '+detail.slice(0,320):''));}
   const modelLevel=file.headers.get('X-GUGiK-Model')||'GUGiK';
-  const buffer=await file.arrayBuffer();
+  const total=Number(file.headers.get('Content-Length'))||0;
+  if(!file.body)throw new Error('Przeglądarka nie udostępniła strumienia pobierania ZIP.');
+  const reader=file.body.getReader(),chunks=[];
+  let received=0,lastUpdate=0;
+  while(true){
+   const part=await reader.read();
+   if(part.done)break;
+   chunks.push(part.value);received+=part.value.length;
+   if(received-lastUpdate>2*1024*1024){
+    const mb=(received/1048576).toFixed(1);
+    status.textContent='Pobieranie GUGiK '+modelLevel+': '+mb+' MB'+(total?' / '+(total/1048576).toFixed(1)+' MB':'')+'…';
+    lastUpdate=received;
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+   }
+  }
+  if(received<1000)throw new Error('GUGiK zwrócił niekompletne archiwum ('+received+' B).');
+  const buffer=new Uint8Array(received);
+  let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}
+
   if(buffer.byteLength<1000)throw new Error('Pobrany plik jest zbyt mały, aby być archiwum CityGML.');
   status.textContent='Rozpakowywanie CityGML '+modelLevel+' ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
   const zip=await JSZip.loadAsync(buffer);
