@@ -304,12 +304,21 @@ async function loadOSM(){
  }
  osmBuildingSectors.clear();
  updateBuildingSectorVisibility(true);
- let detailCount=0;
- const yieldInitialDetails=async()=>{if(++detailCount%10===0){viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}};
- for(const area of greenAreas){addGreenArea(area,batch);await yieldInitialDetails();}
- for(const tree of trees.slice(0,300)){addTree(tree.point,tree.tags,batch);await yieldInitialDetails();}
- for(const p of crossings.slice(0,100)){addCrossing(p,roads,batch);await yieldInitialDetails();}
- for(const item of streetObjects.slice(0,180)){addStreetObject(item.point,item.type,batch);await yieldInitialDetails();}
+ // Dodawaj szczegóły w porcjach z zawieszonymi zdarzeniami EntityCollection.
+ // Cesium dostaje jedną zbiorczą aktualizację zamiast powiadomienia dla każdego elementu.
+ const addInitialChunks=async(items,create)=>{
+  for(let i=0;i<items.length;i+=10){
+   viewer.entities.suspendEvents();
+   try{for(const item of items.slice(i,i+10))create(item);}
+   finally{viewer.entities.resumeEvents();}
+   viewer.scene.requestRender();
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
+ };
+ await addInitialChunks(greenAreas,area=>addGreenArea(area,batch));
+ await addInitialChunks(trees.slice(0,300),tree=>addTree(tree.point,tree.tags,batch));
+ await addInitialChunks(crossings.slice(0,100),point=>addCrossing(point,roads,batch));
+ await addInitialChunks(streetObjects.slice(0,180),item=>addStreetObject(item.point,item.type,batch));
  viewer.scene.requestRender();
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
@@ -454,12 +463,19 @@ async function pumpOSMTileQueue(){
    if(newRoads.length)indexRoadSegments(newRoads);
    if(newFacades.length){osmFacadeCandidates.push(...newFacades);rebuildFacadeGrid();refreshFacadeDetails();}
    // Rozkładaj tworzenie ciężkich encji na krótkie porcje, aby nie blokować sterowania.
-   let detailItems=0;
-   const yieldDetails=async()=>{if(++detailItems%12===0)await new Promise(resolve=>setTimeout(resolve,0));};
-   for(const area of tileGreenAreas){addGreenArea(area,tileBatch);await yieldDetails();}
-   for(const tree of tileTrees.slice(0,100)){addTree(tree.point,tree.tags,tileBatch);await yieldDetails();}
-   for(const point of tileCrossings.slice(0,80)){addCrossing(point,driveRoads,tileBatch);await yieldDetails();}
-   for(const item of tileStreetObjects.slice(0,100)){addStreetObject(item.point,item.type,tileBatch);await yieldDetails();}
+   const addTileChunks=async(items,create)=>{
+    for(let i=0;i<items.length;i+=10){
+     viewer.entities.suspendEvents();
+     try{for(const item of items.slice(i,i+10))create(item);}
+     finally{viewer.entities.resumeEvents();}
+     viewer.scene.requestRender();
+     await new Promise(resolve=>setTimeout(resolve,0));
+    }
+   };
+   await addTileChunks(tileGreenAreas,area=>addGreenArea(area,tileBatch));
+   await addTileChunks(tileTrees.slice(0,100),tree=>addTree(tree.point,tree.tags,tileBatch));
+   await addTileChunks(tileCrossings.slice(0,80),point=>addCrossing(point,driveRoads,tileBatch));
+   await addTileChunks(tileStreetObjects.slice(0,100),item=>addStreetObject(item.point,item.type,tileBatch));
    updateBuildingSectorVisibility(true);osmStreamTileEntityRecords.set(key,{x:(tile.tx+.5)*size,y:(tile.ty+.5)*size,entities:tileBatch,visible:true});osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);
    status.textContent='Doczytano otoczenie • '+addedRoads+' dróg • '+addedBuildings+' budynków • kafel '+key;viewer.scene.requestRender();
    // Jeden kafel na cykl: przeglądarka odzyskuje czas na render i obsługę sterowania.
@@ -720,15 +736,21 @@ async function refreshFacadeDetails(force=false){
  while(facadeDetailEntities.length){
   if(token!==facadeBuildToken)return;
   const chunk=facadeDetailEntities.splice(0,40);
-  for(const entity of chunk){try{viewer.entities.remove(entity)}catch(_){}}
+  viewer.entities.suspendEvents();
+  try{for(const entity of chunk){try{viewer.entities.remove(entity)}catch(_){}}}
+  finally{viewer.entities.resumeEvents();}
+  viewer.scene.requestRender();
   await new Promise(resolve=>setTimeout(resolve,0));
  }
  for(let i=0;i<selected.length;i+=4){
   if(token!==facadeBuildToken)return;
-  for(const item of selected.slice(i,i+4)){
-   const lod=item.distance<150?0:item.distance<280?1:2;
-   addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags,lod);
-  }
+  viewer.entities.suspendEvents();
+  try{
+   for(const item of selected.slice(i,i+4)){
+    const lod=item.distance<150?0:item.distance<280?1:2;
+    addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags,lod);
+   }
+  }finally{viewer.entities.resumeEvents();}
   viewer.scene.requestRender();
   await new Promise(resolve=>setTimeout(resolve,0));
  }
