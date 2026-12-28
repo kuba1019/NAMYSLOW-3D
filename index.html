@@ -584,7 +584,14 @@ async function loadGugikBuildingGeometry(){
   const zip=await JSZip.loadAsync(buffer);
   const files=Object.values(zip.files).filter(f=>!f.dir&&/\.(gml|xml)$/i.test(f.name));
   if(!files.length)throw new Error('Archiwum nie zawiera plików GML/XML.');
-  const instances=[];let buildings=0,faces=0,skipped=0;
+  // Łącz powierzchnie o tym samym materiale w trzy duże siatki.
+  // Zamiast tysięcy osobnych GeometryInstance ograniczamy narzut CPU i draw calls.
+  const meshBuckets={
+   roof:{positions:[],indices:[],color:'#8a5545'},
+   wall:{positions:[],indices:[],color:'#c2b9a8'},
+   other:{positions:[],indices:[],color:'#aaa69c'}
+  };
+  let buildings=0,faces=0,skipped=0;
   const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
   const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
   // Triangulacja ucha: poprawnie obsługuje wklęsłe obrysy dachów i ścian CityGML.
@@ -709,14 +716,14 @@ async function loadGugikBuildingGeometry(){
      let minLon=Infinity,maxLon=-Infinity,minLat=Infinity,maxLat=-Infinity;
      for(const p of lls){if(p[0]<minLon)minLon=p[0];if(p[0]>maxLon)maxLon=p[0];if(p[1]<minLat)minLat=p[1];if(p[1]>maxLat)maxLat=p[1];}
      if(!Number.isFinite(minLon)||maxLon<17.688||minLon>17.754||maxLat<51.058||minLat>51.094)continue;
-     const values=new Float64Array(verts.length*3);
-     verts.forEach((v,j)=>{values[j*3]=v.x;values[j*3+1]=v.y;values[j*3+2]=v.z;});
      const indices=triangulate(verts);
      if(indices.length<3)continue;
      let parent=poly.parentElement,isRoof=false,isWall=false;
      while(parent&&parent!==b){if(parent.localName==='RoofSurface')isRoof=true;if(parent.localName==='WallSurface')isWall=true;parent=parent.parentElement;}
-     const geometry=new Cesium.Geometry({attributes:{position:new Cesium.GeometryAttribute({componentDatatype:Cesium.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values})},indices:new Uint32Array(indices),primitiveType:Cesium.PrimitiveType.TRIANGLES,boundingSphere:Cesium.BoundingSphere.fromPoints(verts)});
-     instances.push(new Cesium.GeometryInstance({geometry,attributes:{color:colorAttr(isRoof?'#8a5545':isWall?'#c2b9a8':'#aaa69c')}}));
+     const bucket=meshBuckets[isRoof?'roof':isWall?'wall':'other'];
+     const vertexOffset=bucket.positions.length/3;
+     for(const v of verts)bucket.positions.push(v.x,v.y,v.z);
+     for(const index of indices)bucket.indices.push(vertexOffset+index);
      faces++;buildingAdded=true;
      if(faces>=30000)break;
     }
@@ -726,8 +733,21 @@ async function loadGugikBuildingGeometry(){
    if(faces>=30000)break;
    await new Promise(resolve=>setTimeout(resolve,0));
   }
+  const instances=[];
+  for(const key of ['roof','wall','other']){
+   const bucket=meshBuckets[key];
+   if(!bucket.indices.length)continue;
+   const values=new Float64Array(bucket.positions);
+   const geometry=new Cesium.Geometry({
+    attributes:{position:new Cesium.GeometryAttribute({componentDatatype:Cesium.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values})},
+    indices:new Uint32Array(bucket.indices),
+    primitiveType:Cesium.PrimitiveType.TRIANGLES,
+    boundingSphere:Cesium.BoundingSphere.fromVertices(values)
+   });
+   instances.push(new Cesium.GeometryInstance({geometry,attributes:{color:colorAttr(bucket.color)}}));
+  }
   if(!instances.length)throw new Error('Paczka została pobrana, ale nie znaleziono powierzchni budynków w obszarze miasta. Układ współrzędnych lub format geometrii wymaga dalszej obsługi.');
-  status.textContent='Tworzenie siatki 3D: '+buildings+' budynków, '+faces+' powierzchni…';
+  status.textContent='Optymalizacja siatek 3D: '+buildings+' budynków, '+faces+' powierzchni…';
   gugikBuildingPrimitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
   if(gugikBuildingPrimitive.readyPromise)await gugikBuildingPrimitive.readyPromise;
   else await new Promise((resolve,reject)=>{const check=()=>{if(gugikBuildingPrimitive.ready){resolve();return;}if(gugikBuildingPrimitive._state===Cesium.PrimitiveState.FAILED){reject(new Error('Cesium nie zbudował siatki CityGML.'));return;}requestAnimationFrame(check)};check();});
