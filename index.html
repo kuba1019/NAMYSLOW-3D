@@ -129,7 +129,9 @@ function frame(now){
   speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);
   const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);
   heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;
-  constrainCarToRoad();carPos=world(carX,carY,.7);
+  // Nie szukaj najbliższych segmentów drogi, gdy pojazd stoi lub prawie stoi.
+  if(Math.abs(speed)>.08)constrainCarToRoad();
+  carPos=world(carX,carY,.7);
   if(follow)updateDrivingCamera();
   refreshFacadeDetails();
   if(now-lastSectorCull>450){updateBuildingSectorVisibility();lastSectorCull=now;}
