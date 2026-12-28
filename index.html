@@ -438,6 +438,11 @@ function addFacadeDetails(coords,height,batch,tags={}){
   // Próg i daszek nad wejściem; witryny handlowe dostają też pas szyldowy.
   const step=world(mx+nx*sign*.28,my+ny*sign*.28,.16);
   add({position:step,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.9:1.25,.48,.24),material:Cesium.Color.fromCssColorString('#898783')}});
+  // Dolny stopień i kamienna krawędź schodka przy wejściu.
+  const lowerStep=world(mx+nx*sign*.53,my+ny*sign*.53,.075);
+  add({position:lowerStep,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?2.15:1.48,.46,.15),material:Cesium.Color.fromCssColorString('#777a78'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#c2bdb2')}});
+  const stepEdge=world(mx+nx*sign*.76,my+ny*sign*.76,.14);
+  add({position:stepEdge,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?2.18:1.5,.07,.07),material:Cesium.Color.fromCssColorString('#c7c1b4')}});
   if(type==='retail'){
    const canopy=world(mx+nx*sign*.32,my+ny*sign*.32,2.35);
    add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(4.8,len*.72),.72,.16),material:Cesium.Color.fromCssColorString('#455d67'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d4d0c6')}});
