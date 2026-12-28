@@ -611,7 +611,10 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const roofFallback=roofMaterial.includes('metal')?'#69777b':roofMaterial.includes('concrete')?'#858783':roofMaterial.includes('thatch')?'#a18a55':roofMaterial.includes('slate')?'#555c64':roofMaterial.includes('tiles')?'#874f3e':type==='industrial'?'#686d6e':'#77736c';
  const roofColor=cssColor(tags['roof:colour'],roofFallback);
  // Dachy spadziste dostają osobne połacie; nie rysujemy pod nimi płaskiej pokrywy.
- const roofShape=String(tags['roof:shape']||'').toLowerCase();
+ const taggedRoofShape=String(tags['roof:shape']||'').toLowerCase();
+ // W wielu obrysach OSM brak roof:shape. Dla domów jednorodzinnych
+ // przyjmujemy typowy dach dwuspadowy zamiast sztucznie płaskiego stropu.
+ const roofShape=taggedRoofShape||(coords.length>=4&&['house','detached','semidetached_house','bungalow'].includes(type)?'gabled':'');
  const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal','skillion','lean_to','shed','mansard'].includes(roofShape)&&coords.length>=4;
  if(!pitchedRoof)add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
  if(pitchedRoof){
