@@ -587,22 +587,37 @@ async function loadGugikBuildingGeometry(){
   const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
   const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
   // Triangulacja ucha: poprawnie obsługuje wklęsłe obrysy dachów i ścian CityGML.
+  // Triangulacja w płaszczyźnie dominującej wyznaczonej z 3D ECEF.
+  // Dzięki temu pionowe ściany nie degenerują się do linii w rzucie lon/lat.
   const triangulate=(points)=>{
    const n=points.length;if(n<3)return [];
-   const lat0=points.reduce((sum,p)=>sum+p[1],0)/n*Math.PI/180,scale=Math.cos(lat0);
-   const xy=points.map(p=>[p[0]*scale,p[1]]);
-   let area=0;for(let i=0;i<n;i++){const a=xy[i],b=xy[(i+1)%n];area+=a[0]*b[1]-b[0]*a[1];}
+   const origin=points[0],local=points.map(p=>[p.x-origin.x,p.y-origin.y,p.z-origin.z]);
+   let nx=0,ny=0,nz=0;
+   for(let i=0;i<n;i++){
+    const a=local[i],b=local[(i+1)%n];
+    nx+=(a[1]-b[1])*(a[2]+b[2]);
+    ny+=(a[2]-b[2])*(a[0]+b[0]);
+    nz+=(a[0]-b[0])*(a[1]+b[1]);
+   }
+   const ax=Math.abs(nx),ay=Math.abs(ny),az=Math.abs(nz);
+   let xy;
+   if(ax>=ay&&ax>=az)xy=local.map(p=>[p[1],p[2]]);
+   else if(ay>=az)xy=local.map(p=>[p[0],p[2]]);
+   else xy=local.map(p=>[p[0],p[1]]);
+   let area=0;for(let i=0;i<n;i++){const p=xy[i],q=xy[(i+1)%n];area+=p[0]*q[1]-q[0]*p[1];}
+   const extent=Math.max(1,...xy.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))));
+   const eps=extent*extent*1e-12;
    const order=Array.from({length:n},(_,i)=>i);if(area<0)order.reverse();
-   const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-   const inTri=(p,a,b,c)=>{const x=cross(a,b,p),y=cross(b,c,p),z=cross(c,a,p);return x>=-1e-12&&y>=-1e-12&&z>=-1e-12;};
+   const cross=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+   const inTri=(p,a,b,c)=>{const x=cross(a,b,p),y=cross(b,c,p),z=cross(c,a,p);return x>=-eps&&y>=-eps&&z>=-eps;};
    const out=[];let guard=0;
    while(order.length>3&&guard++<n*n){
     let cut=false;
     for(let j=0;j<order.length;j++){
      const ia=order[(j+order.length-1)%order.length],ib=order[j],ic=order[(j+1)%order.length];
-     const a=xy[ia],b=xy[ib],c=xy[ic];if(cross(a,b,c)<=1e-12)continue;
+     const p=xy[ia],q=xy[ib],r=xy[ic];if(cross(p,q,r)<=eps)continue;
      let occupied=false;
-     for(const k of order){if(k===ia||k===ib||k===ic)continue;if(inTri(xy[k],a,b,c)){occupied=true;break;}}
+     for(const k of order){if(k===ia||k===ib||k===ic)continue;if(inTri(xy[k],p,q,r)){occupied=true;break;}}
      if(occupied)continue;
      out.push(ia,ib,ic);order.splice(j,1);cut=true;break;
     }
@@ -657,7 +672,7 @@ async function loadGugikBuildingGeometry(){
      if(maxLon<17.688||minLon>17.754||maxLat<51.058||minLat>51.094)continue;
      const values=new Float64Array(verts.length*3);
      verts.forEach((v,j)=>{values[j*3]=v.x;values[j*3+1]=v.y;values[j*3+2]=v.z;});
-     const indices=triangulate(lls);
+     const indices=triangulate(verts);
      if(indices.length<3)continue;
      let parent=poly.parentElement,isRoof=false,isWall=false;
      while(parent&&parent!==b){if(parent.localName==='RoofSurface')isRoof=true;if(parent.localName==='WallSurface')isWall=true;parent=parent.parentElement;}
