@@ -62,6 +62,17 @@ function world(x,y,z=0){const p=projectLocal(CENTER.lat,CENTER.lon);return Cesiu
 function init(){
  if(!window.Cesium){status.textContent='Błąd: nie udało się załadować silnika CesiumJS.';$('loading').innerHTML='Nie udało się pobrać silnika CesiumJS. Sprawdź połączenie z internetem.';return}
  viewer=new Cesium.Viewer('cesiumContainer',{animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,infoBox:false,selectionIndicator:false,fullscreenButton:false,shouldAnimate:false,requestRenderMode:true,maximumRenderTimeChange:Infinity,baseLayer:false});
+ // Ogranicz liczbę pikseli renderowanych na ekranach o wysokim DPR.
+ // Na telefonach zmniejsza to obciążenie GPU bez zmiany geometrii miasta.
+ const updateRenderResolution=()=>{
+  const mobile=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const lowPower=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
+  viewer.resolutionScale=mobile?Cesium.Math.clamp((lowPower?1.5:1.8)/dpr,lowPower?.62:.68,.88):1;
+  viewer.scene.requestRender();
+ };
+ updateRenderResolution();
+ addEventListener('resize',updateRenderResolution,{passive:true});
  viewer.scene.globe.depthTestAgainstTerrain=false;viewer.scene.globe.enableLighting=true;viewer.scene.fog.enabled=true;viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=3;viewer.scene.screenSpaceCameraController.maximumZoomDistance=3000;
  viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
  viewer.scene.mode=Cesium.SceneMode.SCENE3D;
