@@ -349,6 +349,15 @@ function addFacadeDetails(coords,height,batch,tags={}){
    add({position:chimneyTop,box:{dimensions:new Cesium.Cartesian3(.78,.78,.12),material:Cesium.Color.fromCssColorString('#5c514b')}});
   }
  }
+ // Gzyms pod okapem na budynkach mieszkalnych i kamienicach.
+ if(['apartments','residential','house','detached','semidetached_house','commercial'].includes(type)){
+  for(let i=0;i<coords.length;i++){
+   const a=coords[i],b=coords[(i+1)%coords.length],len=Math.hypot(b.x-a.x,b.y-a.y);
+   if(len<2.5)continue;
+   const heading=Math.atan2(b.x-a.x,b.y-a.y),mid=world((a.x+b.x)/2,(a.y+b.y)/2,height-.22);
+   add({position:mid,orientation:Cesium.Transforms.headingPitchRollQuaternion(mid,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.24,.2),material:Cesium.Color.fromCssColorString(trim)}});
+  }
+ }
  // Parapet at roof edge; separate segments follow the actual footprint.
  if(!pitchedRoof)for(let i=0;i<coords.length-1;i++){
   const a=coords[i],b=coords[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<3)continue;
@@ -386,6 +395,18 @@ function addFacadeDetails(coords,height,batch,tags={}){
   const [a,b]=edge,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1,heading=Math.atan2(dx,dy);
   const door=world(mx+nx*sign*.13,my+ny*sign*.13,1.05),q=Cesium.Transforms.headingPitchRollQuaternion(door,new Cesium.HeadingPitchRoll(heading,0,0));
   add({position:door,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.5:.95,.12,2.05),material:Cesium.Color.fromCssColorString(type==='retail'?'#385b69':'#594638'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c5b2')}});
+  // Próg i daszek nad wejściem; witryny handlowe dostają też pas szyldowy.
+  const step=world(mx+nx*sign*.28,my+ny*sign*.28,.16);
+  add({position:step,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.9:1.25,.48,.24),material:Cesium.Color.fromCssColorString('#898783')}});
+  if(type==='retail'){
+   const canopy=world(mx+nx*sign*.32,my+ny*sign*.32,2.35);
+   add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(4.8,len*.72),.72,.16),material:Cesium.Color.fromCssColorString('#455d67'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d4d0c6')}});
+   const sign=world(mx+nx*sign*.405,my+ny*sign*.405,3.05);
+   add({position:sign,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(4.2,len*.62),.09,.42),material:Cesium.Color.fromCssColorString('#e5dfd1'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#5b5b55')}});
+  }else if(type==='apartments'||type==='residential'||type==='house'||type==='detached'){
+   const canopy=world(mx+nx*sign*.32,my+ny*sign*.32,2.22);
+   add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.45,.78,.13),material:Cesium.Color.fromCssColorString('#6b6258')}});
+  }
  }
  // Kominy dla domów i niewielkie urządzenia techniczne na dachach przemysłowych.
  if(!pitchedRoof&&(type==='house'||type==='detached'||type==='semidetached_house')){
