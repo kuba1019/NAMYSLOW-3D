@@ -138,13 +138,21 @@ async function loadOSM(){
   if(t.leisure||t.landuse){if(coords.length>=3&&greenAreas.length<55)greenAreas.push({coords,kind:t.leisure||t.landuse});continue;}
   if(t.building){
    if(coords.length<3)continue;
-   const buildingStart=batch.length;
    let height=parseFloat(t.height);if(!Number.isFinite(height))height=(parseFloat(t['building:levels'])||2.5)*2.9;
    height=Cesium.Math.clamp(height,3,100);
+   const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
+   const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
+   if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=coords.map(p=>world(p.x,p.y,0));
-   batch.push(viewer.entities.add({polygon:{hierarchy,material:buildingColor(t),height:0,extrudedHeight:height,outline:true,outlineColor:Cesium.Color.fromCssColorString('#4b5155').withAlpha(.65),perPositionHeight:false},properties:{name:t.name||t['addr:street']||'Budynek'}}));
-   if(osmBuildings<65)addFacadeDetails(coords,height,batch,t);
-   osmBuildingEntities.push(...batch.slice(buildingStart));
+   const polygonGeometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({
+    polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:0,extrudedHeight:height,
+    vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT
+   }));
+   if(polygonGeometry)osmBuildingSectors.get(sectorKey).push(new Cesium.GeometryInstance({
+    geometry:polygonGeometry,
+    attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(t))},
+    id:'osm-building-'+osmBuildings
+   }));
    osmBuildings++;
   }else if(t.highway){
    const width=roadWidth(t.highway),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
@@ -163,12 +171,28 @@ async function loadOSM(){
  }
  driveRoads=roads.filter(r=>!['footway','path','cycleway','steps','pedestrian'].includes(r.type));
  snapCarToRoad(driveRoads);
+ // Budynki OSM są łączone w sektory 500 × 500 m. GPU renderuje małą liczbę
+ // dużych siatek zamiast tysięcy niezależnych encji Cesium.
+ let sectorIndex=0;
+ for(const [sectorKey,instances] of osmBuildingSectors){
+  if(!instances.length)continue;
+  const primitive=viewer.scene.primitives.add(new Cesium.Primitive({
+   geometryInstances:instances,
+   appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),
+   asynchronous:true,releaseGeometryInstances:true
+  }));
+  osmBuildingPrimitives.push(primitive);
+  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)primitive.show=false;
+  sectorIndex++;
+  if(sectorIndex%2===0){status.textContent='Optymalizacja budynków: sektor '+sectorIndex+'/'+osmBuildingSectors.size+'…';await new Promise(resolve=>setTimeout(resolve,0));}
+ }
+ osmBuildingSectors.clear();
  for(const area of greenAreas)addGreenArea(area,batch);
  for(const tree of trees.slice(0,300))addTree(tree.point,tree.tags,batch);
  for(const p of crossings.slice(0,100))addCrossing(p,roads,batch);
  for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
- if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingEntities.forEach(entity=>{entity.show=false;});
+ if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
  toast('Załadowano dane miasta');
 }
@@ -564,13 +588,13 @@ function toggleLidarPick(){
  toast('Kliknij punkt na mapie, aby sprawdzić skorowidz LiDAR');
 }
 
-let gugikBuildingPrimitive=null,gugikLoading=false,gugikAbortController=null,osmBuildingEntities=[];
+let gugikBuildingPrimitive=null,gugikLoading=false,gugikAbortController=null,osmBuildingEntities=[],osmBuildingPrimitives=[],osmBuildingSectors=new Map();
 async function loadGugikBuildingGeometry(){
  if(gugikLoading){if(gugikAbortController)gugikAbortController.abort();return;}
  if(gugikBuildingPrimitive){
   gugikBuildingPrimitive.show=!gugikBuildingPrimitive.show;
   // Przełączaj razem z GUGiK uproszczone budynki OSM, aby po ukryciu modeli nie zostawały puste miejsca.
-  osmBuildingEntities.forEach(entity=>{entity.show=!gugikBuildingPrimitive.show;});
+  osmBuildingPrimitives.forEach(primitive=>{primitive.show=!gugikBuildingPrimitive.show;});
   $('gugikLoad').textContent=gugikBuildingPrimitive.show?'GEOMETRIA: WŁ.':'GEOMETRIA GUGiK';
   toast(gugikBuildingPrimitive.show?'Włączono geometrię GUGiK':'Przywrócono budynki OSM');
   return;
@@ -783,7 +807,7 @@ async function loadGugikBuildingGeometry(){
   gugikBuildingPrimitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
   if(gugikBuildingPrimitive.readyPromise)await gugikBuildingPrimitive.readyPromise;
   else await new Promise((resolve,reject)=>{const check=()=>{if(gugikBuildingPrimitive.ready){resolve();return;}if(gugikBuildingPrimitive._state===Cesium.PrimitiveState.FAILED){reject(new Error('Cesium nie zbudował siatki CityGML.'));return;}requestAnimationFrame(check)};check();});
-  osmBuildingEntities.forEach(entity=>{entity.show=false;});
+  osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
   status.textContent='GUGiK '+modelLevel+' załadowany: '+buildings+' budynków / '+faces+' powierzchni. Pliki XML pominięte: '+skipped+'; poza Namysłowem: '+outside+'; nieudane triangulacje: '+badRings+'.';
   toast('Załadowano modele budynków GUGiK');
@@ -791,7 +815,7 @@ async function loadGugikBuildingGeometry(){
   console.error(e);
   // Nie pozostawiaj niegotowej lub uszkodzonej prymitywy po nieudanym imporcie.
   if(gugikBuildingPrimitive){try{viewer.scene.primitives.remove(gugikBuildingPrimitive);}catch(_){}gugikBuildingPrimitive=null;}
-  osmBuildingEntities.forEach(entity=>{entity.show=true;});
+  osmBuildingPrimitives.forEach(primitive=>{primitive.show=true;});
   status.textContent=e&&e.name==='AbortError'?'Import GUGiK anulowany. Scena i sterowanie pozostają dostępne.':'Nie udało się wczytać geometrii GUGiK: '+(e.message||'błąd');
   $('gugikLoad').textContent='GEOMETRIA GUGiK';
  }
