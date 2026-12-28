@@ -324,17 +324,30 @@ async function pumpOSMTileQueue(){
    const size=OSM_STREAM_TILE_SIZE,x0=tile.tx*size,y0=tile.ty*size,corners=[localToGeo(x0,y0),localToGeo(x0+size,y0+size)];
    const south=Math.min(corners[0].lat,corners[1].lat),north=Math.max(corners[0].lat,corners[1].lat),west=Math.min(corners[0].lon,corners[1].lon),east=Math.max(corners[0].lon,corners[1].lon);
    const box=[south,west,north,east].map(v=>v.toFixed(6)).join(',');
-   const query='[out:json][timeout:18];(way["highway"]('+box+');way["building"]('+box+'););out geom;';
+   const query='[out:json][timeout:18];(way["highway"]('+box+');way["building"]('+box+');node["natural"="tree"]('+box+');way["natural"="tree_row"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+box+');way["leisure"]('+box+');way["landuse"]('+box+'););out geom;';
    let result=null,lastError=null;
    for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{const response=await fetch(url,{method:'POST',body:query,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(20000)});if(!response.ok)throw new Error('HTTP '+response.status);result=await response.json();break;}catch(error){lastError=error;}
    }
    if(!result){osmTileRetryAfter.set(key,performance.now()+45000);status.textContent='Doczytywanie otoczenia: kafel '+key+' niedostępny — ponowię próbę.';osmTilePending.delete(key);continue;}
-   const newRoads=[],sectorInstances=new Map(),newFacades=[];let addedRoads=0,addedBuildings=0;
+   const newRoads=[],sectorInstances=new Map(),newFacades=[],tileBatch=[],tileTrees=[],tileGreenAreas=[],tileCrossings=[],tileStreetObjects=[];let addedRoads=0,addedBuildings=0;
    for(const el of result.elements||[]){
     const id=el.type+':'+el.id;if(loadedOSMElementIds.has(id))continue;loadedOSMElementIds.add(id);
-    const tags=el.tags||{};if(!el.geometry||el.geometry.length<2)continue;
+    const tags=el.tags||{};
+    if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){
+     const point=projectLocal(el.lat,el.lon);
+     if(tags.natural==='tree')tileTrees.push({point,tags});
+     else if(tags.highway==='crossing')tileCrossings.push(point);
+     else if(['traffic_signals','street_lamp','stop','give_way'].includes(tags.highway))tileStreetObjects.push({point,type:tags.highway});
+     continue;
+    }
+    if(!el.geometry||el.geometry.length<2)continue;
     const coords=el.geometry.map(p=>projectLocal(p.lat,p.lon));
+    if(tags.natural==='tree_row'&&coords.length>1){
+     for(let j=1;j<coords.length;j++){const a=coords[j-1],b=coords[j],len=Math.hypot(b.x-a.x,b.y-a.y),count=Math.min(24,Math.floor(len/7));for(let k=0;k<=count;k++){const f=count?k/count:0;tileTrees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags});}}
+     continue;
+    }
+    if((tags.leisure||tags.landuse)&&coords.length>=3){if(tileGreenAreas.length<18)tileGreenAreas.push({coords,kind:tags.leisure||tags.landuse});continue;}
     if(tags.building){
      const ring=[];for(const p of coords){const prev=ring[ring.length-1];if(!prev||Math.hypot(p.x-prev.x,p.y-prev.y)>.05)ring.push(p);}
      if(ring.length>3&&Math.hypot(ring[0].x-ring[ring.length-1].x,ring[0].y-ring[ring.length-1].y)<=.05)ring.pop();
@@ -350,7 +363,19 @@ async function pumpOSMTileQueue(){
      const width=roadWidth(tags.highway,tags),walkway=['footway','path','pedestrian','cycleway','steps'].includes(tags.highway);
      if(!walkway){const road={coords,width,type:tags.highway};newRoads.push(road);driveRoads.push(road);}
      const positions=coords.map(p=>world(p.x,p.y,.16));
-     viewer.entities.add({corridor:{positions,width,height:.16,material:roadColor(tags.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:tags.name||'',type:tags.highway}});
+     tileBatch.push(viewer.entities.add({corridor:{positions,width,height:.16,material:roadColor(tags.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:tags.name||'',type:tags.highway}}));
+     if(walkway)tileBatch.push(viewer.entities.add({polyline:{positions,width:2,material:Cesium.Color.fromCssColorString('#c7c1b4'),clampToGround:false}}));
+     else{
+      const sidewalkTag=String(tags.sidewalk||'').toLowerCase(),sidewalkW=['primary','secondary','tertiary'].includes(tags.highway)?1.9:1.55;
+      const left=sidewalkTag==='both'||sidewalkTag==='left'||(!sidewalkTag&&tags['sidewalk:left']!=='no'),right=sidewalkTag==='both'||sidewalkTag==='right'||(!sidewalkTag&&tags['sidewalk:right']!=='no');
+      if(sidewalkTag!=='no'&&(left||right)){
+       const l=[],r=[],offset=width/2+sidewalkW/2+.12;
+       for(let j=0;j<coords.length;j++){const prev=coords[Math.max(0,j-1)],next=coords[Math.min(coords.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;if(left)l.push(world(coords[j].x+nx*offset,coords[j].y+ny*offset,.19));if(right)r.push(world(coords[j].x-nx*offset,coords[j].y-ny*offset,.19));}
+       const pavement=Cesium.Color.fromCssColorString('#aaa69b').withAlpha(.96);
+       for(const side of [l,r])if(side.length>1)tileBatch.push(viewer.entities.add({corridor:{positions:side,width:sidewalkW,height:.19,material:pavement,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.5),cornerType:Cesium.CornerType.MITERED}}));
+      }
+      if(['motorway','trunk','primary','secondary','tertiary'].includes(tags.highway)&&addedRoads<6)addLaneDashes(coords,tileBatch,tags,width);
+     }
      if(tags.name)streetNames.push(tags.name);osmRoads++;addedRoads++;
     }
    }
@@ -360,7 +385,11 @@ async function pumpOSMTileQueue(){
     if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)primitive.show=false;
    }
    if(newRoads.length)rebuildRoadSpatialIndex(driveRoads);
-   if(newFacades.length){osmFacadeCandidates.push(...newFacades);rebuildFacadeGrid();refreshFacadeDetails(true);}
+   if(newFacades.length){osmFacadeCandidates.push(...newFacades);rebuildFacadeGrid();refreshFacadeDetails();}
+   for(const area of tileGreenAreas)addGreenArea(area,tileBatch);
+   for(const tree of tileTrees.slice(0,100))addTree(tree.point,tree.tags,tileBatch);
+   for(const point of tileCrossings.slice(0,80))addCrossing(point,driveRoads,tileBatch);
+   for(const item of tileStreetObjects.slice(0,100))addStreetObject(item.point,item.type,tileBatch);
    updateBuildingSectorVisibility(true);osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);
    status.textContent='Doczytano otoczenie • '+addedRoads+' dróg • '+addedBuildings+' budynków • kafel '+key;viewer.scene.requestRender();
   }
