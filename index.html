@@ -60,9 +60,18 @@ function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';cle
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
 function buildingWallHeight(tags){
  const explicitHeight=parseFloat(tags.height),levels=parseFloat(tags['building:levels']),roofHeight=parseFloat(tags['roof:height']);
- // OSM height zwykle opisuje całość do kalenicy; building:levels opisuje kondygnacje ścian.
- // Gdy wysokość całkowita jest znana, odejmij oznaczoną wysokość dachu, aby nie doliczać jej drugi raz.
- let wallHeight=Number.isFinite(explicitHeight)?explicitHeight-(Number.isFinite(roofHeight)&&roofHeight>0?roofHeight:0):(Number.isFinite(levels)&&levels>0?levels*2.9:2.5*2.9);
+ const type=String(tags.building||'').toLowerCase();
+ // Najpierw używaj pomiarów i kondygnacji z OSM; szacunki typologiczne tylko przy braku danych.
+ const estimatedFloors=type==='church'||type==='cathedral'?4:
+  type==='apartments'||type==='office'||type==='hotel'?4:
+  type==='commercial'||type==='retail'||type==='school'||type==='hospital'?3:
+  type==='industrial'||type==='warehouse'||type==='garage'?1:
+  type==='house'||type==='detached'||type==='semidetached_house'||type==='terrace'?2:
+  type==='civic'||type==='public'?3:2;
+ // Wysokość OSM może obejmować dach; odejmij roof:height, jeśli jest podany.
+ const wallHeight=Number.isFinite(explicitHeight)&&explicitHeight>0
+  ?explicitHeight-(Number.isFinite(roofHeight)&&roofHeight>0?roofHeight:0)
+  :(Number.isFinite(levels)&&levels>0?levels*2.9:estimatedFloors*2.9);
  return Cesium.Math.clamp(wallHeight,3,100);
 }
 function world(x,y,z=0){const p=projectLocal(CENTER.lat,CENTER.lon);return Cesium.Cartesian3.fromDegrees(CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI,CENTER.lat+y/6378137*180/Math.PI,z)}
