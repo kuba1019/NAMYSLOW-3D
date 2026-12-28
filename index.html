@@ -161,18 +161,22 @@ async function loadOSM(){
   }
  };
  await Promise.all([loadTile(),loadTile()]);
- const merged=new Map();
- for(const group of tileResults)for(const element of group||[]){
-  const key=element.type+':'+element.id;
-  if(!merged.has(key))merged.set(key,element);
- }
- const elements=Array.from(merged.values());
- if(!elements.length){status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
+ const totalTileElements=tileResults.reduce((sum,group)=>sum+(group?group.length:0),0);
+ if(!totalTileElements){status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
  if(tileErrors.length)status.textContent='Częściowe dane miasta: '+tileErrors.join('; ');
  const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[],facadeCandidates=[];
- for(let elementIndex=0;elementIndex<elements.length;elementIndex++){
-  if(elementIndex%12===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+elements.length+' obiektów…';await new Promise(resolve=>setTimeout(resolve,0));}
-  const el=elements[elementIndex];
+ // Przetwarzaj odpowiedzi kafel po kaflu, bez tworzenia dodatkowej kopii wszystkich rekordów OSM.
+ const seenOSMElements=new Set();
+ let elementIndex=0;
+ for(let tileIndex=0;tileIndex<tileResults.length;tileIndex++){
+  const tileElements=tileResults[tileIndex]||[];
+  status.textContent='Przetwarzanie kafla '+(tileIndex+1)+'/'+tileResults.length+' • '+tileElements.length+' rekordów…';
+  for(const el of tileElements){
+   const elementKey=el.type+':'+el.id;
+   if(seenOSMElements.has(elementKey))continue;
+   seenOSMElements.add(elementKey);
+   if(elementIndex%12===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';await new Promise(resolve=>setTimeout(resolve,0));}
+   elementIndex++;
   const t=el.tags||{};
   if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else if(['traffic_signals','street_lamp','stop','give_way'].includes(t.highway))streetObjects.push({point:p,type:t.highway,tags:t});continue}
   if(!el.geometry||el.geometry.length<2)continue;
@@ -245,6 +249,8 @@ async function loadOSM(){
    if(['motorway','trunk','primary','secondary','tertiary'].includes(t.highway)&&coords.length>1&&osmRoads<110)addLaneDashes(coords,batch,t,width);
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
+  }
+  tileResults[tileIndex]=null;
  }
  // Zachowaj obrysy z całego obszaru jazdy; fasady będą przełączane dynamicznie wokół auta.
  osmFacadeCandidates=facadeCandidates;
