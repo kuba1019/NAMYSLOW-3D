@@ -163,9 +163,11 @@ function frame(now){
   if(gear!==lastRenderedGear){$('gearValue').textContent=gear;lastRenderedGear=gear;}
   lastHudUpdate=now;
  }
- // Pełna częstotliwość tylko podczas jazdy. Na postoju ogranicz pracę JS
- // do około 8 odświeżeń/s, pozostawiając czas na gesty i doczytywanie kafli.
- if(driving)requestAnimationFrame(frame);
+ // Pełna częstotliwość tylko przy ruchu lub aktywnym sterowaniu.
+ // Gdy auto stoi bez wejścia użytkownika, pętla pracuje około 8 razy/s.
+ const hasInput=keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight||
+  keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||touch.gas||touch.brake||touch.left||touch.right;
+ if(driving&&(Math.abs(speed)>.02||hasInput))requestAnimationFrame(frame);
  else setTimeout(()=>requestAnimationFrame(frame),120);
 }
 async function loadOSM(){
