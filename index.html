@@ -26,7 +26,17 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 (()=>{'use strict';
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
-let osmFacadeCandidates=[],facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
+let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
+const FACADE_GRID_SIZE=300;
+function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
+function rebuildFacadeGrid(){
+ osmFacadeGrid.clear();
+ for(const candidate of osmFacadeCandidates){
+  const key=facadeGridKey(candidate.centerX,candidate.centerY);
+  if(!osmFacadeGrid.has(key))osmFacadeGrid.set(key,[]);
+  osmFacadeGrid.get(key).push(candidate);
+ }
+}
 const CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
@@ -187,7 +197,7 @@ async function loadOSM(){
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    // Zbieraj kandydatów; wybór najbliższych fasad wykonaj po odczytaniu całego OSM.
    const facadeDistance=Math.hypot(center.x-carX,center.y-carY);
-   if(facadeDistance<2600)facadeCandidates.push({ring:buildingRing,height,tags:t,distance:facadeDistance});
+   if(facadeDistance<2600)facadeCandidates.push({ring:buildingRing,height,tags:t,centerX:center.x,centerY:center.y});
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=buildingRing.map(p=>world(p.x,p.y,0));
    const polygonGeometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({
@@ -235,6 +245,7 @@ async function loadOSM(){
  }
  // Zachowaj obrysy z całego obszaru jazdy; fasady będą przełączane dynamicznie wokół auta.
  osmFacadeCandidates=facadeCandidates;
+ rebuildFacadeGrid();
  refreshFacadeDetails(true);
  driveRoads=roads.filter(r=>!['footway','path','cycleway','steps','pedestrian'].includes(r.type));
  snapCarToRoad(driveRoads);
@@ -505,12 +516,19 @@ function refreshFacadeDetails(force=false){
  if(!force&&(moved<160||performance.now()-lastFacadeRefresh<3500))return;
  for(const entity of facadeDetailEntities){try{viewer.entities.remove(entity)}catch(_){}}
  facadeDetailEntities=[];
- const nearest=osmFacadeCandidates
-  .map(candidate=>({candidate,distance:Math.hypot(candidate.ring.reduce((sum,p)=>sum+p.x/candidate.ring.length,0)-carX,candidate.ring.reduce((sum,p)=>sum+p.y/candidate.ring.length,0)-carY)}))
-  .filter(item=>item.distance<420)
-  .sort((a,b)=>a.distance-b.distance)
-  .slice(0,65);
- for(const item of nearest)addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags);
+ // Indeks siatki ogranicza wyszukiwanie do komórek w promieniu 420 m od auta.
+ const minX=Math.floor((carX-420)/FACADE_GRID_SIZE),maxX=Math.floor((carX+420)/FACADE_GRID_SIZE);
+ const minY=Math.floor((carY-420)/FACADE_GRID_SIZE),maxY=Math.floor((carY+420)/FACADE_GRID_SIZE);
+ const nearby=[];
+ for(let gx=minX;gx<=maxX;gx++)for(let gy=minY;gy<=maxY;gy++){
+  const group=osmFacadeGrid.get(gx+':'+gy);
+  if(group)for(const candidate of group){
+   const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);
+   if(distance<420)nearby.push({candidate,distance});
+  }
+ }
+ nearby.sort((a,b)=>a.distance-b.distance);
+ for(const item of nearby.slice(0,65))addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags);
  lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();
  viewer.scene.requestRender();
 }
