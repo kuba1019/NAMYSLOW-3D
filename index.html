@@ -300,10 +300,12 @@ function addFacadeDetails(coords,height,batch,tags={}){
  const roofZ=height+.06,roof=coords.map(p=>world(p.x,p.y,roofZ));
  const cssColor=(value,fallback)=>{try{return value&&Cesium.Color.fromCssColorString(String(value))||Cesium.Color.fromCssColorString(fallback)}catch(_){return Cesium.Color.fromCssColorString(fallback)}};
  const roofColor=cssColor(tags['roof:colour'],type==='industrial'?'#686d6e':tags['roof:material']==='tiles'?'#874f3e':'#77736c');
- add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
- // Rzeczywiste metadane OSM określają kształt i kolor dachu; dach dwuspadowy modelujemy jako dwie pochyłe połacie.
+ // Dachy spadziste dostają osobne połacie; nie rysujemy pod nimi płaskiej pokrywy.
  const roofShape=String(tags['roof:shape']||'').toLowerCase();
- if(['gabled','half-hipped','saltbox'].includes(roofShape)&&coords.length>=4){
+ const pitchedRoof=['gabled','half-hipped','saltbox'].includes(roofShape)&&coords.length>=4;
+ if(!pitchedRoof)add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
+ // Rzeczywiste metadane OSM określają kształt i kolor dachu; dach dwuspadowy modelujemy jako dwie pochyłe połacie.
+ if(pitchedRoof){
   let edgeA=coords[0],edgeB=coords[1],longest=0;
   for(let i=0;i<coords.length;i++){const a=coords[i],b=coords[(i+1)%coords.length],d=Math.hypot(b.x-a.x,b.y-a.y);if(d>longest){longest=d;edgeA=a;edgeB=b;}}
   const ux=(edgeB.x-edgeA.x)/(longest||1),uy=(edgeB.y-edgeA.y)/(longest||1),vx=-uy,vy=ux;
@@ -316,7 +318,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
   for(const positions of [[e1,e2,r2,r1],[r1,r2,e3,e4]])add({polygon:{hierarchy:positions,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638')}});
  }
  // Parapet at roof edge; separate segments follow the actual footprint.
- for(let i=0;i<coords.length-1;i++){
+ if(!pitchedRoof)for(let i=0;i<coords.length-1;i++){
   const a=coords[i],b=coords[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<3)continue;
   const heading=Math.atan2(dx,dy),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-dy/len,ny=dx/len;
   const sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1;
