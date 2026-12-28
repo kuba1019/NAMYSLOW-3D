@@ -299,7 +299,7 @@ function toggleMeshPick(){
     if(!response.ok)throw new Error('Serwer GUGiK zwrócił HTTP '+response.status);
     const html=await response.text();
     const doc=new DOMParser().parseFromString(html,'text/html');
-    const details=(doc.body.textContent||html.replace(/<[^>]*>/g,' ')).replace(/\\s+/g,' ').trim();
+    const details=(doc.body.textContent||html.replace(/<[^>]*>/g,' ')).replace(/\s+/g,' ').trim();
     if(!details||/no feature|brak obiekt|no results/i.test(details)){
      status.textContent='GUGiK nie zwrócił arkusza dla tego punktu. To może oznaczać brak pokrycia MESH w tym miejscu.';
      return;
@@ -307,7 +307,7 @@ function toggleMeshPick(){
     const result=$('meshResult');result.innerHTML='';
     const title=document.createElement('b');title.textContent='Dane arkusza MESH';result.appendChild(title);
     const p=document.createElement('div');p.style.margin='6px 0';p.textContent=details.slice(0,900);result.appendChild(p);
-    const link=[...doc.querySelectorAll('a[href]')].map(a=>a.href).find(h=>/^https:\/\/(opendata\\.geoportal\\.gov\\.pl|mapy\\.geoportal\\.gov\\.pl)\//i.test(h));
+    const link=[...doc.querySelectorAll('a[href]')].map(a=>a.href).find(h=>/^https:\/\/(opendata\.geoportal\.gov\.pl|mapy\.geoportal\.gov\.pl)\//i.test(h));
     if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener';a.textContent='Otwórz / pobierz plik GUGiK';a.style.color='#79caff';a.style.fontWeight='700';result.appendChild(a);}
     result.style.display='block';
     status.textContent='Odczytano odpowiedź GetFeatureInfo w EPSG:2180.';
