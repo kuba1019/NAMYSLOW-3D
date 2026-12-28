@@ -401,8 +401,8 @@ function addFacadeDetails(coords,height,batch,tags={}){
   if(type==='retail'){
    const canopy=world(mx+nx*sign*.32,my+ny*sign*.32,2.35);
    add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(4.8,len*.72),.72,.16),material:Cesium.Color.fromCssColorString('#455d67'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d4d0c6')}});
-   const sign=world(mx+nx*sign*.405,my+ny*sign*.405,3.05);
-   add({position:sign,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(4.2,len*.62),.09,.42),material:Cesium.Color.fromCssColorString('#e5dfd1'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#5b5b55')}});
+   const signPanel=world(mx+nx*sign*.405,my+ny*sign*.405,3.05);
+   add({position:signPanel,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(4.2,len*.62),.09,.42),material:Cesium.Color.fromCssColorString('#e5dfd1'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#5b5b55')}});
   }else if(type==='apartments'||type==='residential'||type==='house'||type==='detached'){
    const canopy=world(mx+nx*sign*.32,my+ny*sign*.32,2.22);
    add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.45,.78,.13),material:Cesium.Color.fromCssColorString('#6b6258')}});
