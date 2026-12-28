@@ -36,7 +36,7 @@ function init(){
  viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
  viewer.scene.mode=Cesium.SceneMode.SCENE3D;
  createCar();
- viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-8),22));$('loading').style.display='none';status.textContent='Scena 3D uruchomiona • pobieranie miasta w tle…';loadOSM().catch(e=>{console.error(e);status.textContent='Scena działa, ale pobieranie miasta nie powiodło się.'});requestAnimationFrame(frame);
+ viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-2),12));$('loading').style.display='none';status.textContent='Scena 3D uruchomiona • pobieranie miasta w tle…';loadOSM().catch(e=>{console.error(e);status.textContent='Scena działa, ale pobieranie miasta nie powiodło się.'});requestAnimationFrame(frame);
 }
 function carOffset(dx,dy,dz){const cs=Math.cos(heading),sn=Math.sin(heading);return Cesium.Cartesian3.add(carPos,worldVector(dx*cs+dy*sn,-dx*sn+dy*cs,dz),new Cesium.Cartesian3())}
 function worldVector(x,y,z){const p=Cesium.Cartesian3.fromElements(x,y,z);const m=Cesium.Transforms.eastNorthUpToFixedFrame(carPos);return Cesium.Matrix4.multiplyByPointAsVector(m,p,new Cesium.Cartesian3())}
@@ -47,9 +47,9 @@ function createCar(){
  viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(0,.15,.98),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(1.55,2.0,.78),material:Cesium.Color.fromCssColorString('#78b8d2').withAlpha(.88),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d7edf7')}});
  for(const x of [-.94,.94])for(const y of [-1.25,1.25])viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,y,.28),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(.32,.68,.55),material:Cesium.Color.fromCssColorString('#17191c'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#60666b')}});
  for(const x of [-.62,.62])viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,2.02,.58),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(.38,.09,.2),material:Cesium.Color.fromCssColorString('#fff2b0')}});
- viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-8),22));
+ viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-2),12));
 }
-function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;carPos=world(carX,carY,.7);if(follow)viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-8),22));} }
+function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;carPos=world(carX,carY,.7);if(follow)viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-2),12));} }
 async function loadOSM(){
  const q='[out:json][timeout:15];(way["highway"]('+BBOX+');way["building"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
  let data=null;
@@ -69,6 +69,7 @@ async function loadOSM(){
    height=Cesium.Math.clamp(height,3,100);
    const hierarchy=coords.map(p=>world(p.x,p.y,0));
    batch.push(viewer.entities.add({polygon:{hierarchy,material:buildingColor(t),height:0,extrudedHeight:height,outline:true,outlineColor:Cesium.Color.fromCssColorString('#4b5155').withAlpha(.65),perPositionHeight:false},properties:{name:t.name||t['addr:street']||'Budynek'}}));
+   if(osmBuildings<85)addFacadeDetails(coords,height,batch);
    osmBuildings++;
   }else if(t.highway){
    const width=roadWidth(t.highway),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
@@ -89,6 +90,21 @@ async function loadOSM(){
  for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
  toast('Załadowano dane miasta');
+}
+function addFacadeDetails(coords,height,batch){
+ const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
+ const floors=Math.min(5,Math.max(1,Math.floor(height/2.9)));
+ for(let i=0;i<coords.length-1;i++){
+  const a=coords[i],b=coords[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+  if(len<5)continue;
+  const nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  const sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1;
+  const heading=Math.atan2(dx,dy),count=Math.min(3,Math.max(1,Math.floor(len/3.2)));
+  for(let f=0;f<floors;f++)for(let w=0;w<count;w++){
+   const t=(w+1)/(count+1),x=a.x+dx*t+nx*sign*.07,y=a.y+dy*t+ny*sign*.07,z=f*2.9+1.55,pos=world(x,y,z);
+   batch.push(viewer.entities.add({position:pos,orientation:Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(.82,.09,1.05),material:Cesium.Color.fromCssColorString('#496574').withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c9b8')}}));
+  }
+ }
 }
 function addStreetObject(p,type,batch){
  const x=p.x,y=p.y,base=.22;
@@ -133,7 +149,7 @@ function buildingColor(t){const c=t.building==='industrial'?'#9b9b91':t.building
 function roadWidth(t){return ({motorway:9,trunk:8,primary:7,secondary:6,tertiary:5,residential:4,unclassified:4,service:2.5,footway:1.2,path:1.1})[t]||3}
 function roadColor(t){return Cesium.Color.fromCssColorString(['footway','path','pedestrian'].includes(t)?'#aaa69c':'#343b42').withAlpha(.98)}
 function toggleSatellite(){if(!satelliteLayer){satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));}satelliteOn=!satelliteOn;satelliteLayer.show=satelliteOn;streetLayer.show=!satelliteOn;$('satellite').textContent=satelliteOn?'MAPA OSM':'SATELITA';toast(satelliteOn?'Włączono zdjęcia satelitarne':'Włączono mapę ulic');}
-function start(){driving=true;follow=true;speed=0;viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-12),17));toast('Jazda rozpoczęta • użyj przycisków lub WASD')}
+function start(){driving=true;follow=true;speed=0;viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-2),12));toast('Jazda rozpoczęta • użyj przycisków lub WASD')}
 function setFollow(){follow=!follow;if(!follow)viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);$('follow').textContent='KAMERA: '+(follow?'AUTO':'WOLNA');toast(follow?'Kamera za pojazdem':'Swobodna kamera')}
 $('follow').onclick=setFollow;$('locate').onclick=start;$('map').onclick=()=>{$('search').style.display=$('search').style.display==='block'?'none':'block'};$('satellite').onclick=toggleSatellite;
 $('searchBtn').onclick=()=>{const q=$('streetSearch').value.trim().toLocaleLowerCase('pl');const found=streetNames.find(n=>n.toLocaleLowerCase('pl').includes(q));if(found){const e=viewer.entities.values.find(x=>x.properties&&x.properties.street&&x.properties.street.getValue()===found);if(e){const pos=e.corridor?e.corridor.positions.getValue():e.polyline.positions.getValue();viewer.camera.flyTo({destination:Cesium.BoundingSphere.fromPoints(pos),duration:1.4});toast('Znaleziono: '+found)}}else toast('Nie znaleziono ulicy w pobranych danych')};
