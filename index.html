@@ -833,6 +833,12 @@ function addStreetObject(p,type,batch,roads=driveRoads){
  const add=o=>batch.push(viewer.entities.add(o));
  const poleColor=Cesium.Color.fromCssColorString('#343b40');
  if(type==='street_lamp'){
+  // Dalekie latarnie są pojedynczym punktem światła; pełny słup i wysięgnik
+  // powstają dopiero w zasięgu, w którym widać ich geometrię.
+  if(distance>=900){
+   add({position:world(x,y,5.62),point:{pixelSize:5,color:Cesium.Color.fromCssColorString('#ffe6a0')}});
+   return;
+  }
   add({polyline:{positions:[world(x,y,base),world(x,y,5.7)],width:distance<450?.13:.09,material:poleColor}});
   if(distance<900){
    add({polyline:{positions:[world(x,y,5.7),world(x+.72,y,5.7)],width:.11,material:poleColor}});
@@ -872,6 +878,12 @@ function addStreetObject(p,type,batch,roads=driveRoads){
     viewer.scene.primitives.add(stopBar);batch.push(stopBar);
    }
   }
+  return;
+ }
+ // W dalekim planie znaki są pojedynczymi punktami. Nie tworzymy słupków,
+ // etykiet ani geometrii linii zatrzymania poza zasięgiem czytelności.
+ if(distance>=1200){
+  add({position:world(x,y,2.95),point:{pixelSize:5,color:Cesium.Color.fromCssColorString(type==='stop'?'#d83232':'#f1e7d0')}});
   return;
  }
  add({polyline:{positions:[world(x,y,base),world(x,y,2.65)],width:.12,material:Cesium.Color.fromCssColorString('#45494c')}});
