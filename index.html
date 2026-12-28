@@ -24,7 +24,8 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 <div id="loading"><div class="loadbox"><div class="spinner"></div><b>Ładowanie Namysłowa 3D</b><p style="color:#b9c9d4;font-size:13px">Pobieranie ulic i rzeczywistych obrysów budynków z OpenStreetMap.</p></div></div>
 <script>
 (()=>{'use strict';
-const $=id=>document.getElementById(id),status=$('status');let viewer,streetLayer,satelliteLayer,orthoLayer,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
+const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
+let viewer,streetLayer,satelliteLayer,orthoLayer,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 const CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
@@ -49,7 +50,7 @@ function createCar(){
  for(const x of [-.62,.62])viewer.entities.add({position:new Cesium.CallbackProperty(()=>carOffset(x,2.02,.58),false),orientation:new Cesium.CallbackProperty(carOrientation,false),box:{dimensions:new Cesium.Cartesian3(.38,.09,.2),material:Cesium.Color.fromCssColorString('#fff2b0')}});
  viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-2),12));
 }
-function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;carPos=world(carX,carY,.7);if(follow)updateDrivingCamera();} }
+function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;constrainCarToRoad();carPos=world(carX,carY,.7);if(follow)updateDrivingCamera();} }
 async function loadOSM(){
  const q='[out:json][timeout:25];(way["highway"]('+BBOX+');way["building"]('+BBOX+');way["leisure"~"park|garden|playground"]('+BBOX+');way["landuse"~"grass|forest|recreation_ground"]('+BBOX+');node["natural"="tree"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
  let data=null;
@@ -87,13 +88,36 @@ async function loadOSM(){
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
  }
- snapCarToRoad(roads);
+ driveRoads=roads.filter(r=>!['footway','path','cycleway','steps','pedestrian'].includes(r.type));
+ snapCarToRoad(driveRoads);
  for(const area of greenAreas)addGreenArea(area,batch);
  for(const tree of trees.slice(0,220))addTree(tree.point,tree.tags,batch);
  for(const p of crossings.slice(0,100))addCrossing(p,roads,batch);
  for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
  toast('Załadowano dane miasta');
+}
+function constrainCarToRoad(){
+ if(!driveRoads.length)return;
+ let best=null,bestDist=Infinity;
+ for(const road of driveRoads){
+  const pts=road.coords;
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;
+   if(l2<.04)continue;
+   const t=Cesium.Math.clamp(((carX-a.x)*dx+(carY-a.y)*dy)/l2,0,1);
+   const x=a.x+t*dx,y=a.y+t*dy,d=Math.hypot(carX-x,carY-y);
+   if(d<bestDist){bestDist=d;best={x,y,dx,dy,t,width:road.width};}
+  }
+ }
+ if(!best||bestDist>13)return;
+ const len=Math.hypot(best.dx,best.dy)||1,nx=-best.dy/len,ny=best.dx/len;
+ const lateral=(carX-best.x)*nx+(carY-best.y)*ny;
+ const limit=Math.max(.65,best.width*.5-1.05);
+ if(Math.abs(lateral)>limit){
+  const corrected=Cesium.Math.clamp(lateral,-limit,limit);
+  carX=best.x+nx*corrected;carY=best.y+ny*corrected;
+ }
 }
 function snapCarToRoad(roads){
  let best=null,bestDist=Infinity;
