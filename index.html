@@ -143,6 +143,8 @@ async function loadOSM(){
    height=Cesium.Math.clamp(height,3,100);
    const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
+   // Szczegółowe elewacje tylko dla ograniczonej liczby budynków, aby zachować płynność na telefonach.
+   if(osmBuildings<65)addFacadeDetails(coords,height,batch,t);
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=coords.map(p=>world(p.x,p.y,0));
    const polygonGeometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({
