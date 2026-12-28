@@ -285,30 +285,40 @@ function toggleMeshPick(){
     const lon=Cesium.Math.toDegrees(carto.longitude),lat=Cesium.Math.toDegrees(carto.latitude);
     if(!proj4.defs('EPSG:2180'))proj4.defs('EPSG:2180','+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 +ellps=GRS80 +units=m +no_defs +type=crs');
     const xy=proj4('EPSG:4326','EPSG:2180',[lon,lat]),pad=60;
-    const params=new URLSearchParams({
-     SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetFeatureInfo',
-     LAYERS:'SkorowidzeModeleSiatkowe3D',QUERY_LAYERS:'SkorowidzeModeleSiatkowe3D',
-     STYLES:'',SRS:'EPSG:2180',
-     BBOX:[xy[0]-pad,xy[1]-pad,xy[0]+pad,xy[1]+pad].join(','),
-     WIDTH:'101',HEIGHT:'101',FORMAT:'image/png',TRANSPARENT:'true',
-     X:'50',Y:'50',INFO_FORMAT:'text/html'
-    });
-    status.textContent='Pobieranie informacji o arkuszu MESH z GUGiK…';
+    const pad=80;
+    const minx=xy[0]-pad,maxx=xy[0]+pad,miny=xy[1]-pad,maxy=xy[1]+pad;
+    const filter='<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="http://www.opengis.net/gml/3.2"><fes:BBOX><fes:ValueReference>gugik:msGeometry</fes:ValueReference><gml:Envelope srsName="urn:ogc:def:crs:EPSG::2180"><gml:lowerCorner>'+miny+' '+minx+'</gml:lowerCorner><gml:upperCorner>'+maxy+' '+maxx+'</gml:upperCorner></gml:Envelope></fes:BBOX></fes:Filter>';
+    const params=new URLSearchParams({service:'WFS',version:'2.0.0',request:'GetFeature',typenames:'gugik:SkorowidzModeleSiatkowe3D',count:'10',filter});
+    status.textContent='Sprawdzanie pokrycia MESH przez WFS GUGiK…';
     $('meshResult').style.display='none';
-    const response=await fetch('https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/WMS/ModeleSiatkowe3D?'+params.toString());
-    if(!response.ok)throw new Error('Serwer GUGiK zwrócił HTTP '+response.status);
-    const html=await response.text();
-    const doc=new DOMParser().parseFromString(html,'text/html');
-    const details=(doc.body.textContent||html.replace(/<[^>]*>/g,' ')).replace(/\s+/g,' ').trim();
-    if(!details||/no feature|brak obiekt|no results/i.test(details)){
-     status.textContent='GUGiK nie zwrócił arkusza dla tego punktu. To może oznaczać brak pokrycia MESH w tym miejscu.';
+    const response=await fetch('https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/WFS/ModeleSiatkowe3D?'+params.toString());
+    if(!response.ok)throw new Error('WFS GUGiK zwrócił HTTP '+response.status);
+    const xml=await response.text();
+    const doc=new DOMParser().parseFromString(xml,'application/xml');
+    if(doc.querySelector('parsererror'))throw new Error('Serwer zwrócił nieprawidłowy XML.');
+    const exception=doc.getElementsByTagNameNS('*','ExceptionText')[0];
+    if(exception)throw new Error(exception.textContent.trim());
+    const members=[...doc.getElementsByTagNameNS('*','featureMember'),...doc.getElementsByTagNameNS('*','member')];
+    const features=members.map(member=>member.firstElementChild).filter(Boolean);
+    if(!features.length){
+     status.textContent='WFS GUGiK nie zwrócił arkusza dla tego punktu. To wskazuje na brak danych MESH w tym miejscu albo brak odpowiedzi usługi.';
      return;
     }
     const result=$('meshResult');result.innerHTML='';
-    const title=document.createElement('b');title.textContent='Dane arkusza MESH';result.appendChild(title);
-    const p=document.createElement('div');p.style.margin='6px 0';p.textContent=details.slice(0,900);result.appendChild(p);
-    const link=[...doc.querySelectorAll('a[href]')].map(a=>a.href).find(h=>/^https:\/\/(opendata\.geoportal\.gov\.pl|mapy\.geoportal\.gov\.pl)\//i.test(h));
-    if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener';a.textContent='Otwórz / pobierz plik GUGiK';a.style.color='#79caff';a.style.fontWeight='700';result.appendChild(a);}
+    const title=document.createElement('b');title.textContent='Arkusze MESH znalezione przez WFS GUGiK ('+features.length+')';result.appendChild(title);
+    for(const feature of features){
+     const card=document.createElement('div');card.style.cssText='margin-top:8px;padding-top:7px;border-top:1px solid #ffffff30';
+     const name=document.createElement('b');name.textContent=feature.localName||'Arkusz';card.appendChild(name);
+     const attrs=[...feature.querySelectorAll('*')].filter(el=>el.children.length===0&&el.textContent.trim()).map(el=>({key:el.localName,value:el.textContent.trim()}));
+     for(const attr of attrs){
+      const line=document.createElement('div');line.textContent=attr.key+': '+attr.value.slice(0,320);card.appendChild(line);
+     }
+     const links=[...feature.querySelectorAll('*')].flatMap(el=>[...el.attributes].filter(a=>/href$/i.test(a.localName)).map(a=>a.value));
+     for(const href of links){
+      try{const u=new URL(href,response.url);if(/^https?:$/.test(u.protocol)){const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener';link.textContent='Pobierz arkusz MESH';link.style.cssText='display:inline-block;margin-top:6px;color:#79caff;font-weight:700';card.appendChild(link);}}catch(e){}
+     }
+     result.appendChild(card);
+    }
     result.style.display='block';
     status.textContent='Odczytano odpowiedź GetFeatureInfo w EPSG:2180.';
     toast('Odczytano dane arkusza MESH');
