@@ -140,7 +140,6 @@ function createCar(){
 }
 let lastHudUpdate=0,lastRenderedSpeed=-1,lastRenderedGear='',lastSectorCull=0;
 function frame(now){
- requestAnimationFrame(frame);
  if(!viewer)return;
  const dt=Math.min(.05,(now-last)/1000);last=now;
  scheduleNearbyOSMTiles(now);
@@ -164,6 +163,10 @@ function frame(now){
   if(gear!==lastRenderedGear){$('gearValue').textContent=gear;lastRenderedGear=gear;}
   lastHudUpdate=now;
  }
+ // Pełna częstotliwość tylko podczas jazdy. Na postoju ogranicz pracę JS
+ // do około 8 odświeżeń/s, pozostawiając czas na gesty i doczytywanie kafli.
+ if(driving)requestAnimationFrame(frame);
+ else setTimeout(()=>requestAnimationFrame(frame),120);
 }
 async function loadOSM(){
  // Pobieraj miasto w czterech mniejszych kaflach zamiast jednego ciężkiego zapytania.
