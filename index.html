@@ -805,12 +805,27 @@ async function loadGugikBuildingGeometry(){
      // W GML parametry CRS i wymiaru często są zapisane na LinearRing lub nadrzędnym MultiSurface.
      const inherited=(node,names)=>{for(let el=node;el&&el!==doc;el=el.parentElement){for(const name of names){const value=el.getAttribute&&el.getAttribute(name);if(value)return value;}}return '';};
      const dimAttr=inherited(coordNode,['srsDimension','dimension']);
-     let dim=Math.max(2,Math.min(3,parseInt(dimAttr,10)||detectedDim||3));
+     const srs=inherited(coordNode,['srsName'])||'EPSG:2180';
+     let dim=Math.max(2,Math.min(3,parseInt(dimAttr,10)||detectedDim||0));
      if(pos&&pos.getAttribute('count')){const count=Number(pos.getAttribute('count'));if(Number.isInteger(count)&&count>=3&&raw.length%count===0){const inferred=raw.length/count;if(inferred===2||inferred===3)dim=inferred;}}
      if(!pos&&posNodes.length){const count=posNodes[0].textContent.trim().split(/\s+/).length;if(count>=2&&count<=3)dim=count;}
+     // GML posList często nie ma srsDimension ani count. Nie zakładaj wtedy 3D:
+     // sprawdź oba warianty i wybierz ten, którego współrzędne trafiają do obszaru miasta.
+     if(!dim){
+      const scoreDimension=candidate=>{
+       if(raw.length<candidate*3||raw.length%candidate!==0)return -1;
+       let score=0,checked=0;
+       for(let k=0;k+candidate-1<raw.length&&checked<80;k+=candidate,checked++){
+        const ll=transform(raw[k],raw[k+1],srs);
+        if(ll&&inside(ll[0],ll[1]))score++;
+       }
+       return score;
+      };
+      const score2=scoreDimension(2),score3=scoreDimension(3);
+      dim=score2>=score3&&score2>0?2:(score3>0?3:(raw.length%2===0?2:3));
+     }
      if(detectedDim>=2&&detectedDim<=3)dim=detectedDim;
      if(raw.length<dim*3)continue;
-     const srs=inherited(coordNode,['srsName'])||'EPSG:2180';
      encounteredCRS.add(srs);
      coordinateRings++;
      const verts=[],lls=[];
