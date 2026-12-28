@@ -387,6 +387,8 @@ async function pumpOSMTileQueue(){
      if(ring.length<3)continue;
      let area=0;for(let i=0;i<ring.length;i++){const p=ring[i],q=ring[(i+1)%ring.length];area+=p.x*q.y-q.x*p.y;}
      if(!Number.isFinite(area)||Math.abs(area)<.5)continue;
+     // Budowa geometrii brył jest kosztowna; oddaj sterowanie co 12 budynków.
+     if(addedBuildings>0&&addedBuildings%12===0)await new Promise(resolve=>setTimeout(resolve,0));
      let height=parseFloat(tags.height);if(!Number.isFinite(height))height=(parseFloat(tags['building:levels'])||2.5)*2.9;height=Cesium.Math.clamp(height,3,100);
      const center=ring.reduce((a,p)=>({x:a.x+p.x/ring.length,y:a.y+p.y/ring.length}),{x:0,y:0}),sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
      const geometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(ring.map(p=>world(p.x,p.y,0))),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}));
