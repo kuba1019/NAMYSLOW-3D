@@ -802,6 +802,19 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.45,.78,.13),material:Cesium.Color.fromCssColorString('#6b6258')}});
   }
  }
+ // Rury spustowe przy narożnikach: drobny detal widoczny z poziomu ulicy.
+ // Ograniczone do najbliższego LOD, aby nie mnożyć encji w dalszych sektorach.
+ if(lod===0&&height>=3.5&&['house','detached','semidetached_house','bungalow','apartments','residential','commercial','retail'].includes(type)){
+  const pipeColor=Cesium.Color.fromCssColorString('#555b5c');
+  const pipeHeight=Math.max(2.8,Math.min(height-.35,9));
+  for(const index of [0,Math.floor(coords.length/2)]){
+   const corner=coords[index];if(!corner)continue;
+   const pipe=world(corner.x,corner.y,pipeHeight/2+.18);
+   add({position:pipe,polyline:{positions:[world(corner.x,corner.y,.32),world(corner.x,corner.y,pipeHeight)],width:.075,material:pipeColor}});
+   const shoe=world(corner.x,corner.y,.38);
+   add({position:shoe,ellipsoid:{radii:new Cesium.Cartesian3(.09,.09,.16),material:pipeColor}});
+  }
+ }
  // Kominy dla domów i niewielkie urządzenia techniczne na dachach przemysłowych.
  if(!pitchedRoof&&(type==='house'||type==='detached'||type==='semidetached_house')){
   const p=world(center.x,center.y,height+.75);
