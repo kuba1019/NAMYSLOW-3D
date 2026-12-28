@@ -586,6 +586,31 @@ async function loadGugikBuildingGeometry(){
   const instances=[];let buildings=0,faces=0,skipped=0;
   const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
   const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
+  // Triangulacja ucha: poprawnie obsługuje wklęsłe obrysy dachów i ścian CityGML.
+  const triangulate=(points)=>{
+   const n=points.length;if(n<3)return [];
+   const lat0=points.reduce((sum,p)=>sum+p[1],0)/n*Math.PI/180,scale=Math.cos(lat0);
+   const xy=points.map(p=>[p[0]*scale,p[1]]);
+   let area=0;for(let i=0;i<n;i++){const a=xy[i],b=xy[(i+1)%n];area+=a[0]*b[1]-b[0]*a[1];}
+   const order=Array.from({length:n},(_,i)=>i);if(area<0)order.reverse();
+   const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+   const inTri=(p,a,b,c)=>{const x=cross(a,b,p),y=cross(b,c,p),z=cross(c,a,p);return x>=-1e-12&&y>=-1e-12&&z>=-1e-12;};
+   const out=[];let guard=0;
+   while(order.length>3&&guard++<n*n){
+    let cut=false;
+    for(let j=0;j<order.length;j++){
+     const ia=order[(j+order.length-1)%order.length],ib=order[j],ic=order[(j+1)%order.length];
+     const a=xy[ia],b=xy[ib],c=xy[ic];if(cross(a,b,c)<=1e-12)continue;
+     let occupied=false;
+     for(const k of order){if(k===ia||k===ib||k===ic)continue;if(inTri(xy[k],a,b,c)){occupied=true;break;}}
+     if(occupied)continue;
+     out.push(ia,ib,ic);order.splice(j,1);cut=true;break;
+    }
+    if(!cut)return [];
+   }
+   if(order.length===3)out.push(order[0],order[1],order[2]);
+   return out;
+  };
   const transform=(x,y,srs)=>{
    if(/4326|CRS84/i.test(srs))return [x,y];
    const epsg=(srs.match(/EPSG(?::|::|\/|%3A)*([0-9]{4,6})/i)||[])[1]||'2180';
@@ -623,13 +648,15 @@ async function loadGugikBuildingGeometry(){
       const ll=transform(x,y,srs);if(!ll||!Number.isFinite(ll[0])||!Number.isFinite(ll[1]))continue;
       lls.push(ll);verts.push(Cesium.Cartesian3.fromDegrees(ll[0],ll[1],z));
      }
+     if(verts.length>3&&Cesium.Cartesian3.distance(verts[0],verts[verts.length-1])<.03){verts.pop();lls.pop();}
      if(verts.length<3)continue;
      const lons=lls.map(p=>p[0]),lats=lls.map(p=>p[1]);
      const minLon=Math.min(...lons),maxLon=Math.max(...lons),minLat=Math.min(...lats),maxLat=Math.max(...lats);
      if(maxLon<17.688||minLon>17.754||maxLat<51.058||minLat>51.094)continue;
      const values=new Float64Array(verts.length*3);
      verts.forEach((v,j)=>{values[j*3]=v.x;values[j*3+1]=v.y;values[j*3+2]=v.z;});
-     const indices=[];for(let j=1;j<verts.length-1;j++)indices.push(0,j,j+1);
+     const indices=triangulate(lls);
+     if(indices.length<3)continue;
      let parent=poly.parentElement,isRoof=false,isWall=false;
      while(parent&&parent!==b){if(parent.localName==='RoofSurface')isRoof=true;if(parent.localName==='WallSurface')isWall=true;parent=parent.parentElement;}
      const geometry=new Cesium.Geometry({attributes:{position:new Cesium.GeometryAttribute({componentDatatype:Cesium.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values})},indices:new Uint32Array(indices),primitiveType:Cesium.PrimitiveType.TRIANGLES,boundingSphere:Cesium.BoundingSphere.fromPoints(verts)});
