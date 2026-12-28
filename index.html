@@ -1611,14 +1611,16 @@ if(window.Cesium){boot()}else{
  let finished=false,attempt=0;
  const urls=[
   'https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js',
-  'https://cdn.jsdelivr.net/npm/cesium@1.127/Build/Cesium/Cesium.js'
+  'https://cdn.jsdelivr.net/npm/cesium@1.127/Build/Cesium/Cesium.js',
+  'https://unpkg.com/cesium@1.127/Build/Cesium/Cesium.js'
  ];
+ let lastEngineError='';
  function loadEngine(){
-  if(attempt>=urls.length){showBootError('Nie udało się pobrać silnika 3D z dwóch serwerów. Sprawdź internet lub wyłącz blokadę skryptów.');return}
-  const script=document.createElement('script');script.src=urls[attempt++];script.async=true;
-  const timer=setTimeout(()=>{if(!finished){script.remove();loadEngine()}},12000);
-  script.onload=()=>{clearTimeout(timer);if(finished)return;finished=true;boot()};
-  script.onerror=()=>{clearTimeout(timer);if(!finished)loadEngine()};
+  if(attempt>=urls.length){showBootError('Nie udało się pobrać silnika CesiumJS. Ostatni błąd: '+(lastEngineError||'brak odpowiedzi')+'. Sprawdź połączenie lub blokadę skryptów.');return}
+  const url=urls[attempt++],script=document.createElement('script');script.src=url;script.async=true;
+  const timer=setTimeout(()=>{if(!finished){lastEngineError='przekroczono 12 s: '+url;script.remove();loadEngine()}},12000);
+  script.onload=()=>{clearTimeout(timer);if(finished)return;if(!window.Cesium){lastEngineError='skrypt pobrany, ale CesiumJS nie został zainicjalizowany: '+url;loadEngine();return}finished=true;boot()};
+  script.onerror=()=>{clearTimeout(timer);lastEngineError='błąd pobierania: '+url;if(!finished)loadEngine()};
   document.head.appendChild(script);
  }
  loadEngine();
