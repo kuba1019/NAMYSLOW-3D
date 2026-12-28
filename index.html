@@ -120,7 +120,7 @@ async function loadOSM(){
   try{const r=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(28000)});if(r.ok){data=await r.json();break}}catch(e){}
  }
  if(!data){status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
- const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[];
+ const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[],facadeCandidates=[];
  const elements=data.elements||[];
  for(let elementIndex=0;elementIndex<elements.length;elementIndex++){
   if(elementIndex%35===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+elements.length+' obiektów…';await new Promise(resolve=>setTimeout(resolve,0));}
@@ -150,8 +150,9 @@ async function loadOSM(){
    height=Cesium.Math.clamp(height,3,100);
    const center=buildingRing.reduce((a,p)=>({x:a.x+p.x/buildingRing.length,y:a.y+p.y/buildingRing.length}),{x:0,y:0});
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
-   // Szczegółowe elewacje tylko dla ograniczonej liczby budynków, aby zachować płynność na telefonach.
-   if(osmBuildings<65&&Math.hypot(center.x-carX,center.y-carY)<420)addFacadeDetails(buildingRing,height,batch,t);
+   // Zbieraj kandydatów; wybór najbliższych fasad wykonaj po odczytaniu całego OSM.
+   const facadeDistance=Math.hypot(center.x-carX,center.y-carY);
+   if(facadeDistance<420)facadeCandidates.push({ring:buildingRing,height,tags:t,distance:facadeDistance});
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=buildingRing.map(p=>world(p.x,p.y,0));
    const polygonGeometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({
@@ -197,6 +198,9 @@ async function loadOSM(){
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
  }
+ // Detale trafiają do 65 najbliższych budynków, niezależnie od kolejności danych Overpass.
+ facadeCandidates.sort((a,b)=>a.distance-b.distance);
+ for(const candidate of facadeCandidates.slice(0,65))addFacadeDetails(candidate.ring,candidate.height,batch,candidate.tags);
  driveRoads=roads.filter(r=>!['footway','path','cycleway','steps','pedestrian'].includes(r.type));
  snapCarToRoad(driveRoads);
  // Budynki OSM są łączone w sektory 500 × 500 m. GPU renderuje małą liczbę
