@@ -15,7 +15,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 @media(min-width:800px){#controls{left:24px;right:24px;bottom:22px}.drive{min-width:72px;min-height:62px}#help{bottom:105px;left:24px}}
 </style></head><body>
 <div id="cesiumContainer"></div>
-<div id="top"><div class="brand">NAMYSŁÓW 3D<small>ŚWIAT MIEJSKI • SILNIK GEOGRAFICZNY</small></div><div class="actions"><button id="follow">KAMERA: AUTO</button><button id="viewMode">WIDOK: ZA AUTEM</button><button id="map">ULICE</button><button id="satellite">SATELITA</button><button id="ortho">ORTOFOTO</button><button id="mesh">MESH: ZASIĘG</button><button id="meshPick">WYBIERZ ARKUSZ</button><button id="nmptPick">NMPT</button><button id="lidarPick">LIDAR</button><button id="buildingPick">BUDYNKI 3D</button><button id="gugikLoad">GEOMETRIA GUGiK</button><button id="locate">START</button></div></div>
+<div id="top"><div class="brand">NAMYSŁÓW 3D<small>ŚWIAT MIEJSKI • SILNIK GEOGRAFICZNY</small></div><div class="actions"><button id="follow">KAMERA: AUTO</button><button id="viewMode">WIDOK: ZA AUTEM</button><button id="map">ULICE</button><button id="satellite">SATELITA</button><button id="ortho">ORTOFOTO</button><button id="mesh">MESH: INFORMACJE</button><button id="meshPick">WYBIERZ ARKUSZ</button><button id="nmptPick">NMPT</button><button id="lidarPick">LIDAR</button><button id="buildingPick">BUDYNKI 3D</button><button id="gugikLoad">GEOMETRIA GUGiK</button><button id="locate">START</button></div></div>
 <div id="status" class="panel">Uruchamianie mapy…</div><div id="meshResult" style="position:absolute;z-index:8;top:104px;left:10px;right:10px;display:none;background:#101820ed;color:#fff;padding:10px;border:1px solid #ffffff30;border-radius:10px;font-size:12px;overflow-wrap:anywhere"></div>
 <div id="search"><input id="streetSearch" placeholder="Wpisz nazwę ulicy…"><button id="searchBtn">Szukaj ulicy</button></div>
 <div id="hud"><strong id="speedValue">0</strong><small>KM/H</small><div id="gearValue" style="font-size:10px;color:#9fc9e3;margin-top:4px">N • POSTÓJ</div></div><div id="help">WASD / strzałki — jazda • mysz / dotyk — obrót i zoom</div>
@@ -25,7 +25,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
-let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,meshOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
+let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 const CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
@@ -358,10 +358,16 @@ function toggleOrtho(){
  toast(orthoOn?'Włączono ortofotomapę GUGiK':'Włączono mapę ulic');
 }
 function toggleMeshCoverage(){
- meshOn=!meshOn;
- $('mesh').textContent=meshOn?'MESH: WŁ.':'MESH: ZASIĘG';
- status.textContent=meshOn?'Indeks MESH to osobna warstwa danych. Brak arkuszy MESH nie blokuje modeli budynków LoD1/LoD2. Kliknij „WYBIERZ ARKUSZ”, aby sprawdzić zasięg.':'Sprawdzanie indeksu MESH wyłączone.';
- toast(meshOn?'Włączono sprawdzanie indeksu MESH':'Wyłączono sprawdzanie indeksu MESH');
+ const panel=$('meshResult');
+ panel.innerHTML='';
+ const title=document.createElement('b');
+ title.textContent='MESH GUGiK — informacja o pokryciu';
+ const note=document.createElement('div');
+ note.style.marginTop='7px';
+ note.textContent='MESH jest osobnym zbiorem danych. Brak arkuszy w indeksie nie oznacza braku budynków 3D ani danych LiDAR. Aby sprawdzić konkretny punkt, wybierz „WYBIERZ ARKUSZ”. Modele budynków pobieraj osobno przez „GEOMETRIA GUGiK” (LoD2 / LoD1).';
+ panel.append(title,note);
+ panel.style.display=panel.style.display==='block'?'none':'block';
+ status.textContent='MESH: informacja o niezależnym zbiorze danych; nie jest to przełącznik warstwy 3D.';
 }
 function getPickedGeoPoint(screenPosition){
  const scene=viewer.scene;
@@ -547,7 +553,7 @@ async function loadGugikBuildingGeometry(){
   return;
  }
  if(!window.JSZip){toast('Nie załadowała się biblioteka ZIP');return;}
- gugikLoading=true;$('gugikLoad').textContent='SZUKANIE MODELI…';
+ gugikLoading=true;$('gugikLoad').disabled=true;$('gugikLoad').textContent='SZUKANIE MODELI…';
  const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
  const headers={apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu'};
  try{
@@ -575,6 +581,7 @@ async function loadGugikBuildingGeometry(){
   let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}
 
   if(buffer.byteLength<1000)throw new Error('Pobrany plik jest zbyt mały, aby być archiwum CityGML.');
+  if(buffer[0]!==0x50||buffer[1]!==0x4b)throw new Error('Odpowiedź GUGiK nie jest archiwum ZIP (brak sygnatury PK). Otrzymano '+Array.from(buffer.slice(0,8)).map(x=>x.toString(16).padStart(2,'0')).join(' ')+'.');
   status.textContent='Rozpakowywanie CityGML '+modelLevel+' ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
   const zip=await JSZip.loadAsync(buffer);
   const files=Object.values(zip.files).filter(f=>!f.dir&&/\.(gml|xml)$/i.test(f.name));
@@ -586,7 +593,7 @@ async function loadGugikBuildingGeometry(){
    wall:{positions:[],indices:[],color:'#c2b9a8'},
    other:{positions:[],indices:[],color:'#aaa69c'}
   };
-  let buildings=0,faces=0,skipped=0;
+  let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0;
   const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
   const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
   // Triangulacja ucha: poprawnie obsługuje wklęsłe obrysy dachów i ścian CityGML.
@@ -666,6 +673,8 @@ async function loadGugikBuildingGeometry(){
    if(doc.querySelector('parsererror')){skipped++;continue;}
    const blds=Array.from(doc.getElementsByTagNameNS('*','Building'));
    for(const b of blds){
+    processedBuildings++;
+    if(processedBuildings%250===0){status.textContent='Analiza CityGML '+modelLevel+': '+processedBuildings+' budynków, '+faces+' powierzchni…';await new Promise(resolve=>setTimeout(resolve,0));}
     let buildingAdded=false;
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
@@ -710,9 +719,9 @@ async function loadGugikBuildingGeometry(){
      // przy nietypowo dużych pierścieniach CityGML.
      let minLon=Infinity,maxLon=-Infinity,minLat=Infinity,maxLat=-Infinity;
      for(const p of lls){if(p[0]<minLon)minLon=p[0];if(p[0]>maxLon)maxLon=p[0];if(p[1]<minLat)minLat=p[1];if(p[1]>maxLat)maxLat=p[1];}
-     if(!Number.isFinite(minLon)||maxLon<17.688||minLon>17.754||maxLat<51.058||minLat>51.094)continue;
+     if(!Number.isFinite(minLon)||maxLon<17.688||minLon>17.754||maxLat<51.058||minLat>51.094){outside++;continue;}
      const indices=triangulate(verts);
-     if(indices.length<3)continue;
+     if(indices.length<3){badRings++;continue;}
      let parent=poly.parentElement,isRoof=false,isWall=false;
      while(parent&&parent!==b){if(parent.localName==='RoofSurface')isRoof=true;if(parent.localName==='WallSurface')isWall=true;parent=parent.parentElement;}
      const bucket=meshBuckets[isRoof?'roof':isWall?'wall':'other'];
@@ -748,7 +757,7 @@ async function loadGugikBuildingGeometry(){
   else await new Promise((resolve,reject)=>{const check=()=>{if(gugikBuildingPrimitive.ready){resolve();return;}if(gugikBuildingPrimitive._state===Cesium.PrimitiveState.FAILED){reject(new Error('Cesium nie zbudował siatki CityGML.'));return;}requestAnimationFrame(check)};check();});
   osmBuildingEntities.forEach(entity=>{entity.show=false;});
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
-  status.textContent='Wczytano CityGML '+modelLevel+': '+buildings+' budynków, '+faces+' powierzchni. Pominięte pliki XML: '+skipped+'.';
+  status.textContent='GUGiK '+modelLevel+' załadowany: '+buildings+' budynków / '+faces+' powierzchni. Pliki XML pominięte: '+skipped+'; poza Namysłowem: '+outside+'; nieudane triangulacje: '+badRings+'.';
   toast('Załadowano modele budynków GUGiK');
  }catch(e){
   console.error(e);
@@ -758,7 +767,7 @@ async function loadGugikBuildingGeometry(){
   status.textContent='Nie udało się wczytać geometrii GUGiK: '+(e.message||'błąd');
   $('gugikLoad').textContent='GEOMETRIA GUGiK';
  }
- finally{gugikLoading=false;}
+ finally{gugikLoading=false;$('gugikLoad').disabled=false;}
 }
 function toggleBuildingPick(){
  status.textContent='Tryb budynków 3D: kliknij obszar Namysłowa, aby pobrać informacje o dostępnych modelach CityGML LoD1/LoD2.';
