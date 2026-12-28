@@ -930,7 +930,7 @@ function addLaneDashes(coords,batch,tags={},roadW=5){
  const forward=readLanes(tags['lanes:forward']),backward=readLanes(tags['lanes:backward']);
  const oneWay=tags.oneway==='yes'||tags.oneway==='1'||tags.oneway==='-1'||tags.junction==='roundabout';
  const directionalTotal=forward+backward;
- const total=taggedLanes||directionalTotal||(!oneWay&&!['motorway','trunk'].includes(tags.highway)?2:1);
+ const total=taggedLanes||directionalTotal||(!oneWay&&['primary','secondary','tertiary'].includes(tags.highway)?2:1);
  const lanes=Cesium.Math.clamp(total,1,4);
  const offsets=[];
  // OSM może podawać liczbę pasów osobno dla każdego kierunku.
