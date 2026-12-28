@@ -827,7 +827,7 @@ async function refreshFacadeDetails(force=false){
  }
  nearby.sort((a,b)=>a.distance-b.distance);
  const selected=nearby.slice(0,FACADE_DETAIL_BUDGET);
- const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<210?0:item.distance<440?1:2)).join('|');
+ const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<210?0:item.distance<400?1:2)).join('|');
  // Nie przebudowuj identycznego zestawu; nowsze zadanie anuluje starsze.
  if(!force&&signature===lastFacadeSignature){
   lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();return;
@@ -850,7 +850,7 @@ async function refreshFacadeDetails(force=false){
   viewer.entities.suspendEvents();
   try{
    for(const item of selected.slice(i,i+4)){
-    const lod=item.distance<180?0:item.distance<380?1:2;
+    const lod=item.distance<210?0:item.distance<400?1:2;
     addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags,lod);
    }
   }finally{viewer.entities.resumeEvents();}
