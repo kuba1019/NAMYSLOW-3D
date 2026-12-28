@@ -72,6 +72,23 @@ function createCar(){
  part(-.62,-2.13,.55,.3,.08,.22,'#d72f35');
  part(.62,-2.13,.55,.3,.08,.22,'#d72f35');
  part(0,-2.13,.55,.42,.08,.13,'#e9e9e2');
+ // Drobne elementy nadwozia: klamki, listwy progowe, kratka grilla i światła przeciwmgielne.
+ for(const x of [-.965,.965]){
+  for(const y of [.42,-.92]){
+   part(x,y,.91,.055,.34,.075,'#c7d2d8');
+   part(x,y,.955,.065,.12,.035,'#e6edf0');
+  }
+  part(x*.94,0,.24,.12,2.55,.13,'#26343b');
+  part(x*.94,1.67,.43,.12,.22,.11,'#e9edf0');
+  part(x*.94,-1.72,.43,.12,.22,.11,'#f0b0a0');
+ }
+ for(const z of [.49,.57,.65])part(0,2.145,z,1.02,.045,.035,'#87949b');
+ for(const x of [-.62,.62]){
+  part(x,2.145,.32,.22,.045,.12,'#d9e8ef');
+  part(x,-2.145,.37,.18,.045,.09,'#f4c65e');
+ }
+ part(0,1.02,1.24,1.26,.075,.36,'#416779');
+ part(0,-1.18,1.24,1.22,.075,.34,'#35596a');
  viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-2),12));
 }
 function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;constrainCarToRoad();carPos=world(carX,carY,.7);if(follow)updateDrivingCamera();}const kmh=Math.round(Math.abs(speed)*3.6);$('speedValue').textContent=kmh;$('gearValue').textContent=driving?(speed>.35?'D • JAZDA':speed<-.35?'R • COFANIE':'D • POSTÓJ'):'N • POSTÓJ'; }
