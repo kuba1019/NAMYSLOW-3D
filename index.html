@@ -577,9 +577,10 @@ async function loadGugikBuildingGeometry(){
    file=await fetch(base+'?DATASET=BUILDINGS_GML',{headers});
   }
   if(!file.ok){const detail=await file.text().catch(()=> '');throw new Error('Pobieranie paczki HTTP '+file.status+(detail?': '+detail.slice(0,220):''));}
+  const modelLevel=file.headers.get('X-GUGiK-Model')||'GUGiK';
   const buffer=await file.arrayBuffer();
   if(buffer.byteLength<1000)throw new Error('Pobrany plik jest zbyt mały, aby być archiwum CityGML.');
-  status.textContent='Rozpakowywanie CityGML ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
+  status.textContent='Rozpakowywanie CityGML '+modelLevel+' ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
   const zip=await JSZip.loadAsync(buffer);
   const files=Object.values(zip.files).filter(f=>!f.dir&&/\.(gml|xml)$/i.test(f.name));
   if(!files.length)throw new Error('Archiwum nie zawiera plików GML/XML.');
@@ -732,7 +733,7 @@ async function loadGugikBuildingGeometry(){
   else await new Promise((resolve,reject)=>{const check=()=>{if(gugikBuildingPrimitive.ready){resolve();return;}if(gugikBuildingPrimitive._state===Cesium.PrimitiveState.FAILED){reject(new Error('Cesium nie zbudował siatki CityGML.'));return;}requestAnimationFrame(check)};check();});
   osmBuildingEntities.forEach(entity=>{entity.show=false;});
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
-  status.textContent='Wczytano CityGML GUGiK: '+buildings+' budynków, '+faces+' powierzchni. Pominięte pliki XML: '+skipped+'.';
+  status.textContent='Wczytano CityGML '+modelLevel+': '+buildings+' budynków, '+faces+' powierzchni. Pominięte pliki XML: '+skipped+'.';
   toast('Załadowano modele budynków GUGiK');
  }catch(e){console.error(e);status.textContent='Nie udało się wczytać geometrii GUGiK: '+(e.message||'błąd');$('gugikLoad').textContent='GEOMETRIA GUGiK';}
  finally{gugikLoading=false;}
