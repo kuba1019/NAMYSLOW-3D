@@ -29,6 +29,7 @@ let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshP
 let roadSpatialGrid=new Map();const ROAD_GRID_SIZE=250;
 function rebuildRoadSpatialIndex(roads){roadSpatialGrid.clear();let id=0;for(const road of roads){for(let i=1;i<road.coords.length;i++){const a=road.coords[i-1],b=road.coords[i],segment={id:id++,a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width};if(segment.dx*segment.dx+segment.dy*segment.dy<.04)continue;const x0=Math.floor((Math.min(a.x,b.x)-20)/ROAD_GRID_SIZE),x1=Math.floor((Math.max(a.x,b.x)+20)/ROAD_GRID_SIZE),y0=Math.floor((Math.min(a.y,b.y)-20)/ROAD_GRID_SIZE),y1=Math.floor((Math.max(a.y,b.y)+20)/ROAD_GRID_SIZE);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=x+':'+y;if(!roadSpatialGrid.has(key))roadSpatialGrid.set(key,[]);roadSpatialGrid.get(key).push(segment);}}}}
 let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
+let lastFacadeSignature='';
 const FACADE_GRID_SIZE=300;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
@@ -506,25 +507,27 @@ function addFacadeDetails(coords,height,batch,tags={}){
 function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
  if(!force&&(moved<160||performance.now()-lastFacadeRefresh<3500))return;
- for(const entity of facadeDetailEntities){try{viewer.entities.remove(entity)}catch(_){}}
- facadeDetailEntities=[];
- // Indeks siatki ogranicza wyszukiwanie do komórek w promieniu 420 m od auta.
+ // Wyznacz 65 najbliższych fasad z lokalnych komórek siatki.
  const minX=Math.floor((carX-420)/FACADE_GRID_SIZE),maxX=Math.floor((carX+420)/FACADE_GRID_SIZE);
  const minY=Math.floor((carY-420)/FACADE_GRID_SIZE),maxY=Math.floor((carY+420)/FACADE_GRID_SIZE);
  const nearby=[];
  for(let gx=minX;gx<=maxX;gx++)for(let gy=minY;gy<=maxY;gy++){
   const group=osmFacadeGrid.get(gx+':'+gy);
-  if(group)for(const candidate of group){
-   const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);
-   if(distance<420)nearby.push({candidate,distance});
-  }
+  if(group)for(const candidate of group){const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);if(distance<420)nearby.push({candidate,distance});}
  }
  nearby.sort((a,b)=>a.distance-b.distance);
- for(const item of nearby.slice(0,65))addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags);
+ const selected=nearby.slice(0,65);
+ const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)).join('|');
+ // Jeśli skład zestawu fasad się nie zmienił, nie usuwaj i nie twórz ponownie setek encji.
+ if(force||signature!==lastFacadeSignature){
+  for(const entity of facadeDetailEntities){try{viewer.entities.remove(entity)}catch(_){}}
+  facadeDetailEntities=[];
+  for(const item of selected)addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags);
+  lastFacadeSignature=signature;
+  viewer.scene.requestRender();
+ }
  lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();
- viewer.scene.requestRender();
 }
-
 function addStreetObject(p,type,batch){
  const x=p.x,y=p.y,base=.22;
  const add=o=>batch.push(viewer.entities.add(o));
