@@ -386,13 +386,13 @@ function addStreetObject(p,type,batch){
 function addLaneDashes(coords,batch,tags={},roadW=5){
  const dash=5,gap=5,z=.235;
  const taggedLanes=parseInt(tags.lanes,10)||0;
- // Większość nieoznaczonych dróg lokalnych jest dwukierunkowa.
- // Rysuj środkową linię także wtedy, gdy OSM nie podał liczby pasów.
- const inferredTwoWay=!taggedLanes&&tags.oneway!=='yes'&&!['motorway','trunk'].includes(tags.highway);
+ const oneWay=tags.oneway==='yes'||tags.oneway==='1'||tags.oneway==='-1'||tags.junction==='roundabout';
+ // Nie zakładaj automatycznie dwóch kierunków na rondach i drogach jednokierunkowych.
+ const inferredTwoWay=!taggedLanes&&!oneWay&&!['motorway','trunk'].includes(tags.highway);
  const lanes=Cesium.Math.clamp(taggedLanes||(inferredTwoWay?2:(['motorway','trunk'].includes(tags.highway)?2:1)),1,4);
  const offsets=[];
- if(lanes===2&&tags.oneway!=='yes')offsets.push(0);
- else if(lanes>2)for(let lane=1;lane<lanes;lane++)offsets.push(-roadW/2+roadW*lane/lanes);
+ // Linie rozdzielające pasy: również na drogach jednokierunkowych z wieloma pasami.
+ if(lanes>=2)for(let lane=1;lane<lanes;lane++)offsets.push(-roadW/2+roadW*lane/lanes);
  const addLine=(positions,width=.13)=>batch.push(viewer.entities.add({polyline:{positions,width,material:Cesium.Color.fromCssColorString('#e9e4d4'),clampToGround:false}}));
  for(let i=1;i<coords.length;i++){
   const a=coords[i-1],b=coords[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1)continue;
