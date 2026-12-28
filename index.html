@@ -509,70 +509,108 @@ function toggleLidarPick(){
 let gugikBuildingPrimitive=null,gugikLoading=false;
 async function loadGugikBuildingGeometry(){
  if(gugikLoading)return;
- if(gugikBuildingPrimitive){gugikBuildingPrimitive.show=!gugikBuildingPrimitive.show;toast(gugikBuildingPrimitive.show?'Włączono geometrię GUGiK':'Ukryto geometrię GUGiK');$('gugikLoad').textContent=gugikBuildingPrimitive.show?'GEOMETRIA: WŁ.':'GEOMETRIA GUGiK';return;}
+ if(gugikBuildingPrimitive){gugikBuildingPrimitive.show=!gugikBuildingPrimitive.show;$('gugikLoad').textContent=gugikBuildingPrimitive.show?'GEOMETRIA: WŁ.':'GEOMETRIA GUGiK';toast(gugikBuildingPrimitive.show?'Włączono geometrię GUGiK':'Ukryto geometrię GUGiK');return;}
  if(!window.JSZip){toast('Nie załadowała się biblioteka ZIP');return;}
- gugikLoading=true;$('gugikLoad').textContent='POBIERANIE…';status.textContent='Pobieranie oficjalnej geometrii budynków GUGiK dla powiatu namysłowskiego (CityGML LoD1)…';
+ gugikLoading=true;$('gugikLoad').textContent='SZUKANIE MODELI…';
+ const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
+ const headers={apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu'};
  try{
-  const url='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=BUILDINGS_GML';
-  const response=await fetch(url,{headers:{apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu'}});
-  if(!response.ok)throw new Error('Archiwum GUGiK HTTP '+response.status);
-  const buffer=await response.arrayBuffer();
-  status.textContent='Rozpakowywanie archiwum GUGiK ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
+  status.textContent='Wyszukiwanie właściwego archiwum CityGML dla powiatu namysłowskiego w katalogu WMS GUGiK…';
+  const cap=await fetch(base+'?DATASET=BUILDINGS&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities',{headers});
+  if(!cap.ok)throw new Error('Katalog GUGiK HTTP '+cap.status);
+  const caps=new DOMParser().parseFromString(await cap.text(),'application/xml');
+  const layers=Array.from(caps.getElementsByTagName('Layer')).map(el=>({name:el.getElementsByTagName('Name')[0]?.textContent?.trim(),title:el.getElementsByTagName('Title')[0]?.textContent?.trim(),queryable:el.getAttribute('queryable')==='1'})).filter(x=>x.name&&x.queryable&&/lod1|lod2|2024|budynk/i.test((x.name||'')+' '+(x.title||'')));
+  if(!layers.length)throw new Error('WMS nie zwrócił warstw identyfikacji LoD1/LoD2.');
+  const xy=proj4('EPSG:4326','EPSG:2180',[CENTER.lon,CENTER.lat]);
+  const bbox=[xy[0]-1400,xy[1]-1400,xy[0]+1400,xy[1]+1400].join(',');
+  let downloadUrl=null,downloadLabel='';
+  for(const layer of layers){
+   status.textContent='Identyfikacja powiatu w warstwie '+(layer.title||layer.name)+'…';
+   const q=new URLSearchParams({SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetFeatureInfo',LAYERS:layer.name,QUERY_LAYERS:layer.name,STYLES:'',SRS:'EPSG:2180',BBOX:bbox,WIDTH:'256',HEIGHT:'256',X:'128',Y:'128',INFO_FORMAT:'text/html',FEATURE_COUNT:'20'});
+   const info=await fetch(base+'?DATASET=BUILDINGS&'+q.toString(),{headers:{...headers,Accept:'text/html'}});
+   if(!info.ok)continue;
+   const html=await info.text(),doc=new DOMParser().parseFromString(html,'text/html');
+   for(const a of Array.from(doc.querySelectorAll('a[href]'))){
+    try{
+     const u=new URL(a.getAttribute('href'), 'https://mapy.geoportal.gov.pl/');
+     const host=u.hostname.toLowerCase(),label=(a.textContent||'').trim();
+     if(u.protocol==='https:'&&(host==='geoportal.gov.pl'||host.endsWith('.geoportal.gov.pl')||host==='gugik.gov.pl'||host.endsWith('.gugik.gov.pl'))&&(/pobierz|download|citygml|gml|zip/i.test(label+' '+u.href))){
+      downloadUrl=u.href;downloadLabel=label||layer.title||layer.name;break;
+     }
+    }catch(_){}
+   }
+   if(downloadUrl)break;
+  }
+  if(!downloadUrl)throw new Error('GUGiK nie zwrócił linku do paczki dla wskazanego punktu. Nie pobieram zastępczego ani niepotwierdzonego pliku.');
+  status.textContent='Pobieranie oficjalnej paczki: '+downloadLabel+'…';
+  const file=await fetch(base+'?DATASET=BUILDINGS_FILE&URL='+encodeURIComponent(downloadUrl),{headers});
+  if(!file.ok)throw new Error('Pobieranie paczki HTTP '+file.status);
+  const buffer=await file.arrayBuffer();
+  if(buffer.byteLength<1000)throw new Error('Pobrany plik jest zbyt mały, aby być archiwum CityGML.');
+  status.textContent='Rozpakowywanie CityGML ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
   const zip=await JSZip.loadAsync(buffer);
   const files=Object.values(zip.files).filter(f=>!f.dir&&/\.(gml|xml)$/i.test(f.name));
-  if(!files.length)throw new Error('Archiwum nie zawiera plików GML/XML');
+  if(!files.length)throw new Error('Archiwum nie zawiera plików GML/XML.');
   const instances=[];let buildings=0,faces=0,skipped=0;
-  const minLat=51.058,maxLat=51.094,minLon=17.688,maxLon=17.754;
-  const parseColor=(hex)=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
+  const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
+  const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
+  const transform=(x,y,srs)=>{
+   if(/4326|CRS84/i.test(srs))return [x,y];
+   const epsg=(srs.match(/EPSG(?::|::|\/|%3A)*([0-9]{4,6})/i)||[])[1]||'2180';
+   const crs='EPSG:'+epsg;
+   try{
+    const a=proj4(crs,'EPSG:4326',[x,y]),b=proj4(crs,'EPSG:4326',[y,x]);
+    if(inside(a[0],a[1]))return a;
+    if(inside(b[0],b[1]))return b;
+    return a;
+   }catch(_){return null;}
+  };
   for(let fi=0;fi<files.length;fi++){
-   status.textContent='Czytanie CityGML '+(fi+1)+'/'+files.length+'…';
-   const xml=await files[fi].async('text'),doc=new DOMParser().parseFromString(xml,'application/xml');
+   status.textContent='Odczyt CityGML '+(fi+1)+'/'+files.length+'…';
+   const doc=new DOMParser().parseFromString(await files[fi].async('text'),'application/xml');
    if(doc.querySelector('parsererror')){skipped++;continue;}
    const blds=Array.from(doc.getElementsByTagNameNS('*','Building'));
    for(const b of blds){
-    const solid=Array.from(b.children).find(e=>e.localName==='lod1Solid'||e.localName==='lod2Solid')||b;
-    const polygons=Array.from(solid.getElementsByTagNameNS('*','Polygon'));
     let buildingAdded=false;
+    const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
-     const pos=poly.getElementsByTagNameNS('*','posList')[0];
-     if(!pos)continue;
+     const pos=poly.getElementsByTagNameNS('*','posList')[0];if(!pos)continue;
      const raw=pos.textContent.trim().split(/\s+/).map(Number);
      const dim=Math.max(2,Math.min(3,parseInt(pos.getAttribute('srsDimension')||pos.getAttribute('dimension')||'3',10)||3));
      if(raw.length<dim*3)continue;
-     const verts=[];
+     let srs=pos.getAttribute('srsName')||poly.getAttribute('srsName')||b.getAttribute('srsName')||doc.documentElement.getAttribute('srsName')||'EPSG:2180';
+     const verts=[];let valid=0;
      for(let k=0;k+dim-1<raw.length;k+=dim){
       const x=raw[k],y=raw[k+1],z=dim===3?raw[k+2]:0;
       if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))continue;
-      let ll;
-      try{ll=proj4('EPSG:2180','EPSG:4326',[x,y]);}catch(_){continue;}
-      if(ll[1]<minLat||ll[1]>maxLat||ll[0]<minLon||ll[0]>maxLon)continue;
+      const ll=transform(x,y,srs);if(!ll)continue;
+      if(inside(ll[0],ll[1]))valid++;
       verts.push(Cesium.Cartesian3.fromDegrees(ll[0],ll[1],z));
      }
-     if(verts.length<3){continue;}
-     // CityGML face triangulation: fan triangles retain the source 3D coordinates and heights.
+     if(verts.length<3||valid<3)continue;
      const values=new Float64Array(verts.length*3);
      verts.forEach((v,j)=>{values[j*3]=v.x;values[j*3+1]=v.y;values[j*3+2]=v.z;});
-     const indices=[];
-     for(let j=1;j<verts.length-1;j++)indices.push(0,j,j+1);
-     const geometry=new Cesium.Geometry({attributes:{position:new Cesium.GeometryAttribute({componentDatatype:Cesium.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values})},indices:new Uint32Array(indices),primitiveType:Cesium.PrimitiveType.TRIANGLES,boundingSphere:Cesium.BoundingSphere.fromPoints(verts)});
+     const indices=[];for(let j=1;j<verts.length-1;j++)indices.push(0,j,j+1);
      let parent=poly.parentElement,isRoof=false,isWall=false;
      while(parent&&parent!==b){if(parent.localName==='RoofSurface')isRoof=true;if(parent.localName==='WallSurface')isWall=true;parent=parent.parentElement;}
-     const color=isRoof?'#8a5545':isWall?'#c2b9a8':'#aaa69c';
-     instances.push(new Cesium.GeometryInstance({geometry,attributes:{color:parseColor(color)}}));faces++;buildingAdded=true;
+     const geometry=new Cesium.Geometry({attributes:{position:new Cesium.GeometryAttribute({componentDatatype:Cesium.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values})},indices:new Uint32Array(indices),primitiveType:Cesium.PrimitiveType.TRIANGLES,boundingSphere:Cesium.BoundingSphere.fromPoints(verts)});
+     instances.push(new Cesium.GeometryInstance({geometry,attributes:{color:colorAttr(isRoof?'#8a5545':isWall?'#c2b9a8':'#aaa69c')}}));
+     faces++;buildingAdded=true;
+     if(faces>=30000)break;
     }
     if(buildingAdded)buildings++;
-    if(instances.length>45000)break;
+    if(faces>=30000)break;
    }
-   if(instances.length>45000)break;
+   if(faces>=30000)break;
    await new Promise(resolve=>setTimeout(resolve,0));
   }
-  if(!instances.length)throw new Error('Nie znaleziono geometrii budynków w granicach Namysłowa. Sprawdź układ współrzędnych CityGML.');
-  status.textContent='Budowanie siatki 3D: '+buildings+' budynków, '+faces+' powierzchni…';
+  if(!instances.length)throw new Error('Paczka została pobrana, ale nie znaleziono powierzchni budynków w obszarze miasta. Układ współrzędnych lub format geometrii wymaga dalszej obsługi.');
+  status.textContent='Tworzenie siatki 3D: '+buildings+' budynków, '+faces+' powierzchni…';
   gugikBuildingPrimitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
   await gugikBuildingPrimitive.readyPromise;
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
-  status.textContent='Załadowano rzeczywistą geometrię CityGML GUGiK: '+buildings+' budynków, '+faces+' powierzchni.';
-  toast('Wczytano geometrię GUGiK');
+  status.textContent='Wczytano CityGML GUGiK: '+buildings+' budynków, '+faces+' powierzchni. Pominięte pliki XML: '+skipped+'.';
+  toast('Załadowano modele budynków GUGiK');
  }catch(e){console.error(e);status.textContent='Nie udało się wczytać geometrii GUGiK: '+(e.message||'błąd');$('gugikLoad').textContent='GEOMETRIA GUGiK';}
  finally{gugikLoading=false;}
 }
