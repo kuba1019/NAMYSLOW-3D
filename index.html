@@ -540,20 +540,30 @@ function addTree(p,tags,batch){
  const evergreen=String(tags.leaf_type||'').toLowerCase()==='needleleaved'||String(tags.natural||'').toLowerCase()==='tree_row'&&String(tags.species||'').toLowerCase().includes('pin');
  const wood=Cesium.Color.fromCssColorString('#66503a');
  const foliage=evergreen?Cesium.Color.fromCssColorString('#315b43'):Cesium.Color.fromCssColorString('#477b48');
+ const distance=Math.hypot(p.x-carX,p.y-carY);
+ const add=(entity)=>batch.push(viewer.entities.add(entity));
+ // LOD drzew: pełna korona blisko auta, uproszczona w średnim i dalekim planie.
+ // Zachowuje sylwetkę zieleni, ale ogranicza liczbę obiektów Cesium w dużym mieście.
  const trunk=world(p.x,p.y,h*.34);
- batch.push(viewer.entities.add({position:trunk,cylinder:{length:h*.68,topRadius:.075,bottomRadius:.17,material:wood}}));
- if(evergreen){
-  for(let level=0;level<3;level++){
-   const radius=r*(1-level*.23),z=h*(.48+level*.17),center=world(p.x,p.y,z);
-   batch.push(viewer.entities.add({position:center,ellipsoid:{radii:new Cesium.Cartesian3(radius,radius,radius*.92),material:foliage.withAlpha(.98)}}));
+ if(distance<=260){
+  add({position:trunk,cylinder:{length:h*.68,topRadius:.075,bottomRadius:.17,material:wood}});
+  if(evergreen){
+   for(let level=0;level<3;level++){
+    const radius=r*(1-level*.23),z=h*(.48+level*.17),center=world(p.x,p.y,z);
+    add({position:center,ellipsoid:{radii:new Cesium.Cartesian3(radius,radius,radius*.92),material:foliage.withAlpha(.98)}});
+   }
+  }else{
+   const crown=world(p.x,p.y,h*.76);
+   add({position:crown,ellipsoid:{radii:new Cesium.Cartesian3(r,r*.92,h*.29),material:foliage.withAlpha(.96)}});
+   for(const [ox,oy,scale] of [[.43,0,.62],[-.4,.15,.57],[.05,-.42,.55]]){
+    const cluster=world(p.x+ox*r,p.y+oy*r,h*.72);
+    add({position:cluster,ellipsoid:{radii:new Cesium.Cartesian3(r*scale,r*scale,h*.2),material:foliage.withAlpha(.92)}});
+   }
   }
  }else{
-  const crown=world(p.x,p.y,h*.76);
-  batch.push(viewer.entities.add({position:crown,ellipsoid:{radii:new Cesium.Cartesian3(r,r*.92,h*.29),material:foliage.withAlpha(.96)}}));
-  for(const [ox,oy,scale] of [[.43,0,.62],[-.4,.15,.57],[.05,-.42,.55]]){
-   const cluster=world(p.x+ox*r,p.y+oy*r,h*.72);
-   batch.push(viewer.entities.add({position:cluster,ellipsoid:{radii:new Cesium.Cartesian3(r*scale,r*scale,h*.2),material:foliage.withAlpha(.92)}}));
-  }
+  if(distance<=650)add({position:trunk,cylinder:{length:h*.68,topRadius:.055,bottomRadius:.12,material:wood}});
+  const crown=world(p.x,p.y,h*.73);
+  add({position:crown,ellipsoid:{radii:new Cesium.Cartesian3(r*(distance>650?.82:1),r*(distance>650?.82:.92),h*.29),material:foliage.withAlpha(.96)}});
  }
 }
 function addFacadeDetails(coords,height,batch,tags={},lod=0){
