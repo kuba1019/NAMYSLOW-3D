@@ -274,6 +274,9 @@ async function loadOSM(){
     id:'osm-building-'+osmBuildings
    }));
    osmBuildings++;
+   // Tworzenie PolygonGeometry jest kosztowne nawet przy późniejszym renderowaniu asynchronicznym.
+   // Oddaj główny wątek co 12 budynków, aby interfejs i sterowanie pozostały responsywne.
+   if(osmBuildings%12===0){status.textContent='Budowanie brył budynków: '+osmBuildings+'…';viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
   }else if(t.highway){
    const width=roadWidth(t.highway,t),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
    if(!walkway)roads.push({coords,width,type:t.highway});
