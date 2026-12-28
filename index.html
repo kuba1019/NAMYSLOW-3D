@@ -636,11 +636,13 @@ async function loadGugikBuildingGeometry(){
      if(!pos)pos=ring.getElementsByTagNameNS('*','pos')[0];
      if(!pos)continue;
      const raw=pos.textContent.trim().split(/\s+/).map(Number);
-     let dimAttr=pos.getAttribute('srsDimension')||pos.getAttribute('dimension')||ring.getAttribute('srsDimension')||poly.getAttribute('srsDimension');
-     let dim=Math.max(2,Math.min(3,parseInt(dimAttr||'3',10)||3));
-     if(pos.localName==='pos')dim=raw.length>=3?3:2;
+     // W GML parametry CRS i wymiaru często są zapisane na LinearRing lub nadrzędnym MultiSurface.
+     const inherited=(node,names)=>{for(let el=node;el&&el!==doc;el=el.parentElement){for(const name of names){const value=el.getAttribute&&el.getAttribute(name);if(value)return value;}}return '';};
+     const dimAttr=inherited(pos,['srsDimension','dimension'])||'3';
+     let dim=Math.max(2,Math.min(3,parseInt(dimAttr,10)||3));
+     if(pos.localName==='pos'&&raw.length>=2&&raw.length<=3)dim=raw.length;
      if(raw.length<dim*3)continue;
-     let srs=pos.getAttribute('srsName')||ring.getAttribute('srsName')||poly.getAttribute('srsName')||b.getAttribute('srsName')||doc.documentElement.getAttribute('srsName')||'EPSG:2180';
+     const srs=inherited(pos,['srsName'])||'EPSG:2180';
      const verts=[],lls=[];
      for(let k=0;k+dim-1<raw.length;k+=dim){
       const x=raw[k],y=raw[k+1],z=dim===3?raw[k+2]:0;
