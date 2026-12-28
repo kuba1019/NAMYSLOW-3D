@@ -590,7 +590,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const roofColor=cssColor(tags['roof:colour'],roofFallback);
  // Dachy spadziste dostają osobne połacie; nie rysujemy pod nimi płaskiej pokrywy.
  const roofShape=String(tags['roof:shape']||'').toLowerCase();
- const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal','skillion','lean_to','shed'].includes(roofShape)&&coords.length>=4;
+ const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal','skillion','lean_to','shed','mansard'].includes(roofShape)&&coords.length>=4;
  if(!pitchedRoof)add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
  if(pitchedRoof){
   // Osie dachu wyznaczamy z najdłuższej krawędzi, ale połacie budujemy na prawdziwym obrysie OSM.
@@ -608,7 +608,19 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   const ridgeInset=Math.min((amax-amin)*.42,Math.max(.25,(cmax-cmin)*.22));
   const ridgeStart=amin+ridgeInset,ridgeEnd=amax-ridgeInset;
   const ridgeAt=a=>point(Math.min(ridgeEnd,Math.max(ridgeStart,a)),cm,roofZ+ridgeHeight);
-  if(['skillion','lean_to','shed'].includes(roofShape)){
+  if(roofShape==='mansard'){
+   // Mansarda: dolna, stroma połać oraz cofnięta górna połać z krótkim płaskim zwieńczeniem.
+   const cx=coords.reduce((v,p)=>v+p.x/coords.length,0),cy=coords.reduce((v,p)=>v+p.y/coords.length,0);
+   const inset=coords.map(p=>({x:cx+(p.x-cx)*.58,y:cy+(p.y-cy)*.58}));
+   const breakZ=roofZ+ridgeHeight*.62,topZ=roofZ+ridgeHeight;
+   for(let i=0;i<coords.length;i++){
+    const j=(i+1)%coords.length,a=coords[i],b=coords[j],ia=inset[i],ib=inset[j];
+    addRoofFace([world(a.x,a.y,roofZ),world(b.x,b.y,roofZ),world(ib.x,ib.y,breakZ),world(ia.x,ia.y,breakZ)]);
+    addRoofFace([world(ia.x,ia.y,breakZ),world(ib.x,ib.y,breakZ),world(cx+(ib.x-cx)*.12,cy+(ib.y-cy)*.12,topZ),world(cx+(ia.x-cx)*.12,cy+(ia.y-cy)*.12,topZ)]);
+   }
+   const cap=inset.map(p=>world(cx+(p.x-cx)*.12,cy+(p.y-cy)*.12,topZ));
+   add({polygon:{hierarchy:cap,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638')}});
+  }else if(['skillion','lean_to','shed'].includes(roofShape)){
    // Dach jednospadowy: wysokość rośnie liniowo od niższej do wyższej krawędzi obrysu.
    const span=Math.max(.01,cmax-cmin);
    const slope=coords.map(p=>{const acrossValue=p.x*vx+p.y*vy;const fraction=Cesium.Math.clamp((acrossValue-cmin)/span,0,1);return world(p.x,p.y,roofZ+ridgeHeight*fraction)});
