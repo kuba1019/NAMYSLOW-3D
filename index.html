@@ -1670,18 +1670,30 @@ function boot(){try{init()}catch(e){console.error(e);showBootError('Błąd uruch
 if(window.Cesium){boot()}else{
  status.textContent='Pobieranie silnika 3D…';
  let finished=false,attempt=0;
+ // Najpierw użyj szybkiego CDN, a przy błędzie przejdź do niezależnych źródeł.
  const urls=[
-  'https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js',
   'https://cdn.jsdelivr.net/npm/cesium@1.127/Build/Cesium/Cesium.js',
-  'https://unpkg.com/cesium@1.127/Build/Cesium/Cesium.js'
+  'https://unpkg.com/cesium@1.127/Build/Cesium/Cesium.js',
+  'https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js'
  ];
  let lastEngineError='';
  function loadEngine(){
+  if(finished)return;
   if(attempt>=urls.length){showBootError('Nie udało się pobrać silnika CesiumJS. Ostatni błąd: '+(lastEngineError||'brak odpowiedzi')+'. Sprawdź połączenie lub blokadę skryptów.');return}
   const url=urls[attempt++],script=document.createElement('script');script.src=url;script.async=true;
-  const timer=setTimeout(()=>{if(!finished){lastEngineError='przekroczono 12 s: '+url;script.remove();loadEngine()}},12000);
-  script.onload=()=>{clearTimeout(timer);if(finished)return;if(!window.Cesium){lastEngineError='skrypt pobrany, ale CesiumJS nie został zainicjalizowany: '+url;loadEngine();return}finished=true;boot()};
-  script.onerror=()=>{clearTimeout(timer);lastEngineError='błąd pobierania: '+url;if(!finished)loadEngine()};
+  let settled=false;
+  const fail=reason=>{
+   if(settled||finished)return;
+   settled=true;clearTimeout(timer);script.remove();lastEngineError=reason+'; źródło: '+url;loadEngine();
+  };
+  const timer=setTimeout(()=>fail('przekroczono limit 9 s'),9000);
+  script.onload=()=>{
+   if(settled||finished)return;
+   settled=true;clearTimeout(timer);
+   if(!window.Cesium){lastEngineError='skrypt pobrany, ale CesiumJS nie został zainicjalizowany: '+url;loadEngine();return}
+   finished=true;boot();
+  };
+  script.onerror=()=>fail('błąd pobierania');
   document.head.appendChild(script);
  }
  loadEngine();
