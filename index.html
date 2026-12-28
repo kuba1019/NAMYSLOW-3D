@@ -196,11 +196,11 @@ async function loadOSM(){
  const loadTile=async()=>{
   while(nextTile<tiles.length){
    const tileIndex=nextTile++,box=tiles[tileIndex].map(v=>v.toFixed(6)).join(',');
-   const q='[out:json][timeout:16];(way["highway"]('+box+');way["building"]('+box+');way["leisure"~"park|garden|playground"]('+box+');way["landuse"~"grass|forest|recreation_ground"]('+box+');way["natural"="tree_row"]('+box+');node["natural"="tree"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+box+'););out geom;';
+   const q='[out:json][timeout:12];(way["highway"]('+box+');way["building"]('+box+');way["leisure"~"park|garden|playground"]('+box+');way["landuse"~"grass|forest|recreation_ground"]('+box+');way["natural"="tree_row"]('+box+');node["natural"="tree"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+box+'););out geom;';
    let result=null,lastError=null;
    for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{
-     const response=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(18000)});
+     const response=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(14000)});
      if(!response.ok)throw new Error('HTTP '+response.status);
      result=await response.json();break;
     }catch(error){lastError=error;}
