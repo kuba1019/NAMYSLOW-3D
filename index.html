@@ -45,7 +45,7 @@ let lastFacadeSignature='',facadeBuildToken=0;
 const FACADE_GRID_SIZE=300;
 // Budżet detali elewacji dopasowany do słabszych telefonów.
 // Zachowujemy najbliższe budynki; ograniczamy tylko liczbę dalszych fasad.
-const FACADE_DETAIL_BUDGET=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?75:110;
+const FACADE_DETAIL_BUDGET=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?85:130;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
  osmFacadeGrid.clear();
@@ -793,16 +793,16 @@ async function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
  if(!force&&(moved<160||performance.now()-lastFacadeRefresh<3500))return;
  // Wyznacz 65 najbliższych fasad z lokalnych komórek siatki.
- const minX=Math.floor((carX-520)/FACADE_GRID_SIZE),maxX=Math.floor((carX+520)/FACADE_GRID_SIZE);
- const minY=Math.floor((carY-520)/FACADE_GRID_SIZE),maxY=Math.floor((carY+520)/FACADE_GRID_SIZE);
+ const minX=Math.floor((carX-620)/FACADE_GRID_SIZE),maxX=Math.floor((carX+620)/FACADE_GRID_SIZE);
+ const minY=Math.floor((carY-620)/FACADE_GRID_SIZE),maxY=Math.floor((carY+620)/FACADE_GRID_SIZE);
  const nearby=[];
  for(let gx=minX;gx<=maxX;gx++)for(let gy=minY;gy<=maxY;gy++){
   const group=osmFacadeGrid.get(gx+':'+gy);
-  if(group)for(const candidate of group){const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);if(distance<520)nearby.push({candidate,distance});}
+  if(group)for(const candidate of group){const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);if(distance<620)nearby.push({candidate,distance});}
  }
  nearby.sort((a,b)=>a.distance-b.distance);
  const selected=nearby.slice(0,FACADE_DETAIL_BUDGET);
- const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<180?0:item.distance<380?1:2)).join('|');
+ const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<210?0:item.distance<440?1:2)).join('|');
  // Nie przebudowuj identycznego zestawu; nowsze zadanie anuluje starsze.
  if(!force&&signature===lastFacadeSignature){
   lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();return;
