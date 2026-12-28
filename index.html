@@ -68,7 +68,7 @@ function createCar(){
 }
 function frame(now){requestAnimationFrame(frame);if(!viewer)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(driving){const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);const target=(right?1:0)-(left?1:0);steer+=(target-steer)*Math.min(1,dt*4);heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;constrainCarToRoad();carPos=world(carX,carY,.7);if(follow)updateDrivingCamera();}const kmh=Math.round(Math.abs(speed)*3.6);$('speedValue').textContent=kmh;$('gearValue').textContent=driving?(speed>.35?'D • JAZDA':speed<-.35?'R • COFANIE':'D • POSTÓJ'):'N • POSTÓJ'; }
 async function loadOSM(){
- const q='[out:json][timeout:25];(way["highway"]('+BBOX+');way["building"]('+BBOX+');way["leisure"~"park|garden|playground"]('+BBOX+');way["landuse"~"grass|forest|recreation_ground"]('+BBOX+');node["natural"="tree"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
+ const q='[out:json][timeout:25];(way["highway"]('+BBOX+');way["building"]('+BBOX+');way["leisure"~"park|garden|playground"]('+BBOX+');way["landuse"~"grass|forest|recreation_ground"]('+BBOX+');way["natural"="tree_row"]('+BBOX+');node["natural"="tree"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
  let data=null;
  for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
   try{const r=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'}});if(r.ok){data=await r.json();break}}catch(e){}
@@ -80,6 +80,13 @@ async function loadOSM(){
   if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else if(['traffic_signals','street_lamp','stop','give_way'].includes(t.highway))streetObjects.push({point:p,type:t.highway,tags:t});continue}
   if(!el.geometry||el.geometry.length<2)continue;
   const coords=el.geometry.map(p=>projectLocal(p.lat,p.lon));
+  if(t.natural==='tree_row'&&coords.length>1){
+   for(let j=1;j<coords.length;j++){
+    const a=coords[j-1],b=coords[j],len=Math.hypot(b.x-a.x,b.y-a.y),count=Math.min(35,Math.floor(len/7));
+    for(let k=0;k<=count;k++){const f=count?k/count:0;trees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags:t});}
+   }
+   continue;
+  }
   if(t.leisure||t.landuse){if(coords.length>=3&&greenAreas.length<55)greenAreas.push({coords,kind:t.leisure||t.landuse});continue;}
   if(t.building){
    if(coords.length<3)continue;
@@ -161,10 +168,25 @@ function addGreenArea(area,batch){
  batch.push(viewer.entities.add({polygon:{hierarchy:positions,material:Cesium.Color.fromCssColorString(col).withAlpha(.78),height:.08,perPositionHeight:false},properties:{type:'zieleń'}}));
 }
 function addTree(p,tags,batch){
- const h=Cesium.Math.clamp(parseFloat(tags.height)||5.2,2.8,11),r=Cesium.Math.clamp(parseFloat(tags.diameter_crown)||3.2,1.3,5)/2;
- const trunk=world(p.x,p.y,h*.34),crown=world(p.x,p.y,h*.72);
- batch.push(viewer.entities.add({position:trunk,cylinder:{length:h*.68,topRadius:.09,bottomRadius:.15,material:Cesium.Color.fromCssColorString('#66503a')}}));
- batch.push(viewer.entities.add({position:crown,ellipsoid:{radii:new Cesium.Cartesian3(r,r,h*.34),material:Cesium.Color.fromCssColorString('#477b48').withAlpha(.96)}}));
+ const h=Cesium.Math.clamp(parseFloat(tags.height)||5.8,2.8,13),r=Cesium.Math.clamp(parseFloat(tags.diameter_crown)||3.8,1.3,6)/2;
+ const evergreen=String(tags.leaf_type||'').toLowerCase()==='needleleaved'||String(tags.natural||'').toLowerCase()==='tree_row'&&String(tags.species||'').toLowerCase().includes('pin');
+ const wood=Cesium.Color.fromCssColorString('#66503a');
+ const foliage=evergreen?Cesium.Color.fromCssColorString('#315b43'):Cesium.Color.fromCssColorString('#477b48');
+ const trunk=world(p.x,p.y,h*.34);
+ batch.push(viewer.entities.add({position:trunk,cylinder:{length:h*.68,topRadius:.075,bottomRadius:.17,material:wood}}));
+ if(evergreen){
+  for(let level=0;level<3;level++){
+   const radius=r*(1-level*.23),z=h*(.48+level*.17),center=world(p.x,p.y,z);
+   batch.push(viewer.entities.add({position:center,ellipsoid:{radii:new Cesium.Cartesian3(radius,radius,radius*.92),material:foliage.withAlpha(.98)}}));
+  }
+ }else{
+  const crown=world(p.x,p.y,h*.76);
+  batch.push(viewer.entities.add({position:crown,ellipsoid:{radii:new Cesium.Cartesian3(r,r*.92,h*.29),material:foliage.withAlpha(.96)}}));
+  for(const [ox,oy,scale] of [[.43,0,.62],[-.4,.15,.57],[.05,-.42,.55]]){
+   const cluster=world(p.x+ox*r,p.y+oy*r,h*.72);
+   batch.push(viewer.entities.add({position:cluster,ellipsoid:{radii:new Cesium.Cartesian3(r*scale,r*scale,h*.2),material:foliage.withAlpha(.92)}}));
+  }
+ }
 }
 function addFacadeDetails(coords,height,batch,tags={}){
  const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
