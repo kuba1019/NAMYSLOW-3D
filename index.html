@@ -292,10 +292,10 @@ function toggleMeshPick(){
     const {lon,lat}=point;
     const dLat=0.003,dLon=0.005;
     const bbox=[lon-dLon,lat-dLat,lon+dLon,lat+dLat].join(',');
-    const base='https://ogcapi.geoportal.gov.pl/res/sg/foto_modele_siatkowe_3d/ogc/features/v1';
+    const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=MESH';
     status.textContent='Łączenie z oficjalnym indeksem MESH GUGiK…';
     $('meshResult').style.display='none';
-    const collectionsResponse=await fetch(base+'/collections?f=json',{headers:{Accept:'application/json'}});
+    const collectionsResponse=await fetch(base+'&RESOURCE=collections&f=json',{headers:{apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu',Accept:'application/json'}});
     if(!collectionsResponse.ok)throw new Error('API GUGiK: HTTP '+collectionsResponse.status+' przy pobieraniu listy zbiorów.');
     const collectionsData=await collectionsResponse.json();
     const collections=collectionsData.collections||[];
@@ -304,8 +304,8 @@ function toggleMeshPick(){
      const ids=collections.map(x=>x.id).filter(Boolean).join(', ');
      throw new Error('API działa, ale nie rozpoznano zbioru MESH. Dostępne identyfikatory: '+(ids||'brak listy'));
     }
-    const itemsUrl=base+'/collections/'+encodeURIComponent(collection.id)+'/items?f=json&limit=50&bbox='+encodeURIComponent(bbox);
-    const itemsResponse=await fetch(itemsUrl,{headers:{Accept:'application/geo+json, application/json'}});
+    const itemsUrl=base+'&RESOURCE=items&COLLECTION='+encodeURIComponent(collection.id)+'&f=json&limit=50&bbox='+encodeURIComponent(bbox);
+    const itemsResponse=await fetch(itemsUrl,{headers:{apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu',Accept:'application/geo+json, application/json'}});
     if(!itemsResponse.ok)throw new Error('API GUGiK: HTTP '+itemsResponse.status+' przy pobieraniu arkuszy.');
     const data=await itemsResponse.json();
     const features=data.features||[];
