@@ -45,7 +45,7 @@ let lastFacadeSignature='',facadeBuildToken=0;
 const FACADE_GRID_SIZE=300;
 // Budżet detali elewacji dopasowany do słabszych telefonów.
 // Zachowujemy najbliższe budynki; ograniczamy tylko liczbę dalszych fasad.
-const FACADE_DETAIL_BUDGET=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?42:65;
+const FACADE_DETAIL_BUDGET=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?75:110;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
  osmFacadeGrid.clear();
@@ -587,7 +587,7 @@ function addTree(p,tags,batch){
 function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
  const taggedFloors=parseFloat(tags['building:levels']);
- const floorLimit=lod>=2?1:lod===1?6:10;
+ const floorLimit=lod>=2?3:lod===1?8:12;
  const floors=Math.min(floorLimit,Math.max(1,Number.isFinite(taggedFloors)&&taggedFloors>0?Math.round(taggedFloors):Math.floor(height/2.9)));
  const floorHeight=Cesium.Math.clamp(height/Math.max(1,floors),2.35,4.2);
  const add=o=>batch.push(viewer.entities.add(o));
@@ -704,7 +704,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   const mid=world(mx+nx*sign*.04,my+ny*sign*.04,height+.34);
   if(lod<2)add({position:mid,orientation:Cesium.Transforms.headingPitchRollQuaternion(mid,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.22,.62),material:Cesium.Color.fromCssColorString(trim)}});
   if(len<5)continue;
-  const count=Math.min(lod>=2?1:lod===1?6:9,Math.max(1,Math.floor(len/(lod>=2?12:lod===1?3.5:2.35))));
+  const count=Math.min(lod>=2?3:lod===1?8:10,Math.max(1,Math.floor(len/(lod>=2?7:lod===1?3:2.2))));
   for(let f=0;f<floors;f++)for(let w=0;w<count;w++){
    const u=(w+1)/(count+1),x=a.x+dx*u+nx*sign*.105,y=a.y+dy*u+ny*sign*.105,z=f*floorHeight+floorHeight*.53;
    const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
@@ -793,16 +793,16 @@ async function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
  if(!force&&(moved<160||performance.now()-lastFacadeRefresh<3500))return;
  // Wyznacz 65 najbliższych fasad z lokalnych komórek siatki.
- const minX=Math.floor((carX-420)/FACADE_GRID_SIZE),maxX=Math.floor((carX+420)/FACADE_GRID_SIZE);
- const minY=Math.floor((carY-420)/FACADE_GRID_SIZE),maxY=Math.floor((carY+420)/FACADE_GRID_SIZE);
+ const minX=Math.floor((carX-520)/FACADE_GRID_SIZE),maxX=Math.floor((carX+520)/FACADE_GRID_SIZE);
+ const minY=Math.floor((carY-520)/FACADE_GRID_SIZE),maxY=Math.floor((carY+520)/FACADE_GRID_SIZE);
  const nearby=[];
  for(let gx=minX;gx<=maxX;gx++)for(let gy=minY;gy<=maxY;gy++){
   const group=osmFacadeGrid.get(gx+':'+gy);
-  if(group)for(const candidate of group){const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);if(distance<420)nearby.push({candidate,distance});}
+  if(group)for(const candidate of group){const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);if(distance<520)nearby.push({candidate,distance});}
  }
  nearby.sort((a,b)=>a.distance-b.distance);
  const selected=nearby.slice(0,FACADE_DETAIL_BUDGET);
- const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<150?0:item.distance<280?1:2)).join('|');
+ const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<180?0:item.distance<380?1:2)).join('|');
  // Nie przebudowuj identycznego zestawu; nowsze zadanie anuluje starsze.
  if(!force&&signature===lastFacadeSignature){
   lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();return;
@@ -825,7 +825,7 @@ async function refreshFacadeDetails(force=false){
   viewer.entities.suspendEvents();
   try{
    for(const item of selected.slice(i,i+4)){
-    const lod=item.distance<150?0:item.distance<280?1:2;
+    const lod=item.distance<180?0:item.distance<380?1:2;
     addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags,lod);
    }
   }finally{viewer.entities.resumeEvents();}
