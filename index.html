@@ -181,7 +181,7 @@ async function loadOSM(){
      }
     }
     const pavement=Cesium.Color.fromCssColorString('#aaa69b').withAlpha(.96);
-    for(const side of [left,right])if(side.length>1)batch.push(viewer.entities.add({corridor:{positions:side,width:sidewalkWidth,height:.195,material:pavement,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.55),cornerType:Cesium.CornerType.ROUNDED}}));
+    for(const side of [left,right])if(side.length>1)batch.push(viewer.entities.add({corridor:{positions:side,width:sidewalkWidth,height:.195,material:pavement,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.55),cornerType:Cesium.CornerType.MITERED}}));
     const curbMaterial=Cesium.Color.fromCssColorString('#d0c9b9').withAlpha(.95);
     for(const edge of [leftEdge,rightEdge])if(edge.length>1)batch.push(viewer.entities.add({polyline:{positions:edge,width:1.35,material:curbMaterial,clampToGround:false}}));
    }
