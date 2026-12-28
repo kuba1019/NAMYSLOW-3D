@@ -556,8 +556,14 @@ function addTree(p,tags,batch){
  const add=(entity)=>batch.push(viewer.entities.add(entity));
  // LOD drzew: pełna korona blisko auta, uproszczona w średnim i dalekim planie.
  // Zachowuje sylwetkę zieleni, ale ogranicza liczbę obiektów Cesium w dużym mieście.
+ // Poza zasięgiem szczegółowego modelu drzewa używamy billboardowego punktu,
+ // aby ograniczyć liczbę kosztownych brył w dalszym planie.
+ if(distance>950){
+  add({position:world(p.x,p.y,h*.73),point:{pixelSize:distance>1800?3:4,color:foliage.withAlpha(.95)}});
+  return;
+ }
  const trunk=world(p.x,p.y,h*.34);
- if(distance<=260){
+ if(distance<=220){
   add({position:trunk,cylinder:{length:h*.68,topRadius:.075,bottomRadius:.17,material:wood}});
   if(evergreen){
    for(let level=0;level<3;level++){
@@ -573,7 +579,7 @@ function addTree(p,tags,batch){
    }
   }
  }else{
-  if(distance<=650)add({position:trunk,cylinder:{length:h*.68,topRadius:.055,bottomRadius:.12,material:wood}});
+  if(distance<=560)add({position:trunk,cylinder:{length:h*.68,topRadius:.055,bottomRadius:.12,material:wood}});
   const crown=world(p.x,p.y,h*.73);
   add({position:crown,ellipsoid:{radii:new Cesium.Cartesian3(r*(distance>650?.82:1),r*(distance>650?.82:.92),h*.29),material:foliage.withAlpha(.96)}});
  }
