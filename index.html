@@ -87,12 +87,33 @@ async function loadOSM(){
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
  }
+ snapCarToRoad(roads);
  for(const area of greenAreas)addGreenArea(area,batch);
  for(const tree of trees.slice(0,220))addTree(tree.point,tree.tags,batch);
  for(const p of crossings.slice(0,100))addCrossing(p,roads,batch);
  for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
  toast('Załadowano dane miasta');
+}
+function snapCarToRoad(roads){
+ let best=null,bestDist=Infinity;
+ for(const road of roads){
+  if(['footway','path','cycleway','steps','pedestrian'].includes(road.type))continue;
+  for(let i=1;i<road.coords.length;i++){
+   const a=road.coords[i-1],b=road.coords[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;
+   if(l2<.01)continue;
+   const t=Cesium.Math.clamp(-(a.x*dx+a.y*dy)/l2,0,1);
+   const x=a.x+t*dx,y=a.y+t*dy,d=Math.hypot(x,y);
+   if(d<bestDist){bestDist=d;best={x,y,heading:Math.atan2(dx,dy)};}
+  }
+ }
+ if(best&&bestDist<250){
+  carX=best.x;carY=best.y;heading=best.heading;speed=0;carPos=world(carX,carY,.7);
+  updateDrivingCamera();
+  toast('Samochód ustawiony na najbliższej ulicy');
+ }else{
+  status.textContent+=' • nie znaleziono bliskiej ulicy startowej';
+ }
 }
 function addGreenArea(area,batch){
  const positions=area.coords.map(p=>world(p.x,p.y,.09));
