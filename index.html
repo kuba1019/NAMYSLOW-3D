@@ -384,9 +384,15 @@ function addStreetObject(p,type,batch){
  add({position:world(x,y,2.95),point:{pixelSize:13,color:Cesium.Color.fromCssColorString(type==='stop'?'#d83232':'#f1e7d0'),outlineColor:Cesium.Color.WHITE,outlineWidth:2},label:{text,font:'bold 10px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:2,style:Cesium.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:Cesium.VerticalOrigin.CENTER,pixelOffset:new Cesium.Cartesian2(0,-18)}});
 }
 function addLaneDashes(coords,batch,tags={},roadW=5){
- const dash=5,gap=5,z=.235,lanes=Cesium.Math.clamp(parseInt(tags.lanes,10)||(['motorway','trunk'].includes(tags.highway)?2:1),1,4);
+ const dash=5,gap=5,z=.235;
+ const taggedLanes=parseInt(tags.lanes,10)||0;
+ // Większość nieoznaczonych dróg lokalnych jest dwukierunkowa.
+ // Rysuj środkową linię także wtedy, gdy OSM nie podał liczby pasów.
+ const inferredTwoWay=!taggedLanes&&tags.oneway!=='yes'&&!['motorway','trunk'].includes(tags.highway);
+ const lanes=Cesium.Math.clamp(taggedLanes||(inferredTwoWay?2:(['motorway','trunk'].includes(tags.highway)?2:1)),1,4);
  const offsets=[];
- if(lanes===2)offsets.push(0);else for(let lane=1;lane<lanes;lane++)offsets.push(-roadW/2+roadW*lane/lanes);
+ if(lanes===2&&tags.oneway!=='yes')offsets.push(0);
+ else if(lanes>2)for(let lane=1;lane<lanes;lane++)offsets.push(-roadW/2+roadW*lane/lanes);
  const addLine=(positions,width=.13)=>batch.push(viewer.entities.add({polyline:{positions,width,material:Cesium.Color.fromCssColorString('#e9e4d4'),clampToGround:false}}));
  for(let i=1;i<coords.length;i++){
   const a=coords[i-1],b=coords[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1)continue;
