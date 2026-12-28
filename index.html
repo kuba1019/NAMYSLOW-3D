@@ -653,17 +653,19 @@ async function loadGugikBuildingGeometry(){
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
      const ring=poly.getElementsByTagNameNS('*','exterior')[0]||poly;
-     let pos=ring.getElementsByTagNameNS('*','posList')[0];
-     if(!pos)pos=ring.getElementsByTagNameNS('*','pos')[0];
-     if(!pos)continue;
-     const raw=pos.textContent.trim().split(/\s+/).map(Number);
+     let pos=ring.getElementsByTagNameNS('*','posList')[0]||null;
+     const posNodes=pos?[]:Array.from(ring.getElementsByTagNameNS('*','pos'));
+     if(!pos&&!posNodes.length)continue;
+     // Niektóre pliki CityGML zapisują każdy wierzchołek jako osobny gml:pos zamiast posList.
+     const raw=pos?pos.textContent.trim().split(/\s+/).map(Number):posNodes.flatMap(node=>node.textContent.trim().split(/\s+/).map(Number));
+     const coordNode=pos||posNodes[0];
      // W GML parametry CRS i wymiaru często są zapisane na LinearRing lub nadrzędnym MultiSurface.
      const inherited=(node,names)=>{for(let el=node;el&&el!==doc;el=el.parentElement){for(const name of names){const value=el.getAttribute&&el.getAttribute(name);if(value)return value;}}return '';};
-     const dimAttr=inherited(pos,['srsDimension','dimension'])||'3';
+     const dimAttr=inherited(coordNode,['srsDimension','dimension'])||'3';
      let dim=Math.max(2,Math.min(3,parseInt(dimAttr,10)||3));
-     if(pos.localName==='pos'&&raw.length>=2&&raw.length<=3)dim=raw.length;
+     if(!pos&&posNodes[0].textContent.trim().split(/\s+/).length>=2&&posNodes[0].textContent.trim().split(/\s+/).length<=3)dim=posNodes[0].textContent.trim().split(/\s+/).length;
      if(raw.length<dim*3)continue;
-     const srs=inherited(pos,['srsName'])||'EPSG:2180';
+     const srs=inherited(coordNode,['srsName'])||'EPSG:2180';
      const verts=[],lls=[];
      for(let k=0;k+dim-1<raw.length;k+=dim){
       const x=raw[k],y=raw[k+1],z=dim===3?raw[k+2]:0;
