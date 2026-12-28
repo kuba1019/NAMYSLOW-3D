@@ -745,6 +745,13 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   const [a,b]=edge,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1,heading=Math.atan2(dx,dy);
   const door=world(mx+nx*sign*.13,my+ny*sign*.13,1.05),q=Cesium.Transforms.headingPitchRollQuaternion(door,new Cesium.HeadingPitchRoll(heading,0,0));
   add({position:door,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.5:.95,.12,2.05),material:Cesium.Color.fromCssColorString(type==='retail'?'#385b69':'#594638'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c5b2')}});
+  // Witryna usługowa: daszek i szyld nad wejściem, tylko w bliskim LOD.
+  if(lod===0&&(type==='retail'||type==='commercial'||tags.shop)){
+   const awning=world(mx+nx*sign*.48,my+ny*sign*.48,2.55);
+   add({position:awning,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(3.2,Math.max(1.8,maxLen*.22)),.92,.14),material:Cesium.Color.fromCssColorString('#596f78'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#343b40')}});
+   const sign=world(mx+nx*sign*.17,my+ny*sign*.17,3.35);
+   add({position:sign,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(3.4,Math.max(1.7,maxLen*.24)),.16,.52),material:Cesium.Color.fromCssColorString(tags['sign:colour']||'#e4dfd1'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#5c554b')}});
+  }
   // Ościeżnica, nadświetle i klamka dodają czytelne detale wejścia z poziomu ulicy.
   const doorWidth=type==='retail'?1.5:.95;
   for(const side of [-1,1]){
