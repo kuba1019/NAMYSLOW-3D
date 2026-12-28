@@ -218,7 +218,7 @@ async function loadOSM(){
   osmBuildingSectorRecords.push({primitive,x:(sectorParts[0]+.5)*500,y:(sectorParts[1]+.5)*500});
   if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)primitive.show=false;
   sectorIndex++;
-  if(sectorIndex%1===0){status.textContent='Optymalizacja budynków: sektor '+sectorIndex+'/'+osmBuildingSectors.size+'…';await new Promise(resolve=>setTimeout(resolve,0));}
+  status.textContent='Optymalizacja budynków: sektor '+sectorIndex+'/'+osmBuildingSectors.size+'…';await new Promise(resolve=>setTimeout(resolve,0));
  }
  osmBuildingSectors.clear();
  updateBuildingSectorVisibility(true);
