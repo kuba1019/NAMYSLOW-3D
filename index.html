@@ -305,6 +305,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
  const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal'].includes(roofShape)&&coords.length>=4;
  if(!pitchedRoof)add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
  if(pitchedRoof){
+  // Osie dachu wyznaczamy z najdłuższej krawędzi, ale połacie budujemy na prawdziwym obrysie OSM.
   let edgeA=coords[0],edgeB=coords[1],longest=0;
   for(let i=0;i<coords.length;i++){const a=coords[i],b=coords[(i+1)%coords.length],d=Math.hypot(b.x-a.x,b.y-a.y);if(d>longest){longest=d;edgeA=a;edgeB=b;}}
   const ux=(edgeB.x-edgeA.x)/(longest||1),uy=(edgeB.y-edgeA.y)/(longest||1),vx=-uy,vy=ux;
@@ -312,50 +313,51 @@ function addFacadeDetails(coords,height,batch,tags={}){
   const amin=Math.min(...along),amax=Math.max(...along),cmin=Math.min(...across),cmax=Math.max(...across),cm=(cmin+cmax)/2;
   const point=(a,c,z)=>world(ux*a+vx*c,uy*a+vy*c,z);
   const ridgeHeight=Math.min(5,Math.max(.8,parseFloat(tags['roof:height'])||2.2));
-  const e1=point(amin,cmin,roofZ),e2=point(amax,cmin,roofZ),e3=point(amax,cmax,roofZ),e4=point(amin,cmax,roofZ);
-  const r1=point(amin,cm,roofZ+ridgeHeight),r2=point(amax,cm,roofZ+ridgeHeight);
-  const addRoofFace=positions=>add({polygon:{hierarchy:positions,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638')}});
+  const addRoofFace=positions=>{if(positions.length>=3)add({polygon:{hierarchy:positions,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638')}});};
+  const ridgeInset=Math.min((amax-amin)*.42,Math.max(.25,(cmax-cmin)*.22));
+  const ridgeStart=amin+ridgeInset,ridgeEnd=amax-ridgeInset;
+  const ridgeAt=a=>point(Math.min(ridgeEnd,Math.max(ridgeStart,a)),cm,roofZ+ridgeHeight);
   if(roofShape==='pyramidal'){
    const apex=point((amin+amax)/2,cm,roofZ+ridgeHeight);
-   for(const p of [[e1,e2,apex],[e2,e3,apex],[e3,e4,apex],[e4,e1,apex]])addRoofFace(p);
+   for(let i=0;i<coords.length;i++){
+    const a=coords[i],b=coords[(i+1)%coords.length];
+    if(Math.hypot(b.x-a.x,b.y-a.y)<.15)continue;
+    addRoofFace([world(a.x,a.y,roofZ),world(b.x,b.y,roofZ),apex]);
+   }
   }else if(roofShape==='hipped'){
-   const inset=Math.min((amax-amin)*.42,(cmax-cmin)*.5);
-   const h1=point(amin+inset,cm,roofZ+ridgeHeight),h2=point(amax-inset,cm,roofZ+ridgeHeight);
-   addRoofFace([e1,e2,h2,h1]);addRoofFace([e4,e3,h2,h1]);
-   addRoofFace([e1,e4,h1]);addRoofFace([e2,e3,h2]);
+   for(let i=0;i<coords.length;i++){
+    const a=coords[i],b=coords[(i+1)%coords.length];
+    if(Math.hypot(b.x-a.x,b.y-a.y)<.15)continue;
+    addRoofFace([world(a.x,a.y,roofZ),world(b.x,b.y,roofZ),ridgeAt(b.x*ux+b.y*uy),ridgeAt(a.x*ux+a.y*uy)]);
+   }
   }else{
-   addRoofFace([e1,e2,r2,r1]);addRoofFace([r1,r2,e3,e4]);
-  }
-  // Lukarny: niewielkie nadbudówki z oknem na połaci od strony okapu.
-  if(['house','detached','semidetached_house','residential','apartments'].includes(type)&&['gabled','half-hipped','saltbox'].includes(roofShape)){
-   const dormerCount=Math.min(3,Math.max(1,Math.floor((amax-amin)/7)));
-   const slopeZ=roofZ+ridgeHeight*.48;
-   for(let d=0;d<dormerCount;d++){
-    const u=(d+1)/(dormerCount+1),alongPos=amin+(amax-amin)*u;
-    const base=point(alongPos,cmin+(cm-cmin)*.53,slopeZ+.16);
-    const heading=Math.atan2(ux,uy),q=Cesium.Transforms.headingPitchRollQuaternion(base,new Cesium.HeadingPitchRoll(heading,0,0));
-    add({position:base,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.92,.82),material:Cesium.Color.fromCssColorString(facade),outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
-    const win=world(ux*alongPos+vx*(cmin+(cm-cmin)*.53),uy*alongPos+vy*(cmin+(cm-cmin)*.53),slopeZ+.22);
-    add({position:win,orientation:q,box:{dimensions:new Cesium.Cartesian3(.72,.08,.48),material:Cesium.Color.fromCssColorString(glass),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
-    const cap=world(ux*alongPos+vx*(cmin+(cm-cmin)*.53),uy*alongPos+vy*(cmin+(cm-cmin)*.53),slopeZ+.62);
-    add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.38,1.02,.12),material:roofColor}});
+   // Dla dachu dwuspadowego każdy fragment obrysu łączy się z osią kalenicy.
+   for(let i=0;i<coords.length;i++){
+    const a=coords[i],b=coords[(i+1)%coords.length];
+    if(Math.hypot(b.x-a.x,b.y-a.y)<.15)continue;
+    const ra=point(a.x*ux+a.y*uy,cm,roofZ+ridgeHeight),rb=point(b.x*ux+b.y*uy,cm,roofZ+ridgeHeight);
+    addRoofFace([world(a.x,a.y,roofZ),world(b.x,b.y,roofZ),rb,ra]);
    }
   }
-  // Komin przy kalenicy; wysokość liczona od rzeczywistej powierzchni dachu.
-  if(['house','detached','semidetached_house'].includes(type)){
-   const chimneyBase=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.88);
-   add({position:chimneyBase,box:{dimensions:new Cesium.Cartesian3(.62,.62,1.35),material:Cesium.Color.fromCssColorString('#875f4e'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#55463d')}});
-   const chimneyTop=point((amin+amax)*.57,cm,roofZ+ridgeHeight* .88+.72);
-   add({position:chimneyTop,box:{dimensions:new Cesium.Cartesian3(.78,.78,.12),material:Cesium.Color.fromCssColorString('#5c514b')}});
+  // Lukarny tylko na prostych dachach dwuspadowych o wystarczającej długości.
+  if(['house','detached','semidetached_house','residential','apartments'].includes(type)&&['gabled','half-hipped','saltbox'].includes(roofShape)&&amax-amin>8){
+   const dormerCount=Math.min(2,Math.max(1,Math.floor((amax-amin)/10)));
+   for(let d=0;d<dormerCount;d++){
+    const alongPos=amin+(d+1)/(dormerCount+1)*(amax-amin),acrossPos=cmin+(cm-cmin)*.58;
+    const slopeZ=roofZ+ridgeHeight*.48,base=point(alongPos,acrossPos,slopeZ+.16);
+    const heading=Math.atan2(ux,uy),q=Cesium.Transforms.headingPitchRollQuaternion(base,new Cesium.HeadingPitchRoll(heading,0,0));
+    add({position:base,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.05,.72,.68),material:Cesium.Color.fromCssColorString(facade),outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
+    const win=point(alongPos,acrossPos,slopeZ+.22);
+    add({position:win,orientation:q,box:{dimensions:new Cesium.Cartesian3(.66,.08,.42),material:Cesium.Color.fromCssColorString(glass),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
+    const cap=point(alongPos,acrossPos,slopeZ+.56);
+    add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.2,.82,.1),material:roofColor}});
+   }
   }
- }
- // Gzyms pod okapem na budynkach mieszkalnych i kamienicach.
- if(['apartments','residential','house','detached','semidetached_house','commercial'].includes(type)){
-  for(let i=0;i<coords.length;i++){
-   const a=coords[i],b=coords[(i+1)%coords.length],len=Math.hypot(b.x-a.x,b.y-a.y);
-   if(len<2.5)continue;
-   const heading=Math.atan2(b.x-a.x,b.y-a.y),mid=world((a.x+b.x)/2,(a.y+b.y)/2,height-.22);
-   add({position:mid,orientation:Cesium.Transforms.headingPitchRollQuaternion(mid,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.24,.2),material:Cesium.Color.fromCssColorString(trim)}});
+  if(['house','detached','semidetached_house'].includes(type)){
+   const chimney=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.88);
+   add({position:chimney,box:{dimensions:new Cesium.Cartesian3(.62,.62,1.35),material:Cesium.Color.fromCssColorString('#875f4e'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#55463d')}});
+   const cap=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.88+.72);
+   add({position:cap,box:{dimensions:new Cesium.Cartesian3(.78,.78,.12),material:Cesium.Color.fromCssColorString('#5c514b')}});
   }
  }
  // Parapet at roof edge; separate segments follow the actual footprint.
