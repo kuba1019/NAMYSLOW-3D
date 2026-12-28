@@ -338,7 +338,7 @@ async function loadOSM(){
  await addInitialChunks(greenAreas,area=>addGreenArea(area,batch));
  await addInitialChunks(trees.slice(0,300),tree=>addTree(tree.point,tree.tags,batch));
  await addInitialChunks(crossings.slice(0,100),point=>addCrossing(point,roads,batch));
- await addInitialChunks(streetObjects.slice(0,180),item=>addStreetObject(item.point,item.type,batch));
+ await addInitialChunks(streetObjects.slice(0,180),item=>addStreetObject(item.point,item.type,batch,roads));
  viewer.scene.requestRender();
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
@@ -495,7 +495,7 @@ async function pumpOSMTileQueue(){
    await addTileChunks(tileGreenAreas,area=>addGreenArea(area,tileBatch));
    await addTileChunks(tileTrees.slice(0,100),tree=>addTree(tree.point,tree.tags,tileBatch));
    await addTileChunks(tileCrossings.slice(0,80),point=>addCrossing(point,driveRoads,tileBatch));
-   await addTileChunks(tileStreetObjects.slice(0,100),item=>addStreetObject(item.point,item.type,tileBatch));
+   await addTileChunks(tileStreetObjects.slice(0,100),item=>addStreetObject(item.point,item.type,tileBatch,driveRoads));
    updateBuildingSectorVisibility(true);osmStreamTileEntityRecords.set(key,{x:(tile.tx+.5)*size,y:(tile.ty+.5)*size,entities:tileBatch,visible:true});osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);
    status.textContent='Doczytano otoczenie • '+addedRoads+' dróg • '+addedBuildings+' budynków • kafel '+key;viewer.scene.requestRender();
    // Jeden kafel na cykl: przeglądarka odzyskuje czas na render i obsługę sterowania.
@@ -822,7 +822,7 @@ async function refreshFacadeDetails(force=false){
  }
  lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();
 }
-function addStreetObject(p,type,batch){
+function addStreetObject(p,type,batch,roads=driveRoads){
  const x=p.x,y=p.y,base=.22,distance=Math.hypot(x-carX,y-carY);
  const add=o=>batch.push(viewer.entities.add(o));
  const poleColor=Cesium.Color.fromCssColorString('#343b40');
@@ -846,6 +846,29 @@ function addStreetObject(p,type,batch){
   return;
  }
  add({polyline:{positions:[world(x,y,base),world(x,y,2.65)],width:.12,material:Cesium.Color.fromCssColorString('#45494c')}});
+ // Znak STOP otrzymuje linię zatrzymania na jezdni, ustawioną poprzecznie do najbliższego odcinka drogi.
+ if(type==='stop'&&Array.isArray(roads)&&roads.length){
+  let nearest=null,nearestDistance=Infinity;
+  const gx=Math.floor(x/ROAD_GRID_SIZE),gy=Math.floor(y/ROAD_GRID_SIZE),nearby=new Map();
+  for(let cx=gx-1;cx<=gx+1;cx++)for(let cy=gy-1;cy<=gy+1;cy++)
+   for(const seg of roadSpatialGrid.get(cx+':'+cy)||[])nearby.set(seg.id,seg);
+  const inspect=seg=>{
+   const {a,b,dx,dy,width}=seg,l2=dx*dx+dy*dy;if(l2<.01)return;
+   const t=Cesium.Math.clamp(((x-a.x)*dx+(y-a.y)*dy)/l2,0,1),px=a.x+t*dx,py=a.y+t*dy,d=Math.hypot(x-px,y-py);
+   if(d<nearestDistance){nearestDistance=d;nearest={px,py,dx,dy,width};}
+  };
+  if(nearby.size)for(const seg of nearby.values())inspect(seg);
+  else for(const road of roads)for(let i=1;i<road.coords.length;i++){
+   const a=road.coords[i-1],b=road.coords[i];inspect({a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width});
+  }
+  if(nearest&&nearestDistance<Math.max(7,nearest.width*1.6)){
+   const length=Math.hypot(nearest.dx,nearest.dy)||1,nx=-nearest.dy/length,ny=nearest.dx/length,half=Math.min(nearest.width*.46,4.2);
+   const cx=nearest.px+nearest.dx/length*.9,cy=nearest.py+nearest.dy/length*.9;
+   const line=new Cesium.PolylineCollection();
+   line.add({positions:[world(cx-nx*half,cy-ny*half,.255),world(cx+nx*half,cy+ny*half,.255)],width:.22,material:Cesium.Color.fromCssColorString('#f4f0e5')});
+   viewer.scene.primitives.add(line);batch.push(line);
+  }
+ }
  const text=type==='stop'?'STOP':type==='give_way'?'USTĄP': '!';
  if(distance<850){
   add({position:world(x,y,2.95),point:{pixelSize:13,color:Cesium.Color.fromCssColorString(type==='stop'?'#d83232':'#f1e7d0'),outlineColor:Cesium.Color.WHITE,outlineWidth:2},label:{text,font:'bold 10px sans-serif',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:2,style:Cesium.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:Cesium.VerticalOrigin.CENTER,pixelOffset:new Cesium.Cartesian2(0,-18)}});
