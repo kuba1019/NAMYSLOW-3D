@@ -743,13 +743,19 @@ function addLaneDashes(coords,batch,tags={},roadW=5){
  }else if(lanes>=2){
   for(let lane=1;lane<lanes;lane++)offsets.push(-roadW/2+roadW*lane/lanes);
  }
- const addLine=(positions,width=.13)=>batch.push(viewer.entities.add({polyline:{positions,width,material:Cesium.Color.fromCssColorString('#e9e4d4'),clampToGround:false}}));
+ // Wszystkie oznaczenia jednej drogi grupuj w jeden obiekt GPU zamiast
+ // tworzyć osobną encję Cesium dla każdego krótkiego odcinka linii.
+ const lineCollection=new Cesium.PolylineCollection();
+ let lineCount=0;
+ const lineMaterial=Cesium.Color.fromCssColorString('#e9e4d4');
+ const addLine=(positions,width=.13)=>{lineCollection.add({positions,width,material:lineMaterial});lineCount++;};
  for(let i=1;i<coords.length;i++){
   const a=coords[i-1],b=coords[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1)continue;
   const nx=-dy/len,ny=dx/len;
   for(const off of offsets)for(let d=1;d<len;d+=dash+gap){const e=Math.min(len,d+dash),p1=world(a.x+dx*d/len+nx*off,a.y+dy*d/len+ny*off,z),p2=world(a.x+dx*e/len+nx*off,a.y+dy*e/len+ny*off,z);addLine([p1,p2]);}
   if(['motorway','trunk','primary'].includes(tags.highway))for(const side of [-1,1]){const off=side*(roadW/2-.22),p1=world(a.x+nx*off,a.y+ny*off,z),p2=world(b.x+nx*off,b.y+ny*off,z);addLine([p1,p2],.1);}
  }
+ if(lineCount){viewer.scene.primitives.add(lineCollection);batch.push(lineCollection);}
 }
 function addCrossing(point,roads,batch){
  let best=null,bestDist=Infinity;
