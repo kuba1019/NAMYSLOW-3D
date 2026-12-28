@@ -682,11 +682,13 @@ async function refreshFacadeDetails(force=false){
   lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();return;
  }
  lastFacadeSignature=signature;
- const token=++facadeBuildToken,previous=facadeDetailEntities;
- facadeDetailEntities=[];
- for(let i=0;i<previous.length;i+=40){
+ const token=++facadeBuildToken;
+ // Jedna wspólna lista jest źródłem prawdy. Przerwane zadanie pozostawia
+ // pozostałe encje na liście, więc następne zadanie może je bezpiecznie usunąć.
+ while(facadeDetailEntities.length){
   if(token!==facadeBuildToken)return;
-  for(const entity of previous.slice(i,i+40)){try{viewer.entities.remove(entity)}catch(_){}}
+  const chunk=facadeDetailEntities.splice(0,40);
+  for(const entity of chunk){try{viewer.entities.remove(entity)}catch(_){}}
   await new Promise(resolve=>setTimeout(resolve,0));
  }
  for(let i=0;i<selected.length;i+=4){
