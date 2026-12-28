@@ -264,11 +264,11 @@ async function loadOSM(){
    if(facadeDistance<2600)facadeCandidates.push({ring:buildingRing,height,tags:t,centerX:center.x,centerY:center.y});
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=buildingRing.map(p=>world(p.x,p.y,0));
-   const polygonGeometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({
+   const polygonGeometry=new Cesium.PolygonGeometry({
     polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:0,extrudedHeight:height,
     vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT
-   }));
-   if(polygonGeometry)osmBuildingSectors.get(sectorKey).push(new Cesium.GeometryInstance({
+   });
+   osmBuildingSectors.get(sectorKey).push(new Cesium.GeometryInstance({
     geometry:polygonGeometry,
     attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(t))},
     id:'osm-building-'+osmBuildings
