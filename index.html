@@ -43,6 +43,9 @@ function rebuildRoadSpatialIndex(roads){indexRoadSegments(roads,true);}
 let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
 let lastFacadeSignature='',facadeBuildToken=0;
 const FACADE_GRID_SIZE=300;
+// Budżet detali elewacji dopasowany do słabszych telefonów.
+// Zachowujemy najbliższe budynki; ograniczamy tylko liczbę dalszych fasad.
+const FACADE_DETAIL_BUDGET=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?42:65;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
  osmFacadeGrid.clear();
@@ -723,7 +726,7 @@ async function refreshFacadeDetails(force=false){
   if(group)for(const candidate of group){const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);if(distance<420)nearby.push({candidate,distance});}
  }
  nearby.sort((a,b)=>a.distance-b.distance);
- const selected=nearby.slice(0,65);
+ const selected=nearby.slice(0,FACADE_DETAIL_BUDGET);
  const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<150?0:item.distance<280?1:2)).join('|');
  // Nie przebudowuj identycznego zestawu; nowsze zadanie anuluje starsze.
  if(!force&&signature===lastFacadeSignature){
