@@ -485,10 +485,11 @@ function addTree(p,tags,batch){
   }
  }
 }
-function addFacadeDetails(coords,height,batch,tags={}){
+function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
  const taggedFloors=parseFloat(tags['building:levels']);
- const floors=Math.min(10,Math.max(1,Number.isFinite(taggedFloors)&&taggedFloors>0?Math.round(taggedFloors):Math.floor(height/2.9)));
+ const floorLimit=lod>=2?3:lod===1?6:10;
+ const floors=Math.min(floorLimit,Math.max(1,Number.isFinite(taggedFloors)&&taggedFloors>0?Math.round(taggedFloors):Math.floor(height/2.9)));
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:material']||'').toLowerCase();
  const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||type==='apartments'||type==='residential');
@@ -541,7 +542,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
   }
   // Lukarny tylko na prostych dachach dwuspadowych o wystarczającej długości.
   if(['house','detached','semidetached_house','residential','apartments'].includes(type)&&['gabled','half-hipped','saltbox'].includes(roofShape)&&amax-amin>8){
-   const dormerCount=Math.min(2,Math.max(1,Math.floor((amax-amin)/10)));
+   const dormerCount=lod===0?Math.min(2,Math.max(1,Math.floor((amax-amin)/10))):0;
    for(let d=0;d<dormerCount;d++){
     const alongPos=amin+(d+1)/(dormerCount+1)*(amax-amin),acrossPos=cmin+(cm-cmin)*.58;
     const slopeZ=roofZ+ridgeHeight*.48,base=point(alongPos,acrossPos,slopeZ+.16);
@@ -553,7 +554,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
     add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.2,.82,.1),material:roofColor}});
    }
   }
-  if(['house','detached','semidetached_house'].includes(type)){
+  if(lod<2&&['house','detached','semidetached_house'].includes(type)){
    const chimney=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.88);
    add({position:chimney,box:{dimensions:new Cesium.Cartesian3(.62,.62,1.35),material:Cesium.Color.fromCssColorString('#875f4e'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#55463d')}});
    const cap=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.88+.72);
@@ -568,7 +569,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
   const mid=world(mx+nx*sign*.04,my+ny*sign*.04,height+.34);
   add({position:mid,orientation:Cesium.Transforms.headingPitchRollQuaternion(mid,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.22,.62),material:Cesium.Color.fromCssColorString(trim)}});
   if(len<5)continue;
-  const count=Math.min(9,Math.max(1,Math.floor(len/2.35)));
+  const count=Math.min(lod>=2?3:lod===1?6:9,Math.max(1,Math.floor(len/(lod>=2?5.5:lod===1?3.5:2.35))));
   for(let f=0;f<floors;f++)for(let w=0;w<count;w++){
    const u=(w+1)/(count+1),x=a.x+dx*u+nx*sign*.105,y=a.y+dy*u+ny*sign*.105,z=f*2.9+1.55;
    const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
@@ -579,7 +580,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
    const sill=world(x,y+ny*sign*.11,z-.61);
    add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.12,.16,.12),material:Cesium.Color.fromCssColorString(trim)}});
    // Balkony na wybranych kondygnacjach budynków mieszkalnych.
-   if(hasBalconies&&f>0&&w%3===1){
+   if(lod===0&&hasBalconies&&f>0&&w%3===1){
     const balcony=world(x,y+ny*sign*.42,z-.36);
     add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.25,.62,.13),material:Cesium.Color.fromCssColorString('#aaa69d')}});
     const rail=world(x,y+ny*sign*.69,z-.02);
@@ -664,12 +665,12 @@ function refreshFacadeDetails(force=false){
  }
  nearby.sort((a,b)=>a.distance-b.distance);
  const selected=nearby.slice(0,65);
- const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)).join('|');
+ const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<150?0:item.distance<280?1:2)).join('|');
  // Jeśli skład zestawu fasad się nie zmienił, nie usuwaj i nie twórz ponownie setek encji.
  if(force||signature!==lastFacadeSignature){
   for(const entity of facadeDetailEntities){try{viewer.entities.remove(entity)}catch(_){}}
   facadeDetailEntities=[];
-  for(const item of selected)addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags);
+  for(const item of selected){const lod=item.distance<150?0:item.distance<280?1:2;addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags,lod);}
   lastFacadeSignature=signature;
   viewer.scene.requestRender();
  }
