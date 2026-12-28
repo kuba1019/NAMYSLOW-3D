@@ -880,7 +880,7 @@ function addStreetObject(p,type,batch,roads=driveRoads){
     const len=Math.hypot(nearest.dx,nearest.dy)||1,nx=-nearest.dy/len,ny=nearest.dx/len;
     const cx=nearest.px+nearest.dx/len*.65,cy=nearest.py+nearest.dy/len*.65,half=Math.min(nearest.width*.46,4.2);
     const stopBar=new Cesium.PolylineCollection();
-    stopBar.add({positions:[world(cx-nx*half,cy-ny*half,.258),world(cx+nx*half,cy+ny*half,.258)],width:.24,material:Cesium.Color.fromCssColorString('#f5f1e7')});
+    stopBar.add({positions:[world(cx-nx*half,cy-ny*half,.258),world(cx+nx*half,cy+ny*half,.258)],width:.24,material:Cesium.Material.fromType('Color',{color:Cesium.Color.fromCssColorString('#f5f1e7')})});
     viewer.scene.primitives.add(stopBar);batch.push(stopBar);
    }
   }
@@ -912,7 +912,7 @@ function addStreetObject(p,type,batch,roads=driveRoads){
    const length=Math.hypot(nearest.dx,nearest.dy)||1,nx=-nearest.dy/length,ny=nearest.dx/length,half=Math.min(nearest.width*.46,4.2);
    const cx=nearest.px+nearest.dx/length*.9,cy=nearest.py+nearest.dy/length*.9;
    const line=new Cesium.PolylineCollection();
-   line.add({positions:[world(cx-nx*half,cy-ny*half,.255),world(cx+nx*half,cy+ny*half,.255)],width:.22,material:Cesium.Color.fromCssColorString('#f4f0e5')});
+   line.add({positions:[world(cx-nx*half,cy-ny*half,.255),world(cx+nx*half,cy+ny*half,.255)],width:.22,material:Cesium.Material.fromType('Color',{color:Cesium.Color.fromCssColorString('#f4f0e5')})});
    viewer.scene.primitives.add(line);batch.push(line);
   }
  }
@@ -945,7 +945,7 @@ function addLaneDashes(coords,batch,tags={},roadW=5){
  // tworzyć osobną encję Cesium dla każdego krótkiego odcinka linii.
  const lineCollection=new Cesium.PolylineCollection();
  let lineCount=0;
- const lineMaterial=Cesium.Color.fromCssColorString('#e9e4d4');
+ const lineMaterial=Cesium.Material.fromType('Color',{color:Cesium.Color.fromCssColorString('#e9e4d4')});
  const addLine=(positions,width=.13)=>{lineCollection.add({positions,width,material:lineMaterial});lineCount++;};
  for(let i=1;i<coords.length;i++){
   const a=coords[i-1],b=coords[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1)continue;
@@ -987,7 +987,7 @@ function addCrossing(point,roads,batch){
  const len=Math.hypot(best.dx,best.dy)||1,tx=best.dx/len,ty=best.dy/len,nx=-ty,ny=tx,span=Math.max(2.8,best.width-.38);
  // Jedna kolekcja GPU na całe przejście zamiast osobnych encji dla każdego pasa.
  const stripes=new Cesium.PolylineCollection();
- const white=Cesium.Color.fromCssColorString('#f5f2e8'),edgeMat=Cesium.Color.fromCssColorString('#d8d2c4').withAlpha(.8);
+ const white=Cesium.Material.fromType('Color',{color:Cesium.Color.fromCssColorString('#f5f2e8')}),edgeMat=Cesium.Material.fromType('Color',{color:Cesium.Color.fromCssColorString('#d8d2c4').withAlpha(.8)});
  const stripeCount=7,stripeSpacing=.68,stripeWidth=.43;
  for(let k=0;k<stripeCount;k++){
   const along=(k-(stripeCount-1)/2)*stripeSpacing,ox=tx*along,oy=ty*along;
