@@ -329,9 +329,9 @@ function toggleNmptPick(){
     const carto=Cesium.Cartographic.fromCartesian(cartesian);
     const lon=Cesium.Math.toDegrees(carto.longitude),lat=Cesium.Math.toDegrees(carto.latitude);
     const xy=proj4('EPSG:4326','EPSG:2180',[lon,lat]);
-    const base='https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMPT/WMS/SkorowidzeUkladzieEVRF2007';
+    const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=NMPT';
     status.textContent='Pobieranie informacji o arkuszach NMPT GUGiK…';
-    const cap=await fetch(base+'?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities');
+    const cap=await fetch(base+'&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities');
     if(!cap.ok)throw new Error('WMS NMPT HTTP '+cap.status);
     const doc=new DOMParser().parseFromString(await cap.text(),'text/xml');
     const layers=Array.from(doc.getElementsByTagName('Layer')).filter(el=>el.getAttribute('queryable')==='1').map(el=>({name:el.getElementsByTagName('Name')[0]?.textContent?.trim(),title:el.getElementsByTagName('Title')[0]?.textContent?.trim()})).filter(x=>x.name&&/nmpt|pokrycia terenu|skorowidz/i.test((x.name||'')+' '+(x.title||'')));
@@ -342,7 +342,7 @@ function toggleNmptPick(){
      const probes=[];
      for(const px of [64,128,192])for(const py of [32,96,160,224]){
       const p=new URLSearchParams({SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetFeatureInfo',LAYERS:layer.name,QUERY_LAYERS:layer.name,STYLES:'',SRS:'EPSG:2180',BBOX:bbox,WIDTH:'256',HEIGHT:'256',X:String(px),Y:String(py),INFO_FORMAT:'text/plain',FEATURE_COUNT:'10'});
-      probes.push(fetch(base+'?'+p.toString()).then(async res=>{const body=(await res.text()).trim();if(!res.ok)throw new Error('Proxy LiDAR HTTP '+res.status+': '+body.slice(0,160));return body;})); 
+      probes.push(fetch(base+'&'+p.toString()).then(async res=>{const body=(await res.text()).trim();if(!res.ok)throw new Error('Proxy LiDAR HTTP '+res.status+': '+body.slice(0,160));return body;})); 
      }
      const replies=await Promise.all(probes);
      const unique=[...new Set(replies.filter(body=>body&&!/no feature|no result|brak obiekt|exception|\bno features\b/i.test(body)))];
