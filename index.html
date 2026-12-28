@@ -27,7 +27,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 let roadSpatialGrid=new Map();const ROAD_GRID_SIZE=250;
-const loadedOSMElementIds=new Set();let osmInitialLoadComplete=false,osmTileQueue=[],osmTilePending=new Set(),osmTileLoaded=new Set(),osmTileRetryAfter=new Map(),osmTileWorkerBusy=false,lastOSMTileSchedule=0,lastOSMTileScheduleX=Infinity,lastOSMTileScheduleY=Infinity;
+const loadedOSMElementIds=new Set();let osmInitialLoadComplete=false,osmStreamTileEntityRecords=new Map(),lastStreamTileCull=0,osmTileQueue=[],osmTilePending=new Set(),osmTileLoaded=new Set(),osmTileRetryAfter=new Map(),osmTileWorkerBusy=false,lastOSMTileSchedule=0,lastOSMTileScheduleX=Infinity,lastOSMTileScheduleY=Infinity;
 function rebuildRoadSpatialIndex(roads){roadSpatialGrid.clear();let id=0;for(const road of roads){for(let i=1;i<road.coords.length;i++){const a=road.coords[i-1],b=road.coords[i],segment={id:id++,a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width};if(segment.dx*segment.dx+segment.dy*segment.dy<.04)continue;const x0=Math.floor((Math.min(a.x,b.x)-20)/ROAD_GRID_SIZE),x1=Math.floor((Math.max(a.x,b.x)+20)/ROAD_GRID_SIZE),y0=Math.floor((Math.min(a.y,b.y)-20)/ROAD_GRID_SIZE),y1=Math.floor((Math.max(a.y,b.y)+20)/ROAD_GRID_SIZE);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=x+':'+y;if(!roadSpatialGrid.has(key))roadSpatialGrid.set(key,[]);roadSpatialGrid.get(key).push(segment);}}}}
 let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
 let lastFacadeSignature='';
@@ -112,6 +112,7 @@ function frame(now){
  if(!viewer)return;
  const dt=Math.min(.05,(now-last)/1000);last=now;
  scheduleNearbyOSMTiles(now);
+ updateOSMStreamTileVisibility(now);
   if(driving){
   const gas=keys.ArrowUp||keys.KeyW||touch.gas,brake=keys.ArrowDown||keys.KeyS||touch.brake,left=keys.ArrowLeft||keys.KeyA||touch.left,right=keys.ArrowRight||keys.KeyD||touch.right;
   speed=Cesium.Math.clamp(speed+(gas?5.5:brake?-9:-speed*1.1)*dt,-4,18);
@@ -297,6 +298,16 @@ function tileOutsideInitialBounds(tx,ty){
  const p=localToGeo((tx+.5)*OSM_STREAM_TILE_SIZE,(ty+.5)*OSM_STREAM_TILE_SIZE),[south,west,north,east]=BBOX.split(',').map(Number);
  return p.lat<south||p.lat>north||p.lon<west||p.lon>east;
 }
+function updateOSMStreamTileVisibility(now=performance.now()){
+ if(now-lastStreamTileCull<900)return;
+ lastStreamTileCull=now;
+ for(const tile of osmStreamTileEntityRecords.values()){
+  const distance=Math.hypot(tile.x-carX,tile.y-carY),limit=tile.visible?3000:2600,visible=distance<=limit;
+  if(visible===tile.visible)continue;
+  tile.visible=visible;
+  for(const entity of tile.entities)entity.show=visible;
+ }
+}
 function scheduleNearbyOSMTiles(now=performance.now()){
  if(!viewer||!osmInitialLoadComplete||osmTileWorkerBusy||now-lastOSMTileSchedule<1800)return;
  if(Math.hypot(carX-lastOSMTileScheduleX,carY-lastOSMTileScheduleY)<130&&lastOSMTileSchedule!==0)return;
@@ -390,7 +401,7 @@ async function pumpOSMTileQueue(){
    for(const tree of tileTrees.slice(0,100))addTree(tree.point,tree.tags,tileBatch);
    for(const point of tileCrossings.slice(0,80))addCrossing(point,driveRoads,tileBatch);
    for(const item of tileStreetObjects.slice(0,100))addStreetObject(item.point,item.type,tileBatch);
-   updateBuildingSectorVisibility(true);osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);
+   updateBuildingSectorVisibility(true);osmStreamTileEntityRecords.set(key,{x:(tile.tx+.5)*size,y:(tile.ty+.5)*size,entities:tileBatch,visible:true});osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);
    status.textContent='Doczytano otoczenie • '+addedRoads+' dróg • '+addedBuildings+' budynków • kafel '+key;viewer.scene.requestRender();
   }
  }catch(error){console.error('OSM streaming error',error);}finally{osmTileWorkerBusy=false;}
