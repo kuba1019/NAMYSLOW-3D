@@ -302,9 +302,8 @@ function addFacadeDetails(coords,height,batch,tags={}){
  const roofColor=cssColor(tags['roof:colour'],type==='industrial'?'#686d6e':tags['roof:material']==='tiles'?'#874f3e':'#77736c');
  // Dachy spadziste dostają osobne połacie; nie rysujemy pod nimi płaskiej pokrywy.
  const roofShape=String(tags['roof:shape']||'').toLowerCase();
- const pitchedRoof=['gabled','half-hipped','saltbox'].includes(roofShape)&&coords.length>=4;
+ const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal'].includes(roofShape)&&coords.length>=4;
  if(!pitchedRoof)add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
- // Rzeczywiste metadane OSM określają kształt i kolor dachu; dach dwuspadowy modelujemy jako dwie pochyłe połacie.
  if(pitchedRoof){
   let edgeA=coords[0],edgeB=coords[1],longest=0;
   for(let i=0;i<coords.length;i++){const a=coords[i],b=coords[(i+1)%coords.length],d=Math.hypot(b.x-a.x,b.y-a.y);if(d>longest){longest=d;edgeA=a;edgeB=b;}}
@@ -315,7 +314,18 @@ function addFacadeDetails(coords,height,batch,tags={}){
   const ridgeHeight=Math.min(5,Math.max(.8,parseFloat(tags['roof:height'])||2.2));
   const e1=point(amin,cmin,roofZ),e2=point(amax,cmin,roofZ),e3=point(amax,cmax,roofZ),e4=point(amin,cmax,roofZ);
   const r1=point(amin,cm,roofZ+ridgeHeight),r2=point(amax,cm,roofZ+ridgeHeight);
-  for(const positions of [[e1,e2,r2,r1],[r1,r2,e3,e4]])add({polygon:{hierarchy:positions,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638')}});
+  const addRoofFace=positions=>add({polygon:{hierarchy:positions,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638')}});
+  if(roofShape==='pyramidal'){
+   const apex=point((amin+amax)/2,cm,roofZ+ridgeHeight);
+   for(const p of [[e1,e2,apex],[e2,e3,apex],[e3,e4,apex],[e4,e1,apex]])addRoofFace(p);
+  }else if(roofShape==='hipped'){
+   const inset=Math.min((amax-amin)*.42,(cmax-cmin)*.5);
+   const h1=point(amin+inset,cm,roofZ+ridgeHeight),h2=point(amax-inset,cm,roofZ+ridgeHeight);
+   addRoofFace([e1,e2,h2,h1]);addRoofFace([e4,e3,h2,h1]);
+   addRoofFace([e1,e4,h1]);addRoofFace([e2,e3,h2]);
+  }else{
+   addRoofFace([e1,e2,r2,r1]);addRoofFace([r1,r2,e3,e4]);
+  }
  }
  // Parapet at roof edge; separate segments follow the actual footprint.
  if(!pitchedRoof)for(let i=0;i<coords.length-1;i++){
