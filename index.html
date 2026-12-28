@@ -335,7 +335,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
     const base=point(alongPos,cmin+(cm-cmin)*.53,slopeZ+.16);
     const heading=Math.atan2(ux,uy),q=Cesium.Transforms.headingPitchRollQuaternion(base,new Cesium.HeadingPitchRoll(heading,0,0));
     add({position:base,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.92,.82),material:Cesium.Color.fromCssColorString(facade),outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
-    const win=world(ux*alongPos+vx*(cmin+(cm-cmin)*.53)-ny*0,uy*alongPos+vy*(cmin+(cm-cmin)*.53),slopeZ+.22);
+    const win=world(ux*alongPos+vx*(cmin+(cm-cmin)*.53),uy*alongPos+vy*(cmin+(cm-cmin)*.53),slopeZ+.22);
     add({position:win,orientation:q,box:{dimensions:new Cesium.Cartesian3(.72,.08,.48),material:Cesium.Color.fromCssColorString(glass),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
     const cap=world(ux*alongPos+vx*(cmin+(cm-cmin)*.53),uy*alongPos+vy*(cmin+(cm-cmin)*.53),slopeZ+.62);
     add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.38,1.02,.12),material:roofColor}});
@@ -388,7 +388,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
   add({position:door,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.5:.95,.12,2.05),material:Cesium.Color.fromCssColorString(type==='retail'?'#385b69':'#594638'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c5b2')}});
  }
  // Kominy dla domów i niewielkie urządzenia techniczne na dachach przemysłowych.
- if(type==='house'||type==='detached'||type==='semidetached_house'){
+ if(!pitchedRoof&&(type==='house'||type==='detached'||type==='semidetached_house')){
   const p=world(center.x,center.y,height+.75);
   add({position:p,box:{dimensions:new Cesium.Cartesian3(.65,.65,1.5),material:Cesium.Color.fromCssColorString('#875f4e'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#55463d')}});
  }else if(type==='industrial'||type==='warehouse'){
