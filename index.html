@@ -400,6 +400,15 @@ function addFacadeDetails(coords,height,batch,tags={}){
     add({position:rail,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.08,.72),material:Cesium.Color.fromCssColorString('#555e62').withAlpha(.92)}});
    }
   }
+  // Cienkie gzymsy między kondygnacjami i cokół podkreślają podział elewacji.
+  if(len>4){
+   const base=world((a.x+b.x)/2+nx*sign*.07,(a.y+b.y)/2+ny*sign*.07,.24);
+   add({position:base,orientation:Cesium.Transforms.headingPitchRollQuaternion(base,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.16,.42),material:Cesium.Color.fromCssColorString(type==='industrial'?'#777b79':'#aaa398')}});
+   for(let level=1;level<floors;level++){
+    const band=world((a.x+b.x)/2+nx*sign*.075,(a.y+b.y)/2+ny*sign*.075,level*2.9+.08);
+    add({position:band,orientation:Cesium.Transforms.headingPitchRollQuaternion(band,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.12,.12),material:Cesium.Color.fromCssColorString(trim)}});
+   }
+  }
   for(const u of [.035,.965]){
    const x=a.x+dx*u+nx*sign*.055,y=a.y+dy*u+ny*sign*.055,p=world(x,y,height/2);
    add({position:p,orientation:Cesium.Transforms.headingPitchRollQuaternion(p,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(.16,.12,height),material:Cesium.Color.fromCssColorString(trim)}});
