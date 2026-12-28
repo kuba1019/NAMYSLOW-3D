@@ -642,6 +642,21 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    add({position:cap,box:{dimensions:new Cesium.Cartesian3(.78,.78,.12),material:Cesium.Color.fromCssColorString('#5c514b')}});
   }
  }
+ // Detale krawędzi dachu w bliskim planie: kalenica i rynny pod okapem.
+ // Są oparte na obrysie budynku, więc nie zmieniają jego rzutu ani wysokości.
+ if(pitchedRoof&&lod<2){
+  const darkRoof=roofColor.darken(.28, new Cesium.Color());
+  if(roofShape!=='pyramidal'){
+   const ridgeA=point(ridgeStart,cm,roofZ+ridgeHeight),ridgeB=point(ridgeEnd,cm,roofZ+ridgeHeight);
+   add({polyline:{positions:[ridgeA,ridgeB],width:lod===0?4:2,material:darkRoof}});
+  }
+  if(lod===0&&['gabled','half-hipped','saltbox','hipped'].includes(roofShape)){
+   const eaves=[];
+   for(let i=0;i<coords.length;i++)eaves.push(world(coords[i].x,coords[i].y,roofZ+.04));
+   if(eaves.length>=3)eaves.push(eaves[0]);
+   add({polyline:{positions:eaves,width:2,material:darkRoof}});
+  }
+ }
  // Parapet at roof edge; separate segments follow the actual footprint.
  if(!pitchedRoof)for(let i=0;i<coords.length;i++){
   const a=coords[i],b=coords[(i+1)%coords.length],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<3)continue;
