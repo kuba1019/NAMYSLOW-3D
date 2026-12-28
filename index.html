@@ -171,11 +171,27 @@ function addFacadeDetails(coords,height,batch,tags={}){
  const floors=Math.min(8,Math.max(1,Math.floor(height/2.9)));
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:material']||'').toLowerCase();
- const facade=material.includes('brick')?'#a8755f':material.includes('stone')?'#b7b0a2':material.includes('wood')?'#987b5c':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':type==='apartments'?'#c4b8a8':'#c9c0b1';
+ const rawFacade=tags['building:colour']||tags['building:colour:colour'],facade=rawFacade|| (material.includes('brick')?'#a8755f':material.includes('stone')?'#b7b0a2':material.includes('wood')?'#987b5c':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':type==='apartments'?'#c4b8a8':'#c9c0b1');
  const trim=type==='industrial'?'#777d7e':'#e0d7c7';
  const glass=type==='retail'?'#385b69':'#486b7a';
  const roofZ=height+.06,roof=coords.map(p=>world(p.x,p.y,roofZ));
- add({polygon:{hierarchy:roof,perPositionHeight:true,material:Cesium.Color.fromCssColorString(type==='industrial'?'#686d6e':'#77736c'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
+ const cssColor=(value,fallback)=>{try{return value&&Cesium.Color.fromCssColorString(String(value))||Cesium.Color.fromCssColorString(fallback)}catch(_){return Cesium.Color.fromCssColorString(fallback)}};
+ const roofColor=cssColor(tags['roof:colour'],type==='industrial'?'#686d6e':tags['roof:material']==='tiles'?'#874f3e':'#77736c');
+ add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
+ // Rzeczywiste metadane OSM określają kształt i kolor dachu; dach dwuspadowy modelujemy jako dwie pochyłe połacie.
+ const roofShape=String(tags['roof:shape']||'').toLowerCase();
+ if(['gabled','half-hipped','saltbox'].includes(roofShape)&&coords.length>=4){
+  let edgeA=coords[0],edgeB=coords[1],longest=0;
+  for(let i=0;i<coords.length;i++){const a=coords[i],b=coords[(i+1)%coords.length],d=Math.hypot(b.x-a.x,b.y-a.y);if(d>longest){longest=d;edgeA=a;edgeB=b;}}
+  const ux=(edgeB.x-edgeA.x)/(longest||1),uy=(edgeB.y-edgeA.y)/(longest||1),vx=-uy,vy=ux;
+  const along=coords.map(p=>p.x*ux+p.y*uy),across=coords.map(p=>p.x*vx+p.y*vy);
+  const amin=Math.min(...along),amax=Math.max(...along),cmin=Math.min(...across),cmax=Math.max(...across),cm=(cmin+cmax)/2;
+  const point=(a,c,z)=>world(ux*a+vx*c,uy*a+vy*c,z);
+  const ridgeHeight=Math.min(5,Math.max(.8,parseFloat(tags['roof:height'])||2.2));
+  const e1=point(amin,cmin,roofZ),e2=point(amax,cmin,roofZ),e3=point(amax,cmax,roofZ),e4=point(amin,cmax,roofZ);
+  const r1=point(amin,cm,roofZ+ridgeHeight),r2=point(amax,cm,roofZ+ridgeHeight);
+  for(const positions of [[e1,e2,r2,r1],[r1,r2,e3,e4]])add({polygon:{hierarchy:positions,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638')}});
+ }
  // Parapet at roof edge; separate segments follow the actual footprint.
  for(let i=0;i<coords.length-1;i++){
   const a=coords[i],b=coords[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<3)continue;
