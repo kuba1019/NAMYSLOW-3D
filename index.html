@@ -841,6 +841,29 @@ function addStreetObject(p,type,batch,roads=driveRoads){
    const lenses=[['#ed3434',4.28],['#f5c542',3.91],['#35bd67',3.54]];
    for(const [color,z] of lenses)add({position:world(x,y-.19,z),ellipsoid:{radii:new Cesium.Cartesian3(.105,.07,.105),material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#111315')}});
   }
+  // Linia zatrzymania przy sygnalizacji dopasowana do najbliższego odcinka jezdni.
+  if(Array.isArray(roads)&&roads.length){
+   let nearest=null,nearestDistance=Infinity;
+   const gx=Math.floor(x/ROAD_GRID_SIZE),gy=Math.floor(y/ROAD_GRID_SIZE),nearby=new Map();
+   for(let cx=gx-1;cx<=gx+1;cx++)for(let cy=gy-1;cy<=gy+1;cy++)
+    for(const seg of roadSpatialGrid.get(cx+':'+cy)||[])nearby.set(seg.id,seg);
+   const inspect=seg=>{
+    const {a,b,dx,dy,width}=seg,l2=dx*dx+dy*dy;if(l2<.01)return;
+    const t=Cesium.Math.clamp(((x-a.x)*dx+(y-a.y)*dy)/l2,0,1),px=a.x+t*dx,py=a.y+t*dy,d=Math.hypot(x-px,y-py);
+    if(d<nearestDistance){nearestDistance=d;nearest={px,py,dx,dy,width};}
+   };
+   if(nearby.size)for(const seg of nearby.values())inspect(seg);
+   else for(const road of roads)for(let i=1;i<road.coords.length;i++){
+    const a=road.coords[i-1],b=road.coords[i];inspect({a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width});
+   }
+   if(nearest&&nearestDistance<Math.max(8,nearest.width*1.8)){
+    const len=Math.hypot(nearest.dx,nearest.dy)||1,nx=-nearest.dy/len,ny=nearest.dx/len;
+    const cx=nearest.px+nearest.dx/len*.65,cy=nearest.py+nearest.dy/len*.65,half=Math.min(nearest.width*.46,4.2);
+    const stopBar=new Cesium.PolylineCollection();
+    stopBar.add({positions:[world(cx-nx*half,cy-ny*half,.258),world(cx+nx*half,cy+ny*half,.258)],width:.24,material:Cesium.Color.fromCssColorString('#f5f1e7')});
+    viewer.scene.primitives.add(stopBar);batch.push(stopBar);
+   }
+  }
   return;
  }
  add({polyline:{positions:[world(x,y,base),world(x,y,2.65)],width:.12,material:Cesium.Color.fromCssColorString('#45494c')}});
