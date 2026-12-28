@@ -850,6 +850,17 @@ $('searchBtn').onclick=()=>{const q=$('streetSearch').value.trim().toLocaleLower
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();touch[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>touch[k]=false))});
 addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+// Pokazuj błędy JavaScript w panelu statusu zamiast pozostawiać użytkownika bez informacji.
+addEventListener('error',event=>{
+ console.error('Błąd JavaScript:',event.error||event.message);
+ if(status)status.textContent='Błąd JavaScript: '+(event.message||'nieznany błąd');
+});
+addEventListener('unhandledrejection',event=>{
+ const reason=event.reason;
+ const message=reason&&reason.message?reason.message:String(reason||'nieznany błąd asynchroniczny');
+ console.error('Nieobsłużony błąd asynchroniczny:',reason);
+ if(status)status.textContent='Błąd operacji: '+message;
+});
 function showBootError(message){
  status.textContent=message;
  $('loading').innerHTML='<div class="loadbox"><b>Nie można uruchomić Namysłowa 3D</b><p style="font-size:13px;color:#b9c9d4;margin:12px 0">'+message+'</p><button onclick="location.reload()">SPRÓBUJ PONOWNIE</button></div>';
