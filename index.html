@@ -168,16 +168,32 @@ function addTree(p,tags,batch){
 }
 function addFacadeDetails(coords,height,batch){
  const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
- const floors=Math.min(5,Math.max(1,Math.floor(height/2.9)));
+ const floors=Math.min(8,Math.max(1,Math.floor(height/2.9)));
+ const add=o=>batch.push(viewer.entities.add(o));
+ // Płaski dach z obrysem, dopasowany do rzeczywistego obrysu OSM.
+ const roof=coords.map(p=>world(p.x,p.y,height+.035));
+ add({polygon:{hierarchy:roof,perPositionHeight:true,material:Cesium.Color.fromCssColorString('#77736c').withAlpha(.98),outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
  for(let i=0;i<coords.length-1;i++){
   const a=coords[i],b=coords[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<5)continue;
   const nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
   const sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1;
-  const heading=Math.atan2(dx,dy),count=Math.min(3,Math.max(1,Math.floor(len/3.2)));
+  const heading=Math.atan2(dx,dy),count=Math.min(7,Math.max(1,Math.floor(len/2.7)));
+  // Obramowania okien, szyby, parapety i podziały pionowe.
   for(let f=0;f<floors;f++)for(let w=0;w<count;w++){
-   const t=(w+1)/(count+1),x=a.x+dx*t+nx*sign*.07,y=a.y+dy*t+ny*sign*.07,z=f*2.9+1.55,pos=world(x,y,z);
-   batch.push(viewer.entities.add({position:pos,orientation:Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(.82,.09,1.05),material:Cesium.Color.fromCssColorString('#496574').withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c9b8')}}));
+   const t=(w+1)/(count+1),x=a.x+dx*t+nx*sign*.105,y=a.y+dy*t+ny*sign*.105,z=f*2.9+1.55;
+   const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
+   add({position:pos,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.02,.13,1.28),material:Cesium.Color.fromCssColorString('#d0c8b7'),outline:false}});
+   const glass=world(x,y+ny*sign*.075,z+.025);
+   add({position:glass,orientation:q,box:{dimensions:new Cesium.Cartesian3(.79,.055,1.02),material:Cesium.Color.fromCssColorString('#456b7d').withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
+   const sill=world(x,y+ny*sign*.11,z-.61);
+   add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.12,.16,.12),material:Cesium.Color.fromCssColorString('#b8b0a2')}});
+  }
+  // Pionowe narożne pasy elewacji.
+  for(const t of [0.035,.965]){
+   const x=a.x+dx*t+nx*sign*.055,y=a.y+dy*t+ny*sign*.055;
+   const p=world(x,y,height/2);
+   add({position:p,orientation:Cesium.Transforms.headingPitchRollQuaternion(p,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(.16,.12,height),material:Cesium.Color.fromCssColorString('#a69f93').withAlpha(.9)}});
   }
  }
 }
