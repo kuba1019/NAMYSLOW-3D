@@ -310,7 +310,9 @@ function addFacadeDetails(coords,height,batch,tags={}){
  const glass=type==='retail'?'#385b69':'#486b7a';
  const roofZ=height+.06,roof=coords.map(p=>world(p.x,p.y,roofZ));
  const cssColor=(value,fallback)=>{try{return value&&Cesium.Color.fromCssColorString(String(value))||Cesium.Color.fromCssColorString(fallback)}catch(_){return Cesium.Color.fromCssColorString(fallback)}};
- const roofColor=cssColor(tags['roof:colour'],type==='industrial'?'#686d6e':tags['roof:material']==='tiles'?'#874f3e':'#77736c');
+ const roofMaterial=String(tags['roof:material']||'').toLowerCase();
+ const roofFallback=roofMaterial.includes('metal')?'#69777b':roofMaterial.includes('concrete')?'#858783':roofMaterial.includes('thatch')?'#a18a55':roofMaterial.includes('slate')?'#555c64':roofMaterial.includes('tiles')?'#874f3e':type==='industrial'?'#686d6e':'#77736c';
+ const roofColor=cssColor(tags['roof:colour'],roofFallback);
  // Dachy spadziste dostają osobne połacie; nie rysujemy pod nimi płaskiej pokrywy.
  const roofShape=String(tags['roof:shape']||'').toLowerCase();
  const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal'].includes(roofShape)&&coords.length>=4;
@@ -383,9 +385,10 @@ function addFacadeDetails(coords,height,batch,tags={}){
   for(let f=0;f<floors;f++)for(let w=0;w<count;w++){
    const u=(w+1)/(count+1),x=a.x+dx*u+nx*sign*.105,y=a.y+dy*u+ny*sign*.105,z=f*2.9+1.55;
    const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
-   add({position:pos,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.02,.13,1.28),material:Cesium.Color.fromCssColorString(facade),outline:false}});
+   const retail=type==='retail',windowWidth=retail?1.38:1.02,windowHeight=retail?1.72:1.28,glassWidth=retail?1.22:.79,glassHeight=retail?1.48:1.02;
+   add({position:pos,orientation:q,box:{dimensions:new Cesium.Cartesian3(windowWidth,.13,windowHeight),material:Cesium.Color.fromCssColorString(facade),outline:false}});
    const glassPos=world(x,y+ny*sign*.075,z+.025);
-   add({position:glassPos,orientation:q,box:{dimensions:new Cesium.Cartesian3(.79,.055,1.02),material:Cesium.Color.fromCssColorString(glass).withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
+   add({position:glassPos,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth,.055,glassHeight),material:Cesium.Color.fromCssColorString(glass).withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
    const sill=world(x,y+ny*sign*.11,z-.61);
    add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.12,.16,.12),material:Cesium.Color.fromCssColorString(trim)}});
    // Balkony na wybranych kondygnacjach budynków mieszkalnych.
