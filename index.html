@@ -196,7 +196,12 @@ async function loadOSM(){
   const t=el.tags||{};
   if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else if(['traffic_signals','street_lamp','stop','give_way'].includes(t.highway))streetObjects.push({point:p,type:t.highway,tags:t});continue}
   if(!el.geometry||el.geometry.length<2)continue;
-  const coords=el.geometry.map(p=>projectLocal(p.lat,p.lon));
+  const coords=[];
+  // Także początkowy import OSM przelicza długie ulice etapami.
+  for(let pointIndex=0;pointIndex<el.geometry.length;pointIndex++){
+   const point=el.geometry[pointIndex];coords.push(projectLocal(point.lat,point.lon));
+   if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
+  }
   if(t.natural==='tree_row'&&coords.length>1){
    for(let j=1;j<coords.length;j++){
     const a=coords[j-1],b=coords[j],len=Math.hypot(b.x-a.x,b.y-a.y),count=Math.min(35,Math.floor(len/7));
@@ -236,7 +241,11 @@ async function loadOSM(){
   }else if(t.highway){
    const width=roadWidth(t.highway,t),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
    if(!walkway)roads.push({coords,width,type:t.highway});
-   const roadPositions=coords.map(p=>world(p.x,p.y,.16));
+   const roadPositions=[];
+   for(let pointIndex=0;pointIndex<coords.length;pointIndex++){
+    const point=coords[pointIndex];roadPositions.push(world(point.x,point.y,.16));
+    if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
+   }
    batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:t.name||'',type:t.highway}}));
    if(!walkway&&coords.length>1&&osmRoads<=150){
     const sidewalkWidth=['primary','secondary','tertiary'].includes(t.highway)?1.9:(['service','track','living_street'].includes(t.highway)?1.25:1.65);
@@ -255,6 +264,7 @@ async function loadOSM(){
       right.push(world(coords[j].x-nx*sidewalkOffset,coords[j].y-ny*sidewalkOffset,.195));
       rightEdge.push(world(coords[j].x-nx*(width/2+sidewalkWidth+.12),coords[j].y-ny*(width/2+sidewalkWidth+.12),.225));
      }
+     if(j>0&&j%250===0)await new Promise(resolve=>setTimeout(resolve,0));
     }
     const pavement=Cesium.Color.fromCssColorString('#aaa69b').withAlpha(.96);
     for(const side of [left,right])if(side.length>1)batch.push(viewer.entities.add({corridor:{positions:side,width:sidewalkWidth,height:.195,material:pavement,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.55),cornerType:Cesium.CornerType.MITERED}}));
