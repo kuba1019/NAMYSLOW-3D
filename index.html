@@ -596,7 +596,10 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   // Osie dachu wyznaczamy z najdłuższej krawędzi, ale połacie budujemy na prawdziwym obrysie OSM.
   let edgeA=coords[0],edgeB=coords[1],longest=0;
   for(let i=0;i<coords.length;i++){const a=coords[i],b=coords[(i+1)%coords.length],d=Math.hypot(b.x-a.x,b.y-a.y);if(d>longest){longest=d;edgeA=a;edgeB=b;}}
-  const ux=(edgeB.x-edgeA.x)/(longest||1),uy=(edgeB.y-edgeA.y)/(longest||1),vx=-uy,vy=ux;
+  let ux=(edgeB.x-edgeA.x)/(longest||1),uy=(edgeB.y-edgeA.y)/(longest||1),vx=-uy,vy=ux;
+  // roof:orientation=across obraca kalenicę względem dłuższej osi obrysu.
+  const roofOrientation=String(tags['roof:orientation']||'').toLowerCase();
+  if(roofOrientation==='across'){const oldUx=ux;ux=vx;vx=-oldUx;const oldUy=uy;uy=vy;vy=-oldUy;}
   const along=coords.map(p=>p.x*ux+p.y*uy),across=coords.map(p=>p.x*vx+p.y*vy);
   const amin=Math.min(...along),amax=Math.max(...along),cmin=Math.min(...across),cmax=Math.max(...across),cm=(cmin+cmax)/2;
   const point=(a,c,z)=>world(ux*a+vx*c,uy*a+vy*c,z);
