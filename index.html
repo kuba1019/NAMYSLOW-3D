@@ -888,8 +888,6 @@ function addLaneDashes(coords,batch,tags={},roadW=5){
 function addCrossing(point,roads,batch){
  let best=null,bestDist=Infinity;
  const gx=Math.floor(point.x/ROAD_GRID_SIZE),gy=Math.floor(point.y/ROAD_GRID_SIZE),nearby=new Map();
- // Przejście zwykle leży tuż przy jezdni. Indeks 250 m ogranicza wyszukiwanie
- // do lokalnych segmentów zamiast skanować wszystkie drogi w całym mieście.
  for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)
   for(const seg of roadSpatialGrid.get(x+':'+y)||[])nearby.set(seg.id,seg);
  const visit=seg=>{
@@ -899,29 +897,26 @@ function addCrossing(point,roads,batch){
   if(dist<bestDist){bestDist=dist;best={x,y,dx,dy,width};}
  };
  if(nearby.size){for(const seg of nearby.values())visit(seg);}
- else{
-  // Awaryjnie zachowaj pełne wyszukiwanie, jeśli punkt nie ma wpisów w indeksie.
-  for(const road of roads)for(let i=1;i<road.coords.length;i++){
-   const a=road.coords[i-1],b=road.coords[i];
-   visit({a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width});
-  }
+ else for(const road of roads)for(let i=1;i<road.coords.length;i++){
+  const a=road.coords[i-1],b=road.coords[i];visit({a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width});
  }
  if(!best||bestDist>Math.max(4.5,best.width*1.15))return;
  const len=Math.hypot(best.dx,best.dy)||1,tx=best.dx/len,ty=best.dy/len,nx=-ty,ny=tx,span=Math.max(2.8,best.width-.38);
- // Siedem równych pasów zebry, poprowadzonych poprzecznie do osi jezdni.
+ // Jedna kolekcja GPU na całe przejście zamiast osobnych encji dla każdego pasa.
+ const stripes=new Cesium.PolylineCollection();
+ const white=Cesium.Color.fromCssColorString('#f5f2e8'),edgeMat=Cesium.Color.fromCssColorString('#d8d2c4').withAlpha(.8);
  const stripeCount=7,stripeSpacing=.68,stripeWidth=.43;
  for(let k=0;k<stripeCount;k++){
   const along=(k-(stripeCount-1)/2)*stripeSpacing,ox=tx*along,oy=ty*along;
   const p1=world(best.x+ox+nx*span/2,best.y+oy+ny*span/2,.255);
   const p2=world(best.x+ox-nx*span/2,best.y+oy-ny*span/2,.255);
-  batch.push(viewer.entities.add({corridor:{positions:[p1,p2],width:stripeWidth,height:.255,material:Cesium.Color.fromCssColorString('#f5f2e8'),outline:false}}));
+  stripes.add({positions:[p1,p2],width:stripeWidth,material:white});
  }
- // Delikatne linie krawędziowe przejścia poprawiają czytelność z perspektywy kierowcy.
- const edgeMat=Cesium.Color.fromCssColorString('#d8d2c4').withAlpha(.8);
  for(const side of [-1,1]){
-  const offset=side*(span/2+.18),a=world(best.x+nx*offset- tx*.12,best.y+ny*offset-ty*.12,.248),b=world(best.x+nx*offset+tx*.12,best.y+ny*offset+ty*.12,.248);
-  batch.push(viewer.entities.add({polyline:{positions:[a,b],width:.09,material:edgeMat,clampToGround:false}}));
+  const offset=side*(span/2+.18),a=world(best.x+nx*offset-tx*.12,best.y+ny*offset-ty*.12,.248),b=world(best.x+nx*offset+tx*.12,best.y+ny*offset+ty*.12,.248);
+  stripes.add({positions:[a,b],width:.09,material:edgeMat});
  }
+ viewer.scene.primitives.add(stripes);batch.push(stripes);
 }
 function buildingColor(t){
  const material=String(t['building:material']||'').toLowerCase(),type=String(t.building||'').toLowerCase();
