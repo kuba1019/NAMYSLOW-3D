@@ -360,7 +360,7 @@ function toggleOrtho(){
 function toggleMeshCoverage(){
  meshOn=!meshOn;
  $('mesh').textContent=meshOn?'MESH: WŁ.':'MESH: ZASIĘG';
- status.textContent=meshOn?'Indeks MESH: kliknij „WYBIERZ ARKUSZ”, aby sprawdzić dane w oficjalnym API Geoportalu.':'Sprawdzanie indeksu MESH wyłączone.';
+ status.textContent=meshOn?'Indeks MESH to osobna warstwa danych. Brak arkuszy MESH nie blokuje modeli budynków LoD1/LoD2. Kliknij „WYBIERZ ARKUSZ”, aby sprawdzić zasięg.':'Sprawdzanie indeksu MESH wyłączone.';
  toast(meshOn?'Włączono sprawdzanie indeksu MESH':'Wyłączono sprawdzanie indeksu MESH');
 }
 function getPickedGeoPoint(screenPosition){
@@ -392,7 +392,7 @@ function toggleMeshPick(){
  meshPickMode=!meshPickMode;
  $('meshPick').textContent=meshPickMode?'KLIKNIJ MIEJSCE…':'WYBIERZ ARKUSZ';
  $('meshResult').style.display='none';
- status.textContent=meshPickMode?'Dotknij Namysłowa lub interesującego obszaru. Zapytanie korzysta z oficjalnego OGC API Features GUGiK.':'Tryb sprawdzania arkusza wyłączony.';
+ status.textContent=meshPickMode?'Dotknij obszaru, aby sprawdzić zasięg MESH. To diagnostyka osobnego zbioru — nie sprawdza modeli budynków LoD1/LoD2.':'Tryb sprawdzania arkusza wyłączony.';
  if(!meshPickHandler){
   meshPickHandler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   meshPickHandler.setInputAction(async movement=>{
@@ -425,7 +425,7 @@ function toggleMeshPick(){
     title.textContent='Indeks MESH GUGiK — '+(collection.title||collection.id);
     result.appendChild(title);
     if(!features.length){
-     const note=document.createElement('div');note.style.marginTop='8px';note.textContent='API odpowiedziało poprawnie, ale nie zwróciło arkuszy w obszarze tego punktu. To może oznaczać brak pokrycia MESH w tym miejscu.';result.appendChild(note);
+     const note=document.createElement('div');note.style.marginTop='8px';note.textContent='API MESH działa, ale nie zwróciło arkuszy dla tego punktu. Oznacza to brak potwierdzonego pokrycia siatką MESH w tym miejscu — nie oznacza braku modeli budynków LoD1/LoD2 ani danych LiDAR. Sprawdzanie MESH jest niezależne od przycisku GEOMETRIA GUGiK.';result.appendChild(note);
     }else{
      for(const feature of features){
       const card=document.createElement('div');card.style.cssText='margin-top:8px;padding-top:7px;border-top:1px solid #ffffff30';
@@ -444,7 +444,7 @@ function toggleMeshPick(){
      }
     }
     result.style.display='block';
-    status.textContent=features.length?'API GUGiK potwierdziło arkusze w tym obszarze ('+features.length+').':'API GUGiK działa; w tym obszarze nie znaleziono arkuszy.';
+    status.textContent=features.length?'API GUGiK potwierdziło arkusze w tym obszarze ('+features.length+').':'Indeks MESH GUGiK działa; dla tego punktu nie znaleziono arkuszy MESH. Modele budynków LoD1/LoD2 sprawdzaj osobno przez GEOMETRIA GUGiK.';
    }catch(e){
     console.error(e);
     status.textContent='Nie udało się potwierdzić MESH: '+(e&&e.message?e.message:'błąd połączenia')+'.';
