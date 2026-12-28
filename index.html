@@ -163,20 +163,27 @@ async function loadOSM(){
    const roadPositions=coords.map(p=>world(p.x,p.y,.16));
    batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.ROUNDED},properties:{street:t.name||'',type:t.highway}}));
    if(!walkway&&coords.length>1&&osmRoads<=150){
-    const left=[],right=[],leftEdge=[],rightEdge=[];
     const sidewalkWidth=['primary','secondary','tertiary'].includes(t.highway)?1.9:(['service','track','living_street'].includes(t.highway)?1.25:1.65);
+    const sidewalkTag=String(t.sidewalk||'').toLowerCase();
+    const sidewalkLeft=sidewalkTag==='both'||sidewalkTag==='left'||(!sidewalkTag&&t['sidewalk:left']!=='no');
+    const sidewalkRight=sidewalkTag==='both'||sidewalkTag==='right'||(!sidewalkTag&&t['sidewalk:right']!=='no');
     const sidewalkOffset=width/2+sidewalkWidth/2+.12;
+    const left=[],right=[],leftEdge=[],rightEdge=[];
     for(let j=0;j<coords.length;j++){
      const prev=coords[Math.max(0,j-1)],next=coords[Math.min(coords.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
-     left.push(world(coords[j].x+nx*sidewalkOffset,coords[j].y+ny*sidewalkOffset,.195));
-     right.push(world(coords[j].x-nx*sidewalkOffset,coords[j].y-ny*sidewalkOffset,.195));
-     leftEdge.push(world(coords[j].x+nx*(width/2+sidewalkWidth+.12),coords[j].y+ny*(width/2+sidewalkWidth+.12),.225));
-     rightEdge.push(world(coords[j].x-nx*(width/2+sidewalkWidth+.12),coords[j].y-ny*(width/2+sidewalkWidth+.12),.225));
+     if(sidewalkLeft){
+      left.push(world(coords[j].x+nx*sidewalkOffset,coords[j].y+ny*sidewalkOffset,.195));
+      leftEdge.push(world(coords[j].x+nx*(width/2+sidewalkWidth+.12),coords[j].y+ny*(width/2+sidewalkWidth+.12),.225));
+     }
+     if(sidewalkRight){
+      right.push(world(coords[j].x-nx*sidewalkOffset,coords[j].y-ny*sidewalkOffset,.195));
+      rightEdge.push(world(coords[j].x-nx*(width/2+sidewalkWidth+.12),coords[j].y-ny*(width/2+sidewalkWidth+.12),.225));
+     }
     }
     const pavement=Cesium.Color.fromCssColorString('#aaa69b').withAlpha(.96);
-    for(const side of [left,right])batch.push(viewer.entities.add({corridor:{positions:side,width:sidewalkWidth,height:.195,material:pavement,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.55),cornerType:Cesium.CornerType.ROUNDED}}));
+    for(const side of [left,right])if(side.length>1)batch.push(viewer.entities.add({corridor:{positions:side,width:sidewalkWidth,height:.195,material:pavement,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.55),cornerType:Cesium.CornerType.ROUNDED}}));
     const curbMaterial=Cesium.Color.fromCssColorString('#d0c9b9').withAlpha(.95);
-    for(const edge of [leftEdge,rightEdge])batch.push(viewer.entities.add({polyline:{positions:edge,width:1.35,material:curbMaterial,clampToGround:false}}));
+    for(const edge of [leftEdge,rightEdge])if(edge.length>1)batch.push(viewer.entities.add({polyline:{positions:edge,width:1.35,material:curbMaterial,clampToGround:false}}));
    }
    if(walkway)batch.push(viewer.entities.add({polyline:{positions:roadPositions,width:2,material:Cesium.Color.fromCssColorString('#c7c1b4'),clampToGround:false}}));
    if(['motorway','trunk','primary','secondary','tertiary'].includes(t.highway)&&coords.length>1&&osmRoads<110)addLaneDashes(coords,batch,t,width);
