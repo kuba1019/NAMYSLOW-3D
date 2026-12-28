@@ -96,7 +96,7 @@ async function loadOSM(){
  const q='[out:json][timeout:25];(way["highway"]('+BBOX+');way["building"]('+BBOX+');way["leisure"~"park|garden|playground"]('+BBOX+');way["landuse"~"grass|forest|recreation_ground"]('+BBOX+');way["natural"="tree_row"]('+BBOX+');node["natural"="tree"]('+BBOX+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+BBOX+'););out geom;';
  let data=null;
  for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-  try{const r=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'}});if(r.ok){data=await r.json();break}}catch(e){}
+  try{const r=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(28000)});if(r.ok){data=await r.json();break}}catch(e){}
  }
  if(!data){status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
  const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[];
@@ -144,6 +144,8 @@ async function loadOSM(){
  for(const tree of trees.slice(0,300))addTree(tree.point,tree.tags,batch);
  for(const p of crossings.slice(0,100))addCrossing(p,roads,batch);
  for(const item of streetObjects.slice(0,180))addStreetObject(item.point,item.type,batch);
+ // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
+ if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingEntities.forEach(entity=>{entity.show=false;});
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
  toast('Załadowano dane miasta');
 }
@@ -536,7 +538,14 @@ function toggleLidarPick(){
 let gugikBuildingPrimitive=null,gugikLoading=false,osmBuildingEntities=[];
 async function loadGugikBuildingGeometry(){
  if(gugikLoading)return;
- if(gugikBuildingPrimitive){gugikBuildingPrimitive.show=!gugikBuildingPrimitive.show;$('gugikLoad').textContent=gugikBuildingPrimitive.show?'GEOMETRIA: WŁ.':'GEOMETRIA GUGiK';toast(gugikBuildingPrimitive.show?'Włączono geometrię GUGiK':'Ukryto geometrię GUGiK');return;}
+ if(gugikBuildingPrimitive){
+  gugikBuildingPrimitive.show=!gugikBuildingPrimitive.show;
+  // Przełączaj razem z GUGiK uproszczone budynki OSM, aby po ukryciu modeli nie zostawały puste miejsca.
+  osmBuildingEntities.forEach(entity=>{entity.show=!gugikBuildingPrimitive.show;});
+  $('gugikLoad').textContent=gugikBuildingPrimitive.show?'GEOMETRIA: WŁ.':'GEOMETRIA GUGiK';
+  toast(gugikBuildingPrimitive.show?'Włączono geometrię GUGiK':'Przywrócono budynki OSM');
+  return;
+ }
  if(!window.JSZip){toast('Nie załadowała się biblioteka ZIP');return;}
  gugikLoading=true;$('gugikLoad').textContent='SZUKANIE MODELI…';
  const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
@@ -755,7 +764,14 @@ async function loadGugikBuildingGeometry(){
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
   status.textContent='Wczytano CityGML '+modelLevel+': '+buildings+' budynków, '+faces+' powierzchni. Pominięte pliki XML: '+skipped+'.';
   toast('Załadowano modele budynków GUGiK');
- }catch(e){console.error(e);status.textContent='Nie udało się wczytać geometrii GUGiK: '+(e.message||'błąd');$('gugikLoad').textContent='GEOMETRIA GUGiK';}
+ }catch(e){
+  console.error(e);
+  // Nie pozostawiaj niegotowej lub uszkodzonej prymitywy po nieudanym imporcie.
+  if(gugikBuildingPrimitive){try{viewer.scene.primitives.remove(gugikBuildingPrimitive);}catch(_){}gugikBuildingPrimitive=null;}
+  osmBuildingEntities.forEach(entity=>{entity.show=true;});
+  status.textContent='Nie udało się wczytać geometrii GUGiK: '+(e.message||'błąd');
+  $('gugikLoad').textContent='GEOMETRIA GUGiK';
+ }
  finally{gugikLoading=false;}
 }
 function toggleBuildingPick(){
