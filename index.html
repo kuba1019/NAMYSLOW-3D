@@ -138,15 +138,22 @@ async function loadOSM(){
   }
   if(t.leisure||t.landuse){if(coords.length>=3&&greenAreas.length<55)greenAreas.push({coords,kind:t.leisure||t.landuse});continue;}
   if(t.building){
-   if(coords.length<3)continue;
+   // Normalizacja pierścienia: usuń powtórzony punkt zamykający i kolejne niemal identyczne wierzchołki.
+   const buildingCoords=[];
+   for(const point of coords){const prev=buildingCoords[buildingCoords.length-1];if(!prev||Math.hypot(point.x-prev.x,point.y-prev.y)>.05)buildingCoords.push(point);}
+   if(buildingCoords.length>3&&Math.hypot(buildingCoords[0].x-buildingCoords[buildingCoords.length-1].x,buildingCoords[0].y-buildingCoords[buildingCoords.length-1].y)<=.05)buildingCoords.pop();
+   if(buildingCoords.length<3)continue;
+   let twiceArea=0;for(let k=0;k<buildingCoords.length;k++){const p=buildingCoords[k],q=buildingCoords[(k+1)%buildingCoords.length];twiceArea+=p.x*q.y-q.x*p.y;}
+   if(!Number.isFinite(twiceArea)||Math.abs(twiceArea)<.5)continue;
+   const buildingRing=buildingCoords;
    let height=parseFloat(t.height);if(!Number.isFinite(height))height=(parseFloat(t['building:levels'])||2.5)*2.9;
    height=Cesium.Math.clamp(height,3,100);
-   const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
+   const center=buildingRing.reduce((a,p)=>({x:a.x+p.x/buildingRing.length,y:a.y+p.y/buildingRing.length}),{x:0,y:0});
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    // Szczegółowe elewacje tylko dla ograniczonej liczby budynków, aby zachować płynność na telefonach.
-   if(osmBuildings<65)addFacadeDetails(coords,height,batch,t);
+   if(osmBuildings<65)addFacadeDetails(buildingRing,height,batch,t);
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
-   const hierarchy=coords.map(p=>world(p.x,p.y,0));
+   const hierarchy=buildingRing.map(p=>world(p.x,p.y,0));
    const polygonGeometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({
     polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:0,extrudedHeight:height,
     vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT
@@ -160,17 +167,17 @@ async function loadOSM(){
   }else if(t.highway){
    const width=roadWidth(t.highway,t),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
    if(!walkway)roads.push({coords,width,type:t.highway});
-   const roadPositions=coords.map(p=>world(p.x,p.y,.16));
+   const roadPositions=buildingRing.map(p=>world(p.x,p.y,.16));
    batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:t.name||'',type:t.highway}}));
-   if(!walkway&&coords.length>1&&osmRoads<=150){
+   if(!walkway&&buildingRing.length>1&&osmRoads<=150){
     const sidewalkWidth=['primary','secondary','tertiary'].includes(t.highway)?1.9:(['service','track','living_street'].includes(t.highway)?1.25:1.65);
     const sidewalkTag=String(t.sidewalk||'').toLowerCase();
     const sidewalkLeft=sidewalkTag==='both'||sidewalkTag==='left'||(!sidewalkTag&&t['sidewalk:left']!=='no');
     const sidewalkRight=sidewalkTag==='both'||sidewalkTag==='right'||(!sidewalkTag&&t['sidewalk:right']!=='no');
     const sidewalkOffset=width/2+sidewalkWidth/2+.12;
     const left=[],right=[],leftEdge=[],rightEdge=[];
-    for(let j=0;j<coords.length;j++){
-     const prev=coords[Math.max(0,j-1)],next=coords[Math.min(coords.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+    for(let j=0;j<buildingRing.length;j++){
+     const prev=coords[Math.max(0,j-1)],next=coords[Math.min(buildingRing.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
      if(sidewalkLeft){
       left.push(world(coords[j].x+nx*sidewalkOffset,coords[j].y+ny*sidewalkOffset,.195));
       leftEdge.push(world(coords[j].x+nx*(width/2+sidewalkWidth+.12),coords[j].y+ny*(width/2+sidewalkWidth+.12),.225));
@@ -186,7 +193,7 @@ async function loadOSM(){
     for(const edge of [leftEdge,rightEdge])if(edge.length>1)batch.push(viewer.entities.add({polyline:{positions:edge,width:1.35,material:curbMaterial,clampToGround:false}}));
    }
    if(walkway)batch.push(viewer.entities.add({polyline:{positions:roadPositions,width:2,material:Cesium.Color.fromCssColorString('#c7c1b4'),clampToGround:false}}));
-   if(['motorway','trunk','primary','secondary','tertiary'].includes(t.highway)&&coords.length>1&&osmRoads<110)addLaneDashes(coords,batch,t,width);
+   if(['motorway','trunk','primary','secondary','tertiary'].includes(t.highway)&&buildingRing.length>1&&osmRoads<110)addLaneDashes(coords,batch,t,width);
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
  }
@@ -362,7 +369,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
  }
  // Parapet at roof edge; separate segments follow the actual footprint.
  if(!pitchedRoof)for(let i=0;i<coords.length;i++){
-  const a=coords[i],b=coords[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<3)continue;
+  const a=coords[i],b=coords[(i+1)%coords.length],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<3)continue;
   const heading=Math.atan2(dx,dy),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-dy/len,ny=dx/len;
   const sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1;
   const mid=world(mx+nx*sign*.04,my+ny*sign*.04,height+.34);
@@ -392,7 +399,7 @@ function addFacadeDetails(coords,height,batch,tags={}){
  }
  // Wejście i witryna na najdłuższej elewacji.
  let edge=null,maxLen=0;
- for(let i=0;i<coords.length;i++){const len=Math.hypot(coords[i+1].x-coords[i].x,coords[i+1].y-coords[i].y);if(len>maxLen){maxLen=len;edge=[coords[i],coords[i+1]];}}
+ for(let i=0;i<coords.length;i++){const next=coords[(i+1)%coords.length],len=Math.hypot(next.x-coords[i].x,next.y-coords[i].y);if(len>maxLen){maxLen=len;edge=[coords[i],coords[(i+1)%coords.length]];}}
  if(edge&&maxLen>5){
   const [a,b]=edge,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1,heading=Math.atan2(dx,dy);
   const door=world(mx+nx*sign*.13,my+ny*sign*.13,1.05),q=Cesium.Transforms.headingPitchRollQuaternion(door,new Cesium.HeadingPitchRoll(heading,0,0));
