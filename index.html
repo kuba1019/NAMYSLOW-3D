@@ -339,16 +339,21 @@ function toggleNmptPick(){
     const bbox=[xy[0]-350,xy[1]-350,xy[0]+350,xy[1]+350].join(',');
     const found=[];
     for(const layer of layers.slice(0,4)){
-     const p=new URLSearchParams({SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetFeatureInfo',LAYERS:layer.name,QUERY_LAYERS:layer.name,STYLES:'',SRS:'EPSG:2180',BBOX:bbox,WIDTH:'256',HEIGHT:'256',X:'128',Y:'128',INFO_FORMAT:'text/plain',FEATURE_COUNT:'10'});
-     const res=await fetch(base+'?'+p.toString());
-     if(res.ok){const body=(await res.text()).trim();if(body&&!/no feature|no result|brak obiekt|exception/i.test(body))found.push({title:layer.title||layer.name,body});}
+     const probes=[];
+     for(const px of [32,96,160,224])for(const py of [32,96,160,224]){
+      const p=new URLSearchParams({SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetFeatureInfo',LAYERS:layer.name,QUERY_LAYERS:layer.name,STYLES:'',SRS:'EPSG:2180',BBOX:bbox,WIDTH:'256',HEIGHT:'256',X:String(px),Y:String(py),INFO_FORMAT:'text/plain',FEATURE_COUNT:'10'});
+      probes.push(fetch(base+'?'+p.toString()).then(async res=>res.ok?(await res.text()).trim():'').catch(()=>'')); 
+     }
+     const replies=await Promise.all(probes);
+     const unique=[...new Set(replies.filter(body=>body&&!/no feature|no result|brak obiekt|exception|\bno features\b/i.test(body)))];
+     unique.forEach(body=>found.push({title:layer.title||layer.name,body}));
     }
     const panel=$('meshResult');panel.innerHTML='';
     const h=document.createElement('b');h.textContent='GUGiK — skorowidz NMPT';panel.appendChild(h);
-    if(!found.length){const n=document.createElement('div');n.style.marginTop='8px';n.textContent='WMS działa, ale nie zwrócił arkusza dla klikniętego punktu. To nie wyklucza danych w sąsiednich arkuszach.';panel.appendChild(n);}
+    if(!found.length){const n=document.createElement('div');n.style.marginTop='8px';n.textContent='WMS odpowiedział, ale nie znalazł arkusza w siatce 4×4 próbek wokół kliknięcia. Sprawdź inny obszar miasta; wynik nie oznacza braku danych w całym Namysłowie.';panel.appendChild(n);}
     found.forEach(item=>{const box=document.createElement('div');box.style.cssText='margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere';box.textContent=item.title+'\n'+item.body.slice(0,2200);panel.appendChild(box);});
     panel.style.display='block';
-    status.textContent=found.length?'Otrzymano dane skorowidza NMPT.':'Nie znaleziono arkusza NMPT w tym punkcie.';
+    status.textContent=found.length?'Otrzymano dane skorowidza NMPT.':'Nie znaleziono arkusza NMPT w badanym obszarze 700 × 700 m.';
    }catch(e){console.error(e);status.textContent='Nie udało się odczytać skorowidza NMPT: '+(e.message||'błąd połączenia')+'.';}
   },Cesium.ScreenSpaceEventType.LEFT_CLICK);
  }
