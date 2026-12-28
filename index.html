@@ -290,7 +290,8 @@ function addTree(p,tags,batch){
 }
 function addFacadeDetails(coords,height,batch,tags={}){
  const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
- const floors=Math.min(10,Math.max(1,Math.floor(height/2.9)));
+ const taggedFloors=parseFloat(tags['building:levels']);
+ const floors=Math.min(10,Math.max(1,Number.isFinite(taggedFloors)&&taggedFloors>0?Math.round(taggedFloors):Math.floor(height/2.9)));
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:material']||'').toLowerCase();
  const rawFacade=tags['building:colour']||tags['building:colour:colour'],facade=rawFacade|| (material.includes('brick')?'#a8755f':material.includes('stone')?'#b7b0a2':material.includes('wood')?'#987b5c':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':type==='apartments'?'#c4b8a8':'#c9c0b1');
