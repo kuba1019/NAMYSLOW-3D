@@ -26,6 +26,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 (()=>{'use strict';
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
+let osmFacadeCandidates=[],facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
 const CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
@@ -103,6 +104,7 @@ function frame(now){
   heading+=steer*speed*.035*dt;carX+=Math.sin(heading)*speed*dt;carY+=Math.cos(heading)*speed*dt;
   constrainCarToRoad();carPos=world(carX,carY,.7);
   if(follow)updateDrivingCamera();
+  refreshFacadeDetails();
   if(now-lastSectorCull>450){updateBuildingSectorVisibility();lastSectorCull=now;}
   viewer.scene.requestRender();
  }
@@ -152,7 +154,7 @@ async function loadOSM(){
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    // Zbieraj kandydatów; wybór najbliższych fasad wykonaj po odczytaniu całego OSM.
    const facadeDistance=Math.hypot(center.x-carX,center.y-carY);
-   if(facadeDistance<420)facadeCandidates.push({ring:buildingRing,height,tags:t,distance:facadeDistance});
+   if(facadeDistance<2600)facadeCandidates.push({ring:buildingRing,height,tags:t,distance:facadeDistance});
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=buildingRing.map(p=>world(p.x,p.y,0));
    const polygonGeometry=Cesium.PolygonGeometry.createGeometry(new Cesium.PolygonGeometry({
@@ -198,9 +200,9 @@ async function loadOSM(){
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
  }
- // Detale trafiają do 65 najbliższych budynków, niezależnie od kolejności danych Overpass.
- facadeCandidates.sort((a,b)=>a.distance-b.distance);
- for(const candidate of facadeCandidates.slice(0,65))addFacadeDetails(candidate.ring,candidate.height,batch,candidate.tags);
+ // Zachowaj obrysy z całego obszaru jazdy; fasady będą przełączane dynamicznie wokół auta.
+ osmFacadeCandidates=facadeCandidates;
+ refreshFacadeDetails(true);
  driveRoads=roads.filter(r=>!['footway','path','cycleway','steps','pedestrian'].includes(r.type));
  snapCarToRoad(driveRoads);
  // Budynki OSM są łączone w sektory 500 × 500 m. GPU renderuje małą liczbę
@@ -464,6 +466,22 @@ function addFacadeDetails(coords,height,batch,tags={}){
   }
  }
 }
+
+function refreshFacadeDetails(force=false){
+ const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
+ if(!force&&(moved<160||performance.now()-lastFacadeRefresh<3500))return;
+ for(const entity of facadeDetailEntities){try{viewer.entities.remove(entity)}catch(_){}}
+ facadeDetailEntities=[];
+ const nearest=osmFacadeCandidates
+  .map(candidate=>({candidate,distance:Math.hypot(candidate.ring.reduce((sum,p)=>sum+p.x/candidate.ring.length,0)-carX,candidate.ring.reduce((sum,p)=>sum+p.y/candidate.ring.length,0)-carY)}))
+  .filter(item=>item.distance<420)
+  .sort((a,b)=>a.distance-b.distance)
+  .slice(0,65);
+ for(const item of nearest)addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags);
+ lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();
+ viewer.scene.requestRender();
+}
+
 function addStreetObject(p,type,batch){
  const x=p.x,y=p.y,base=.22;
  const add=o=>batch.push(viewer.entities.add(o));
