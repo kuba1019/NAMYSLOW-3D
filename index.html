@@ -41,7 +41,7 @@ function indexRoadSegments(roads,reset=false){
 }
 function rebuildRoadSpatialIndex(roads){indexRoadSegments(roads,true);}
 let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
-let lastFacadeSignature='';
+let lastFacadeSignature='',facadeBuildToken=0;
 const FACADE_GRID_SIZE=300;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
@@ -663,7 +663,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  }
 }
 
-function refreshFacadeDetails(force=false){
+async function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
  if(!force&&(moved<160||performance.now()-lastFacadeRefresh<3500))return;
  // Wyznacz 65 najbliższych fasad z lokalnych komórek siatki.
@@ -677,13 +677,26 @@ function refreshFacadeDetails(force=false){
  nearby.sort((a,b)=>a.distance-b.distance);
  const selected=nearby.slice(0,65);
  const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<150?0:item.distance<280?1:2)).join('|');
- // Jeśli skład zestawu fasad się nie zmienił, nie usuwaj i nie twórz ponownie setek encji.
- if(force||signature!==lastFacadeSignature){
-  for(const entity of facadeDetailEntities){try{viewer.entities.remove(entity)}catch(_){}}
-  facadeDetailEntities=[];
-  for(const item of selected){const lod=item.distance<150?0:item.distance<280?1:2;addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags,lod);}
-  lastFacadeSignature=signature;
+ // Nie przebudowuj identycznego zestawu; nowsze zadanie anuluje starsze.
+ if(!force&&signature===lastFacadeSignature){
+  lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();return;
+ }
+ lastFacadeSignature=signature;
+ const token=++facadeBuildToken,previous=facadeDetailEntities;
+ facadeDetailEntities=[];
+ for(let i=0;i<previous.length;i+=40){
+  if(token!==facadeBuildToken)return;
+  for(const entity of previous.slice(i,i+40)){try{viewer.entities.remove(entity)}catch(_){}}
+  await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ for(let i=0;i<selected.length;i+=4){
+  if(token!==facadeBuildToken)return;
+  for(const item of selected.slice(i,i+4)){
+   const lod=item.distance<150?0:item.distance<280?1:2;
+   addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags,lod);
+  }
   viewer.scene.requestRender();
+  await new Promise(resolve=>setTimeout(resolve,0));
  }
  lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();
 }
