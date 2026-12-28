@@ -191,7 +191,7 @@ async function loadOSM(){
    const elementKey=el.type+':'+el.id;
    if(seenOSMElements.has(elementKey))continue;
    seenOSMElements.add(elementKey);
-   if(elementIndex%12===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';await new Promise(resolve=>setTimeout(resolve,0));}
+   if(elementIndex%4===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';await new Promise(resolve=>setTimeout(resolve,0));}
    elementIndex++;
   const t=el.tags||{};
   if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else if(['traffic_signals','street_lamp','stop','give_way'].includes(t.highway))streetObjects.push({point:p,type:t.highway,tags:t});continue}
@@ -376,7 +376,7 @@ async function pumpOSMTileQueue(){
    if(!result){osmTileRetryAfter.set(key,performance.now()+45000);status.textContent='Doczytywanie otoczenia: kafel '+key+' niedostępny — ponowię próbę.';osmTilePending.delete(key);continue;}
    const newRoads=[],sectorInstances=new Map(),newFacades=[],tileBatch=[],tileTrees=[],tileGreenAreas=[],tileCrossings=[],tileStreetObjects=[];let addedRoads=0,addedBuildings=0,processedElements=0;
    for(const el of result.elements||[]){
-    if(++processedElements%120===0)await new Promise(resolve=>setTimeout(resolve,0));
+    if(++processedElements%40===0)await new Promise(resolve=>setTimeout(resolve,0));
     const id=el.type+':'+el.id;if(loadedOSMElementIds.has(id))continue;loadedOSMElementIds.add(id);
     const tags=el.tags||{};
     if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){
