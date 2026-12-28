@@ -217,7 +217,9 @@ async function loadOSM(){
    const elementKey=el.type+':'+el.id;
    if(seenOSMElements.has(elementKey))continue;
    seenOSMElements.add(elementKey);
-   if(elementIndex%4===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
+   // Rzadsze oddawanie sterowania ogranicza narzut timerów przy dużym imporcie.
+   // Porcja 16 rekordów nadal pozwala przeglądarce obsługiwać dotyk i renderowanie.
+   if(elementIndex%16===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
    elementIndex++;
   const t=el.tags||{};
   if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else if(['traffic_signals','street_lamp','stop','give_way'].includes(t.highway))streetObjects.push({point:p,type:t.highway,tags:t});continue}
@@ -327,9 +329,10 @@ async function loadOSM(){
  // Dodawaj szczegóły w porcjach z zawieszonymi zdarzeniami EntityCollection.
  // Cesium dostaje jedną zbiorczą aktualizację zamiast powiadomienia dla każdego elementu.
  const addInitialChunks=async(items,create)=>{
-  for(let i=0;i<items.length;i+=10){
+  // Większe, ale nadal krótkie porcje ograniczają liczbę przebudzeń pętli zdarzeń.
+  for(let i=0;i<items.length;i+=16){
    viewer.entities.suspendEvents();
-   try{for(const item of items.slice(i,i+10))create(item);}
+   try{for(let j=i;j<Math.min(items.length,i+16);j++)create(items[j]);}
    finally{viewer.entities.resumeEvents();}
    viewer.scene.requestRender();
    await new Promise(resolve=>setTimeout(resolve,0));
