@@ -502,7 +502,12 @@ function addCrossing(point,roads,batch){
   batch.push(viewer.entities.add({polyline:{positions:[a,b],width:.09,material:edgeMat,clampToGround:false}}));
  }
 }
-function buildingColor(t){const c=t.building==='industrial'?'#9b9b91':t.building==='church'?'#b8a78d':t.building==='retail'?'#b9b3a5':t.building==='house'?'#c9bba8':'#c6c4bd';return Cesium.Color.fromCssColorString(c).withAlpha(.97)}
+function buildingColor(t){
+ const material=String(t['building:material']||'').toLowerCase(),type=String(t.building||'').toLowerCase();
+ const fallback=material.includes('brick')?'#a8755f':material.includes('stone')?'#b7b0a2':material.includes('wood')?'#987b5c':material.includes('concrete')?'#999b98':type==='industrial'?'#9b9b91':type==='church'?'#b8a78d':type==='retail'?'#b9b3a5':type==='house'||type==='detached'?'#c9bba8':'#c6c4bd';
+ const raw=t['building:colour']||t['building:colour:colour']||fallback;
+ try{return Cesium.Color.fromCssColorString(String(raw)).withAlpha(.97)}catch(_){return Cesium.Color.fromCssColorString(fallback).withAlpha(.97)}
+}
 function roadWidth(t,tags={}){const explicit=parseFloat(String(tags.width||'').replace(/[^0-9.]/g,''));if(Number.isFinite(explicit)&&explicit>=1.5&&explicit<=30)return explicit;const lanes=Cesium.Math.clamp(parseInt(tags.lanes,10)||0,0,6);const base=({motorway:9,trunk:8,primary:7,secondary:6,tertiary:5,residential:4.6,unclassified:4.2,living_street:4.2,service:2.8,track:2.6,footway:1.55,path:1.35,cycleway:1.8,pedestrian:3,steps:1.4})[t]||3;return lanes>=2?Math.max(base,lanes*2.9):base;}
 function roadColor(t){return Cesium.Color.fromCssColorString(['footway','path','pedestrian'].includes(t)?'#aaa69c':'#343b42').withAlpha(.98)}
 function toggleOrtho(){
