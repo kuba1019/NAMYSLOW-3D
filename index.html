@@ -421,6 +421,20 @@ function addFacadeDetails(coords,height,batch,tags={}){
   const [a,b]=edge,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1,heading=Math.atan2(dx,dy);
   const door=world(mx+nx*sign*.13,my+ny*sign*.13,1.05),q=Cesium.Transforms.headingPitchRollQuaternion(door,new Cesium.HeadingPitchRoll(heading,0,0));
   add({position:door,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.5:.95,.12,2.05),material:Cesium.Color.fromCssColorString(type==='retail'?'#385b69':'#594638'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c5b2')}});
+  // Ościeżnica, nadświetle i klamka dodają czytelne detale wejścia z poziomu ulicy.
+  const doorWidth=type==='retail'?1.5:.95;
+  for(const side of [-1,1]){
+   const jamb=world(mx+nx*sign*.15+dx/len*side*(doorWidth/2+.055),my+ny*sign*.15+dy/len*side*(doorWidth/2+.055),1.08);
+   add({position:jamb,orientation:q,box:{dimensions:new Cesium.Cartesian3(.11,.2,2.22),material:Cesium.Color.fromCssColorString('#d7cbb8')}});
+  }
+  const lintel=world(mx+nx*sign*.15,my+ny*sign*.15,2.18);
+  add({position:lintel,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.22,.2,.13),material:Cesium.Color.fromCssColorString('#d7cbb8')}});
+  const handle=world(mx+nx*sign*.235+dx/len*(doorWidth*.32),my+ny*sign*.235+dy/len*(doorWidth*.32),1.02);
+  add({position:handle,box:{dimensions:new Cesium.Cartesian3(.055,.055,.22),material:Cesium.Color.fromCssColorString('#c4a66a')}});
+  if(type==='retail'){
+   const transom=world(mx+nx*sign*.22,my+ny*sign*.22,1.82);
+   add({position:transom,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth*.72,.045,.36),material:Cesium.Color.fromCssColorString('#9ab7bf').withAlpha(.82),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d5d9d4')}});
+  }
   // Próg i daszek nad wejściem; witryny handlowe dostają też pas szyldowy.
   const step=world(mx+nx*sign*.28,my+ny*sign*.28,.16);
   add({position:step,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.9:1.25,.48,.24),material:Cesium.Color.fromCssColorString('#898783')}});
