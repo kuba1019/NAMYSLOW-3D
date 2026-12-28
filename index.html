@@ -27,7 +27,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 let roadSpatialGrid=new Map();const ROAD_GRID_SIZE=250;
-const loadedOSMElementIds=new Set();let osmTileQueue=[],osmTilePending=new Set(),osmTileLoaded=new Set(),osmTileRetryAfter=new Map(),osmTileWorkerBusy=false,lastOSMTileSchedule=0,lastOSMTileScheduleX=Infinity,lastOSMTileScheduleY=Infinity;
+const loadedOSMElementIds=new Set();let osmInitialLoadComplete=false,osmTileQueue=[],osmTilePending=new Set(),osmTileLoaded=new Set(),osmTileRetryAfter=new Map(),osmTileWorkerBusy=false,lastOSMTileSchedule=0,lastOSMTileScheduleX=Infinity,lastOSMTileScheduleY=Infinity;
 function rebuildRoadSpatialIndex(roads){roadSpatialGrid.clear();let id=0;for(const road of roads){for(let i=1;i<road.coords.length;i++){const a=road.coords[i-1],b=road.coords[i],segment={id:id++,a,b,dx:b.x-a.x,dy:b.y-a.y,width:road.width};if(segment.dx*segment.dx+segment.dy*segment.dy<.04)continue;const x0=Math.floor((Math.min(a.x,b.x)-20)/ROAD_GRID_SIZE),x1=Math.floor((Math.max(a.x,b.x)+20)/ROAD_GRID_SIZE),y0=Math.floor((Math.min(a.y,b.y)-20)/ROAD_GRID_SIZE),y1=Math.floor((Math.max(a.y,b.y)+20)/ROAD_GRID_SIZE);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=x+':'+y;if(!roadSpatialGrid.has(key))roadSpatialGrid.set(key,[]);roadSpatialGrid.get(key).push(segment);}}}}
 let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
 let lastFacadeSignature='';
@@ -164,7 +164,7 @@ async function loadOSM(){
  };
  await Promise.all([loadTile(),loadTile()]);
  const totalTileElements=tileResults.reduce((sum,group)=>sum+(group?group.length:0),0);
- if(!totalTileElements){status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
+ if(!totalTileElements){osmInitialLoadComplete=true;status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
  if(tileErrors.length)status.textContent='Częściowe dane miasta: '+tileErrors.join('; ');
  const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[],facadeCandidates=[];
  // Przetwarzaj odpowiedzi kafel po kaflu, bez tworzenia dodatkowej kopii wszystkich rekordów OSM.
@@ -287,6 +287,7 @@ async function loadOSM(){
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść • '+streetObjects.length+' elementów drogowych';
+ osmInitialLoadComplete=true;
  toast('Załadowano dane miasta');
 }
 
@@ -297,7 +298,7 @@ function tileOutsideInitialBounds(tx,ty){
  return p.lat<south||p.lat>north||p.lon<west||p.lon>east;
 }
 function scheduleNearbyOSMTiles(now=performance.now()){
- if(!viewer||osmTileWorkerBusy||now-lastOSMTileSchedule<1800)return;
+ if(!viewer||!osmInitialLoadComplete||osmTileWorkerBusy||now-lastOSMTileSchedule<1800)return;
  if(Math.hypot(carX-lastOSMTileScheduleX,carY-lastOSMTileScheduleY)<130&&lastOSMTileSchedule!==0)return;
  lastOSMTileSchedule=now;lastOSMTileScheduleX=carX;lastOSMTileScheduleY=carY;
  const cx=Math.floor(carX/OSM_STREAM_TILE_SIZE),cy=Math.floor(carY/OSM_STREAM_TILE_SIZE),candidates=[];
