@@ -377,7 +377,12 @@ async function pumpOSMTileQueue(){
      continue;
     }
     if(!el.geometry||el.geometry.length<2)continue;
-    const coords=el.geometry.map(p=>projectLocal(p.lat,p.lon));
+    const coords=[];
+    // Długie geometrie OSM przeliczaj porcjami, aby nie blokować dotyku i animacji.
+    for(let pointIndex=0;pointIndex<el.geometry.length;pointIndex++){
+     const point=el.geometry[pointIndex];coords.push(projectLocal(point.lat,point.lon));
+     if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
+    }
     if(tags.natural==='tree_row'&&coords.length>1){
      for(let j=1;j<coords.length;j++){const a=coords[j-1],b=coords[j],len=Math.hypot(b.x-a.x,b.y-a.y),count=Math.min(24,Math.floor(len/7));for(let k=0;k<=count;k++){const f=count?k/count:0;tileTrees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags});}}
      continue;
@@ -399,7 +404,11 @@ async function pumpOSMTileQueue(){
     }else if(tags.highway){
      const width=roadWidth(tags.highway,tags),walkway=['footway','path','pedestrian','cycleway','steps'].includes(tags.highway);
      if(!walkway){const road={coords,width,type:tags.highway};newRoads.push(road);driveRoads.push(road);}
-     const positions=coords.map(p=>world(p.x,p.y,.16));
+     const positions=[];
+     for(let pointIndex=0;pointIndex<coords.length;pointIndex++){
+      const point=coords[pointIndex];positions.push(world(point.x,point.y,.16));
+      if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
+     }
      tileBatch.push(viewer.entities.add({corridor:{positions,width,height:.16,material:roadColor(tags.highway),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:tags.name||'',type:tags.highway}}));
      if(walkway)tileBatch.push(viewer.entities.add({polyline:{positions,width:2,material:Cesium.Color.fromCssColorString('#c7c1b4'),clampToGround:false}}));
      else{
@@ -407,7 +416,12 @@ async function pumpOSMTileQueue(){
       const left=sidewalkTag==='both'||sidewalkTag==='left'||(!sidewalkTag&&tags['sidewalk:left']!=='no'),right=sidewalkTag==='both'||sidewalkTag==='right'||(!sidewalkTag&&tags['sidewalk:right']!=='no');
       if(sidewalkTag!=='no'&&(left||right)){
        const l=[],r=[],offset=width/2+sidewalkW/2+.12;
-       for(let j=0;j<coords.length;j++){const prev=coords[Math.max(0,j-1)],next=coords[Math.min(coords.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;if(left)l.push(world(coords[j].x+nx*offset,coords[j].y+ny*offset,.19));if(right)r.push(world(coords[j].x-nx*offset,coords[j].y-ny*offset,.19));}
+       for(let j=0;j<coords.length;j++){
+        const prev=coords[Math.max(0,j-1)],next=coords[Math.min(coords.length-1,j+1)],dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+        if(left)l.push(world(coords[j].x+nx*offset,coords[j].y+ny*offset,.19));
+        if(right)r.push(world(coords[j].x-nx*offset,coords[j].y-ny*offset,.19));
+        if(j>0&&j%250===0)await new Promise(resolve=>setTimeout(resolve,0));
+       }
        const pavement=Cesium.Color.fromCssColorString('#aaa69b').withAlpha(.96);
        for(const side of [l,r])if(side.length>1)tileBatch.push(viewer.entities.add({corridor:{positions:side,width:sidewalkW,height:.19,material:pavement,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77766f').withAlpha(.5),cornerType:Cesium.CornerType.MITERED}}));
       }
