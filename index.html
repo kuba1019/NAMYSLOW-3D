@@ -673,21 +673,25 @@ async function loadGugikBuildingGeometry(){
      const coordNodes=(!pos&&!posNodes.length&&!legacy)?Array.from(ring.getElementsByTagNameNS('*','coord')):[];
      if(!pos&&!posNodes.length&&!legacy&&!coordNodes.length)continue;
      // CityGML/GML może używać posList, osobnych pos, starszego coordinates albo coord(X,Y,Z).
-     let raw=[],coordNode=pos||posNodes[0]||legacy||coordNodes[0];
+     let raw=[],coordNode=pos||posNodes[0]||legacy||coordNodes[0],detectedDim=0;
      if(pos)raw=pos.textContent.trim().split(/\s+/).map(Number);
      else if(posNodes.length)raw=posNodes.flatMap(node=>node.textContent.trim().split(/\s+/).map(Number));
      else if(legacy){
       const cs=legacy.getAttribute('cs')||',',ts=legacy.getAttribute('ts')||' ';
-      raw=legacy.textContent.trim().split(ts).filter(Boolean).flatMap(tuple=>tuple.trim().split(cs).map(Number));
+      const tuples=legacy.textContent.trim().split(/^\s+$/.test(ts)?/\s+/:ts).filter(Boolean);
+      detectedDim=tuples[0]?tuples[0].trim().split(cs).length:0;
+      raw=tuples.flatMap(tuple=>tuple.trim().split(cs).map(Number));
      }else{
+      detectedDim=coordNodes[0]?['X','Y','Z'].filter(axis=>Array.from(coordNodes[0].children).some(ch=>ch.localName===axis)).length:0;
       raw=coordNodes.flatMap(node=>['X','Y','Z'].map(axis=>{const el=Array.from(node.children).find(ch=>ch.localName===axis);return el?Number(el.textContent):NaN;}).filter(Number.isFinite));
      }
      // W GML parametry CRS i wymiaru często są zapisane na LinearRing lub nadrzędnym MultiSurface.
      const inherited=(node,names)=>{for(let el=node;el&&el!==doc;el=el.parentElement){for(const name of names){const value=el.getAttribute&&el.getAttribute(name);if(value)return value;}}return '';};
-     const dimAttr=inherited(coordNode,['srsDimension','dimension'])||'3';
-     let dim=Math.max(2,Math.min(3,parseInt(dimAttr,10)||3));
+     const dimAttr=inherited(coordNode,['srsDimension','dimension']);
+     let dim=Math.max(2,Math.min(3,parseInt(dimAttr,10)||detectedDim||3));
+     if(pos&&pos.getAttribute('count')){const count=Number(pos.getAttribute('count'));if(Number.isInteger(count)&&count>=3&&raw.length%count===0){const inferred=raw.length/count;if(inferred===2||inferred===3)dim=inferred;}}
      if(!pos&&posNodes.length){const count=posNodes[0].textContent.trim().split(/\s+/).length;if(count>=2&&count<=3)dim=count;}
-     if(legacy){const tuple=legacy.textContent.trim().split(legacy.getAttribute('ts')||' ')[0];const count=tuple.trim().split(legacy.getAttribute('cs')||',').length;if(count>=2&&count<=3)dim=count;}
+     if(detectedDim>=2&&detectedDim<=3)dim=detectedDim;
      if(raw.length<dim*3)continue;
      const srs=inherited(coordNode,['srsName'])||'EPSG:2180';
      const verts=[],lls=[];
