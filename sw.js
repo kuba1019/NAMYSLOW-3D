@@ -9,13 +9,12 @@ self.addEventListener('fetch',event=>{
   if(cached)return cached;
   return fetch(request).then(response=>{
    if(response&&response.ok){
-    const copy=response.clone();
-    event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)));
+    return caches.open(CACHE).then(cache=>cache.put(request,response.clone()).then(()=>response));
    }
    return response;
   }).catch(()=>{
    // Tylko nawigacja może dostać stronę startową jako tryb offline.
-   if(request.mode==='navigate')return caches.match('./index.html');
+   if(request.mode==='navigate')return caches.match('./index.html').then(fallback=>fallback||Response.error());
    return Response.error();
   });
  }));
