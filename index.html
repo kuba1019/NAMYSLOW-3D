@@ -15,7 +15,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 @media(min-width:800px){#controls{left:24px;right:24px;bottom:22px}.drive{min-width:72px;min-height:62px}#help{bottom:105px;left:24px}}
 </style></head><body>
 <div id="cesiumContainer"></div>
-<div id="top"><div class="brand">NAMYSŁÓW 3D<small>ŚWIAT MIEJSKI • SILNIK GEOGRAFICZNY</small></div><div class="actions"><button id="follow">KAMERA: AUTO</button><button id="viewMode">WIDOK: ZA AUTEM</button><button id="map">ULICE</button><button id="satellite">SATELITA</button><button id="ortho">ORTOFOTO</button><button id="mesh">MESH: ZASIĘG</button><button id="meshPick">WYBIERZ ARKUSZ</button><button id="nmptPick">NMPT / LIDAR</button><button id="locate">START</button></div></div>
+<div id="top"><div class="brand">NAMYSŁÓW 3D<small>ŚWIAT MIEJSKI • SILNIK GEOGRAFICZNY</small></div><div class="actions"><button id="follow">KAMERA: AUTO</button><button id="viewMode">WIDOK: ZA AUTEM</button><button id="map">ULICE</button><button id="satellite">SATELITA</button><button id="ortho">ORTOFOTO</button><button id="mesh">MESH: ZASIĘG</button><button id="meshPick">WYBIERZ ARKUSZ</button><button id="nmptPick">NMPT</button><button id="lidarPick">LIDAR</button><button id="locate">START</button></div></div>
 <div id="status" class="panel">Uruchamianie mapy…</div><div id="meshResult" style="position:absolute;z-index:8;top:104px;left:10px;right:10px;display:none;background:#101820ed;color:#fff;padding:10px;border:1px solid #ffffff30;border-radius:10px;font-size:12px;overflow-wrap:anywhere"></div>
 <div id="search"><input id="streetSearch" placeholder="Wpisz nazwę ulicy…"><button id="searchBtn">Szukaj ulicy</button></div>
 <div id="hud"><strong id="speedValue">0</strong><small>KM/H</small><div id="gearValue" style="font-size:10px;color:#9fc9e3;margin-top:4px">N • POSTÓJ</div></div><div id="help">WASD / strzałki — jazda • mysz / dotyk — obrót i zoom</div>
@@ -359,6 +359,48 @@ function toggleNmptPick(){
  }
  toast('Kliknij punkt na mapie, aby sprawdzić skorowidz NMPT');
 }
+function toggleLidarPick(){
+ status.textContent='Tryb LIDAR: kliknij obszar Namysłowa, aby sprawdzić arkusze chmury punktów GUGiK.';
+ $('meshResult').style.display='none';
+ if(!window.lidarPickHandler){
+  window.lidarPickHandler=new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+  window.lidarPickHandler.setInputAction(async movement=>{
+   try{
+    const cartesian=viewer.camera.pickEllipsoid(movement.position,viewer.scene.globe.ellipsoid);
+    if(!cartesian){status.textContent='Nie można odczytać współrzędnych klikniętego punktu.';return;}
+    const carto=Cesium.Cartographic.fromCartesian(cartesian);
+    const lon=Cesium.Math.toDegrees(carto.longitude),lat=Cesium.Math.toDegrees(carto.latitude);
+    const xy=proj4('EPSG:4326','EPSG:2180',[lon,lat]);
+    const base='https://mapy.geoportal.gov.pl/wss/service/PZGIK/DanePomiaroweNMT/WMS/SkorowidzeUkladzieEVRF2007';
+    status.textContent='Łączenie ze skorowidzem danych pomiarowych LiDAR GUGiK…';
+    const cap=await fetch(base+'?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities');
+    if(!cap.ok)throw new Error('Skorowidz LiDAR HTTP '+cap.status);
+    const doc=new DOMParser().parseFromString(await cap.text(),'text/xml');
+    const layers=Array.from(doc.getElementsByTagName('Layer')).map(el=>({name:el.getElementsByTagName('Name')[0]?.textContent?.trim(),title:el.getElementsByTagName('Title')[0]?.textContent?.trim()})).filter(x=>x.name&&x.name!=='');
+    if(!layers.length)throw new Error('Usługa nie zwróciła nazw warstw w GetCapabilities.');
+    const bbox=[xy[0]-500,xy[1]-500,xy[0]+500,xy[1]+500].join(',');
+    const found=[];
+    for(const layer of layers.filter(x=>!/root|group/i.test(x.name)).slice(0,8)){
+     const probes=[];
+     for(const px of [32,96,160,224])for(const py of [32,96,160,224]){
+      const p=new URLSearchParams({SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetFeatureInfo',LAYERS:layer.name,QUERY_LAYERS:layer.name,STYLES:'',SRS:'EPSG:2180',BBOX:bbox,WIDTH:'256',HEIGHT:'256',X:String(px),Y:String(py),INFO_FORMAT:'text/html',FEATURE_COUNT:'10'});
+      probes.push(fetch(base+'?'+p.toString()).then(async res=>res.ok?(await res.text()).trim():'').catch(()=>'')); 
+     }
+     const replies=await Promise.all(probes);
+     const unique=[...new Set(replies.filter(body=>body&&!/no feature|no result|brak obiekt|exception|no features/i.test(body)))];
+     unique.forEach(body=>found.push({title:layer.title||layer.name,body}));
+    }
+    const panel=$('meshResult');panel.innerHTML='';
+    const h=document.createElement('b');h.textContent='GUGiK — skorowidz danych pomiarowych LIDAR (LAZ)';panel.appendChild(h);
+    if(!found.length){const n=document.createElement('div');n.style.marginTop='8px';n.textContent='Usługa LiDAR odpowiedziała, ale nie zwróciła arkusza w obszarze 1 × 1 km wokół kliknięcia. Sprawdź inny punkt miasta. To nie jest potwierdzenie braku danych w całym Namysłowie.';panel.appendChild(n);}
+    found.forEach(item=>{const box=document.createElement('div');box.style.cssText='margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere';box.textContent=item.title+'\n'+item.body.replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').slice(0,2600);panel.appendChild(box);});
+    panel.style.display='block';
+    status.textContent=found.length?'Skorowidz LiDAR zwrócił informacje o plikach.':'Nie znaleziono arkusza LiDAR w badanym obszarze.';
+   }catch(e){console.error(e);status.textContent='Nie udało się odczytać skorowidza LiDAR: '+(e.message||'błąd połączenia')+'.';}
+  },Cesium.ScreenSpaceEventType.LEFT_CLICK);
+ }
+ toast('Kliknij punkt na mapie, aby sprawdzić skorowidz LiDAR');
+}
 function toggleSatellite(){if(!satelliteLayer){satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));}if(orthoLayer){orthoLayer.show=false;orthoOn=false;$('ortho').textContent='ORTOFOTO';}satelliteOn=!satelliteOn;satelliteLayer.show=satelliteOn;streetLayer.show=!satelliteOn;$('satellite').textContent=satelliteOn?'MAPA OSM':'SATELITA';toast(satelliteOn?'Włączono zdjęcia satelitarne':'Włączono mapę ulic');}
 function updateDrivingCamera(){
  if(cameraMode==='cockpit'){
@@ -375,7 +417,7 @@ function toggleViewMode(){
 }
 function start(){driving=true;follow=true;speed=0;updateDrivingCamera();toast('Jazda rozpoczęta • użyj przycisków lub WASD')}
 function setFollow(){follow=!follow;if(!follow)viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);$('follow').textContent='KAMERA: '+(follow?'AUTO':'WOLNA');toast(follow?'Kamera za pojazdem':'Swobodna kamera')}
-$('follow').onclick=setFollow;$('viewMode').onclick=toggleViewMode;$('locate').onclick=start;$('map').onclick=()=>{$('search').style.display=$('search').style.display==='block'?'none':'block'};$('satellite').onclick=toggleSatellite;$('ortho').onclick=toggleOrtho;$('mesh').onclick=toggleMeshCoverage;$('meshPick').onclick=toggleMeshPick;$('nmptPick').onclick=toggleNmptPick;
+$('follow').onclick=setFollow;$('viewMode').onclick=toggleViewMode;$('locate').onclick=start;$('map').onclick=()=>{$('search').style.display=$('search').style.display==='block'?'none':'block'};$('satellite').onclick=toggleSatellite;$('ortho').onclick=toggleOrtho;$('mesh').onclick=toggleMeshCoverage;$('meshPick').onclick=toggleMeshPick;$('nmptPick').onclick=toggleNmptPick;$('lidarPick').onclick=toggleLidarPick;
 $('searchBtn').onclick=()=>{const q=$('streetSearch').value.trim().toLocaleLowerCase('pl');const found=streetNames.find(n=>n.toLocaleLowerCase('pl').includes(q));if(found){const e=viewer.entities.values.find(x=>x.properties&&x.properties.street&&x.properties.street.getValue()===found);if(e){const pos=e.corridor?e.corridor.positions.getValue():e.polyline.positions.getValue();viewer.camera.flyTo({destination:Cesium.BoundingSphere.fromPoints(pos),duration:1.4});toast('Znaleziono: '+found)}}else toast('Nie znaleziono ulicy w pobranych danych')};
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();touch[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>touch[k]=false))});
 addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
