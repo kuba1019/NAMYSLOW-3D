@@ -541,9 +541,9 @@ function toggleLidarPick(){
  toast('Kliknij punkt na mapie, aby sprawdzić skorowidz LiDAR');
 }
 
-let gugikBuildingPrimitive=null,gugikLoading=false,osmBuildingEntities=[];
+let gugikBuildingPrimitive=null,gugikLoading=false,gugikAbortController=null,osmBuildingEntities=[];
 async function loadGugikBuildingGeometry(){
- if(gugikLoading)return;
+ if(gugikLoading){if(gugikAbortController)gugikAbortController.abort();return;}
  if(gugikBuildingPrimitive){
   gugikBuildingPrimitive.show=!gugikBuildingPrimitive.show;
   // Przełączaj razem z GUGiK uproszczone budynki OSM, aby po ukryciu modeli nie zostawały puste miejsca.
@@ -553,12 +553,12 @@ async function loadGugikBuildingGeometry(){
   return;
  }
  if(!window.JSZip){toast('Nie załadowała się biblioteka ZIP');return;}
- gugikLoading=true;$('gugikLoad').disabled=true;$('gugikLoad').textContent='SZUKANIE MODELI…';
+ gugikLoading=true;gugikAbortController=new AbortController();$('gugikLoad').disabled=false;$('gugikLoad').textContent='ANULUJ IMPORT';
  const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
  const headers={apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu'};
  try{
   status.textContent='Pobieranie modeli 3D Namysłowa z GUGiK (LoD2 / LoD1)…';
-  const file=await fetch(base+'?DATASET=BUILDINGS_GML',{headers,signal:AbortSignal.timeout(95000)});
+  const timeout=AbortSignal.timeout(95000);const file=await fetch(base+'?DATASET=BUILDINGS_GML',{headers,signal:AbortSignal.any([timeout,gugikAbortController.signal])});
   if(!file.ok){const detail=await file.text().catch(()=> '');throw new Error('GUGiK HTTP '+file.status+(detail?': '+detail.slice(0,320):''));}
   const modelLevel=file.headers.get('X-GUGiK-Model')||'GUGiK';
   const total=Number(file.headers.get('Content-Length'))||0;
@@ -583,6 +583,7 @@ async function loadGugikBuildingGeometry(){
   if(buffer.byteLength<1000)throw new Error('Pobrany plik jest zbyt mały, aby być archiwum CityGML.');
   if(buffer[0]!==0x50||buffer[1]!==0x4b)throw new Error('Odpowiedź GUGiK nie jest archiwum ZIP (brak sygnatury PK). Otrzymano '+Array.from(buffer.slice(0,8)).map(x=>x.toString(16).padStart(2,'0')).join(' ')+'.');
   status.textContent='Rozpakowywanie CityGML '+modelLevel+' ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
+  if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
   const zip=await JSZip.loadAsync(buffer);
   const files=Object.values(zip.files).filter(f=>!f.dir&&/\.(gml|xml)$/i.test(f.name));
   if(!files.length)throw new Error('Archiwum nie zawiera plików GML/XML.');
@@ -593,7 +594,7 @@ async function loadGugikBuildingGeometry(){
    wall:{positions:[],indices:[],color:'#c2b9a8'},
    other:{positions:[],indices:[],color:'#aaa69c'}
   };
-  let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0;
+  let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0,processedPolygons=0;
   const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
   const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
   // Triangulacja ucha: poprawnie obsługuje wklęsłe obrysy dachów i ścian CityGML.
@@ -668,16 +669,18 @@ async function loadGugikBuildingGeometry(){
    }catch(_){return null;}
   };
   for(let fi=0;fi<files.length;fi++){
+   if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
    status.textContent='Odczyt CityGML '+(fi+1)+'/'+files.length+'…';
    const doc=new DOMParser().parseFromString(await files[fi].async('text'),'application/xml');
    if(doc.querySelector('parsererror')){skipped++;continue;}
    const blds=Array.from(doc.getElementsByTagNameNS('*','Building'));
    for(const b of blds){
     processedBuildings++;
-    if(processedBuildings%250===0){status.textContent='Analiza CityGML '+modelLevel+': '+processedBuildings+' budynków, '+faces+' powierzchni…';await new Promise(resolve=>setTimeout(resolve,0));}
+    if(processedBuildings%20===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');status.textContent='Analiza CityGML '+modelLevel+': '+processedBuildings+' budynków, '+faces+' powierzchni…';await new Promise(resolve=>setTimeout(resolve,0));}
     let buildingAdded=false;
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
+     if(++processedPolygons%80===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');await new Promise(resolve=>setTimeout(resolve,0));}
      const ring=poly.getElementsByTagNameNS('*','exterior')[0]||poly;
      let pos=ring.getElementsByTagNameNS('*','posList')[0]||null;
      const posNodes=pos?[]:Array.from(ring.getElementsByTagNameNS('*','pos'));
@@ -715,6 +718,7 @@ async function loadGugikBuildingGeometry(){
      }
      if(verts.length>3&&Cesium.Cartesian3.distance(verts[0],verts[verts.length-1])<.03){verts.pop();lls.pop();}
      if(verts.length<3)continue;
+     if(verts.length>1200){badRings++;continue;}
      // Licz obwiednię iteracyjnie: Math.min(...tablica) może przepełnić stos
      // przy nietypowo dużych pierścieniach CityGML.
      let minLon=Infinity,maxLon=-Infinity,minLat=Infinity,maxLat=-Infinity;
@@ -729,12 +733,12 @@ async function loadGugikBuildingGeometry(){
      for(const v of verts)bucket.positions.push(v.x,v.y,v.z);
      for(const index of indices)bucket.indices.push(vertexOffset+index);
      faces++;buildingAdded=true;
-     if(faces>=30000)break;
+     if(faces>=8000)break;
     }
     if(buildingAdded)buildings++;
-    if(faces>=30000)break;
+    if(faces>=8000)break;
    }
-   if(faces>=30000)break;
+   if(faces>=8000)break;
    await new Promise(resolve=>setTimeout(resolve,0));
   }
   const instances=[];
@@ -751,6 +755,7 @@ async function loadGugikBuildingGeometry(){
    instances.push(new Cesium.GeometryInstance({geometry,attributes:{color:colorAttr(bucket.color)}}));
   }
   if(!instances.length)throw new Error('Paczka została pobrana, ale nie znaleziono powierzchni budynków w obszarze miasta. Układ współrzędnych lub format geometrii wymaga dalszej obsługi.');
+  if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
   status.textContent='Optymalizacja siatek 3D: '+buildings+' budynków, '+faces+' powierzchni…';
   gugikBuildingPrimitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
   if(gugikBuildingPrimitive.readyPromise)await gugikBuildingPrimitive.readyPromise;
@@ -764,10 +769,10 @@ async function loadGugikBuildingGeometry(){
   // Nie pozostawiaj niegotowej lub uszkodzonej prymitywy po nieudanym imporcie.
   if(gugikBuildingPrimitive){try{viewer.scene.primitives.remove(gugikBuildingPrimitive);}catch(_){}gugikBuildingPrimitive=null;}
   osmBuildingEntities.forEach(entity=>{entity.show=true;});
-  status.textContent='Nie udało się wczytać geometrii GUGiK: '+(e.message||'błąd');
+  status.textContent=e&&e.name==='AbortError'?'Import GUGiK anulowany. Scena i sterowanie pozostają dostępne.':'Nie udało się wczytać geometrii GUGiK: '+(e.message||'błąd');
   $('gugikLoad').textContent='GEOMETRIA GUGiK';
  }
- finally{gugikLoading=false;$('gugikLoad').disabled=false;}
+ finally{gugikLoading=false;gugikAbortController=null;$('gugikLoad').disabled=false;}
 }
 function toggleBuildingPick(){
  status.textContent='Tryb budynków 3D: kliknij obszar Namysłowa, aby pobrać informacje o dostępnych modelach CityGML LoD1/LoD2.';
