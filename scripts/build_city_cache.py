@@ -34,6 +34,8 @@ query_template = (
 endpoints = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.nchc.org.tw/api/interpreter",
 ]
 headers = {
     "User-Agent": "Namyslow3D-CityCache/1.0 (public OSM data bootstrap)",
@@ -46,11 +48,11 @@ for index, bounds in enumerate(tiles):
     query = query_template.format(box=box).encode()
     last_error = None
     elements = None
-    for attempt in range(5):
+    for attempt in range(16):
         endpoint = endpoints[attempt % len(endpoints)]
         try:
             request = urllib.request.Request(endpoint, data=query, headers=headers, method="POST")
-            with urllib.request.urlopen(request, timeout=180) as response:
+            with urllib.request.urlopen(request, timeout=240) as response:
                 payload = json.loads(response.read())
             elements = payload.get("elements")
             if not isinstance(elements, list):
@@ -58,8 +60,8 @@ for index, bounds in enumerate(tiles):
             break
         except Exception as exc:
             last_error = exc
-            print(f"Tile {index + 1}/4 attempt {attempt + 1} failed: {exc}", flush=True)
-            time.sleep(min(20, 3 * (attempt + 1)))
+            print(f"Tile {index + 1}/4 endpoint {endpoint} attempt {attempt + 1}/16 failed: {exc}", flush=True)
+            time.sleep(min(25, 4 + 2 * (attempt % len(endpoints))))
     if elements is None:
         raise SystemExit(f"Could not build tile {index + 1} ({box}): {last_error}")
     result["tiles"][box] = elements
