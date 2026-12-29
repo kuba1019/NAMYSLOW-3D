@@ -47,12 +47,14 @@ headers = {
 cache_path = "data/namyslow-osm-v1.json.gz"
 os.makedirs("data", exist_ok=True)
 cached_tiles = {}
+cached_generated_at = None
 if os.path.exists(cache_path):
     try:
         with gzip.open(cache_path, "rt", encoding="utf-8") as handle:
             old = json.load(handle)
         if old.get("version") == 1 and old.get("bbox") == BBOX and isinstance(old.get("tiles"), dict):
             cached_tiles = old["tiles"]
+            cached_generated_at = old.get("generatedAt")
             print(f"Loaded {len(cached_tiles)}/4 previously cached tiles", flush=True)
     except Exception as exc:
         print(f"Ignoring unreadable previous cache: {exc}", flush=True)
@@ -60,7 +62,7 @@ if os.path.exists(cache_path):
 result = {
     "version": 1,
     "bbox": BBOX,
-    "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    "generatedAt": cached_generated_at,
     "tiles": dict(cached_tiles),
 }
 fresh = 0
@@ -97,6 +99,13 @@ for index, bounds in enumerate(tiles):
 
 if not result["tiles"]:
     raise SystemExit("No city tiles could be fetched and no previous cache exists; refusing to publish an empty package.")
+
+if result["tiles"] == cached_tiles and cached_generated_at:
+    # Identyczne dane nie powinny tworzyć nowego commitu ani uruchamiać Render.
+    result["generatedAt"] = cached_generated_at
+    print("OSM tile contents unchanged; preserving generatedAt.", flush=True)
+else:
+    result["generatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 raw = json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 compressed = gzip.compress(raw, compresslevel=8, mtime=0)
