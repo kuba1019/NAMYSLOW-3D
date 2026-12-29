@@ -84,7 +84,9 @@ function init(){
   const mobile=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
   const dpr=Math.max(1,window.devicePixelRatio||1);
   const lowPower=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
-  viewer.resolutionScale=mobile?Cesium.Math.clamp((lowPower?1.5:1.8)/dpr,lowPower?.62:.68,.88):1;
+  // Na telefonach ogranicz nadmiarowe piksele i MSAA; geometria ulic i budynków pozostaje bez zmian.
+  viewer.resolutionScale=mobile?Cesium.Math.clamp((lowPower?1.42:1.58)/dpr,lowPower?.62:.66,.80):1;
+  if(mobile&&'msaaSamples'in viewer.scene)viewer.scene.msaaSamples=1;
   viewer.scene.requestRender();
  };
  updateRenderResolution();
