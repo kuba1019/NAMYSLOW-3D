@@ -30,13 +30,13 @@ jobs:
         run: python3 scripts/build_city_cache.py
       - name: Commit refreshed city cache
         run: |
-          if git diff --quiet -- data/namyslow-osm-v1.json.gz; then
+          git add data/namyslow-osm-v1.json.gz
+          if git diff --cached --quiet; then
             echo "City cache is unchanged."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/namyslow-osm-v1.json.gz
           git commit -m "Refresh shared Namysłów OSM city cache"
           git pull --rebase origin main
           git push
