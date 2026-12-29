@@ -7,7 +7,7 @@
 *{box-sizing:border-box}html,body,#cesiumContainer{width:100%;height:100%;margin:0;overflow:hidden;background:#101820;font-family:system-ui,Arial}#cesiumContainer{position:absolute;inset:0}.cesium-viewer-bottom{display:none}.cesium-widget-credits{display:block!important;right:6px!important;bottom:3px!important;font-size:10px!important;opacity:.8}
 #top{position:absolute;z-index:5;top:env(safe-area-inset-top,8px);left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}.brand,.pill,.panel,.controls{background:#101820e8;color:#fff;border:1px solid #ffffff25;border-radius:13px;backdrop-filter:blur(10px);box-shadow:0 4px 20px #0005}.brand{padding:9px 13px;font-weight:800;letter-spacing:.4px}.brand small{display:block;font-weight:500;color:#b9c9d4;font-size:10px;letter-spacing:0}.actions{display:flex;gap:6px;pointer-events:auto}.pill,button{padding:9px 11px;color:#fff;background:#182b3a;border:1px solid #ffffff25;border-radius:10px;font-weight:650;font-size:12px}
 #status{position:absolute;z-index:5;top:64px;left:10px;padding:8px 11px;font-size:11px;color:#d9e7ef;max-width:75%;pointer-events:none}
-#loading{position:absolute;z-index:10;inset:0;display:grid;place-items:center;background:#101820;color:white;text-align:center;padding:25px}.loadbox{max-width:330px}.spinner{width:34px;height:34px;border:3px solid #526575;border-top-color:#6bc5ff;border-radius:50%;margin:0 auto 15px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#loading{position:absolute;z-index:10;inset:0;display:grid;place-items:center;background:#101820c9;color:white;text-align:center;padding:25px;backdrop-filter:blur(2px);pointer-events:none}.loadbox{max-width:330px}.spinner{width:34px;height:34px;border:3px solid #526575;border-top-color:#6bc5ff;border-radius:50%;margin:0 auto 15px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #controls{position:absolute;z-index:6;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:end;pointer-events:none}.pad,.pedals{display:flex;gap:7px;pointer-events:auto}.pad{align-items:end}.pedals{flex-direction:column}.drive{min-width:60px;min-height:54px;font-size:13px;background:#19364a}.pedal{min-width:72px;min-height:58px;background:#17623f}.brake{background:#7a2c2c}.wide{min-width:78px}
 #hud{position:absolute;z-index:6;right:10px;bottom:88px;background:#101820e8;color:#fff;border:1px solid #ffffff30;border-radius:12px;padding:10px 13px;min-width:105px;text-align:center;pointer-events:none;box-shadow:0 4px 18px #0005}#hud strong{display:block;font-size:25px;line-height:1.1;font-variant-numeric:tabular-nums}#hud small{font-size:10px;color:#b9c9d4;letter-spacing:.8px}#help{position:absolute;z-index:5;bottom:85px;left:10px;background:#101820d9;color:#dce7ed;border-radius:10px;padding:7px 10px;font-size:10px;pointer-events:none}
 #search{position:absolute;z-index:7;top:110px;right:10px;width:min(260px,65vw);display:none;background:#101820ed;padding:10px;border-radius:12px;color:#fff}#search input{width:100%;padding:10px;border-radius:8px;border:1px solid #526575;background:#0b141c;color:white}#toast{position:absolute;z-index:15;bottom:155px;left:50%;transform:translateX(-50%);background:#101820ed;color:white;padding:9px 14px;border-radius:10px;font-size:12px;display:none}
@@ -56,6 +56,31 @@ function rebuildFacadeGrid(){
  }
 }
 const CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
+// Trwała pamięć danych OSM: po pierwszym pełnym pobraniu miasto otwiera się
+// z IndexedDB zamiast czekać na cztery zapytania do publicznego Overpass API.
+const OSM_CACHE_DB='namyslow-osm-cache-v1',OSM_CACHE_STORE='tiles',OSM_CACHE_MAX_AGE=30*24*60*60*1000;
+let osmCacheDbPromise=null;
+function openOSMCache(){
+ if(!('indexedDB'in window))return Promise.resolve(null);
+ if(!osmCacheDbPromise)osmCacheDbPromise=new Promise(resolve=>{
+  try{const req=indexedDB.open(OSM_CACHE_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(OSM_CACHE_STORE))req.result.createObjectStore(OSM_CACHE_STORE,{keyPath:'key'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null);req.onblocked=()=>resolve(null);}catch(_){resolve(null);}
+ });
+ return osmCacheDbPromise;
+}
+async function readOSMCache(key){
+ const db=await openOSMCache();if(!db)return null;
+ return new Promise(resolve=>{try{const req=db.transaction(OSM_CACHE_STORE,'readonly').objectStore(OSM_CACHE_STORE).get(key);req.onsuccess=()=>{const v=req.result;resolve(v&&Date.now()-v.savedAt<OSM_CACHE_MAX_AGE?v:null);};req.onerror=()=>resolve(null);}catch(_){resolve(null);}});
+}
+async function writeOSMCache(key,elements){
+ const db=await openOSMCache();if(!db||!Array.isArray(elements))return;
+ return new Promise(resolve=>{try{const tx=db.transaction(OSM_CACHE_STORE,'readwrite');tx.objectStore(OSM_CACHE_STORE).put({key,savedAt:Date.now(),elements});tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);tx.onabort=()=>resolve(false);}catch(_){resolve(false);}});
+}
+async function refreshOSMCacheTile(key,query){
+ for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+  try{const response=await fetch(url,{method:'POST',body:query,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(20000)});if(!response.ok)continue;const data=await response.json();await writeOSMCache(key,data.elements||[]);return;}catch(_){}
+ }
+}
+
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
 function buildingWallHeight(tags){
@@ -199,16 +224,25 @@ async function loadOSM(){
   while(nextTile<tiles.length){
    const tileIndex=nextTile++,box=tiles[tileIndex].map(v=>v.toFixed(6)).join(',');
    const q='[out:json][timeout:12];(way["highway"]('+box+');way["building"]('+box+');way["leisure"~"park|garden|playground"]('+box+');way["landuse"~"grass|forest|recreation_ground"]('+box+');way["natural"="tree_row"]('+box+');node["natural"="tree"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way|bus_stop"]('+box+');node["amenity"~"bench|waste_basket|bicycle_parking|post_box|vending_machine"]('+box+');node["emergency"="fire_hydrant"]('+box+');node["barrier"="bollard"]('+box+'););out geom;';
+   const cacheKey='namyslow-initial-'+box;
    let result=null,lastError=null;
-   for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-    try{
-     const response=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(14000)});
-     if(!response.ok)throw new Error('HTTP '+response.status);
-     result=await response.json();break;
-    }catch(error){lastError=error;}
+   const cached=await readOSMCache(cacheKey);
+   if(cached){
+    result={elements:cached.elements};
+    tileResults[tileIndex]=cached.elements||[];
+    // Odświeżaj zapis w tle, nie blokując wejścia do miasta.
+    refreshOSMCacheTile(cacheKey,q);
+   }else{
+    for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+     try{
+      const response=await fetch(url,{method:'POST',body:q,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(14000)});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      result=await response.json();break;
+     }catch(error){lastError=error;}
+    }
+    if(!result)tileErrors.push('kafelek '+(tileIndex+1)+': '+(lastError&&lastError.message||'błąd pobierania'));
+    else{tileResults[tileIndex]=result.elements||[];writeOSMCache(cacheKey,tileResults[tileIndex]);}
    }
-   if(!result)tileErrors.push('kafelek '+(tileIndex+1)+': '+(lastError&&lastError.message||'błąd pobierania'));
-   else tileResults[tileIndex]=result.elements||[];
    finishedTiles++;
    status.textContent='Pobieranie miasta: '+finishedTiles+'/'+tiles.length+' obszarów…';
   }
