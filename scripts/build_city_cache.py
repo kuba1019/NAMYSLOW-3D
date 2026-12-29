@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build a shared, compressed OSM bootstrap cache for Namysłów."""
+"""Build or incrementally refresh the shared OSM bootstrap cache for Namysłów."""
 import gzip
 import json
+import math
 import os
 import time
 import urllib.error
@@ -9,6 +10,7 @@ import urllib.request
 
 SOUTH, WEST, NORTH, EAST = 51.060, 17.690, 51.092, 17.752
 CENTER_LAT, CENTER_LON = 51.0755, 17.7222
+BBOX = "51.060,17.690,51.092,17.752"
 MID_LAT, MID_LON = (SOUTH + NORTH) / 2, (WEST + EAST) / 2
 tiles = [
     [SOUTH, WEST, MID_LAT, MID_LON],
@@ -18,7 +20,7 @@ tiles = [
 ]
 tiles.sort(key=lambda b: (
     ((b[0] + b[2]) / 2 - CENTER_LAT) ** 2
-    + (((b[1] + b[3]) / 2 - CENTER_LON) * __import__("math").cos(CENTER_LAT * __import__("math").pi / 180)) ** 2
+    + (((b[1] + b[3]) / 2 - CENTER_LON) * math.cos(CENTER_LAT * math.pi / 180)) ** 2
 ))
 query_template = (
     '[out:json][timeout:25];('
@@ -38,11 +40,31 @@ endpoints = [
     "https://overpass.nchc.org.tw/api/interpreter",
 ]
 headers = {
-    "User-Agent": "Namyslow3D-CityCache/1.0 (public OSM data bootstrap)",
+    "User-Agent": "Namyslow3D-CityCache/1.1 (public OSM data bootstrap)",
     "Content-Type": "text/plain; charset=utf-8",
     "Accept": "application/json",
 }
-result = {"version": 1, "bbox": "51.060,17.690,51.092,17.752", "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "tiles": {}}
+cache_path = "data/namyslow-osm-v1.json.gz"
+os.makedirs("data", exist_ok=True)
+cached_tiles = {}
+if os.path.exists(cache_path):
+    try:
+        with gzip.open(cache_path, "rt", encoding="utf-8") as handle:
+            old = json.load(handle)
+        if old.get("version") == 1 and old.get("bbox") == BBOX and isinstance(old.get("tiles"), dict):
+            cached_tiles = old["tiles"]
+            print(f"Loaded {len(cached_tiles)}/4 previously cached tiles", flush=True)
+    except Exception as exc:
+        print(f"Ignoring unreadable previous cache: {exc}", flush=True)
+
+result = {
+    "version": 1,
+    "bbox": BBOX,
+    "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    "tiles": dict(cached_tiles),
+}
+fresh = 0
+failed = 0
 for index, bounds in enumerate(tiles):
     box = ",".join(f"{v:.6f}" for v in bounds)
     query = query_template.format(box=box).encode()
@@ -62,16 +84,24 @@ for index, bounds in enumerate(tiles):
             last_error = exc
             print(f"Tile {index + 1}/4 endpoint {endpoint} attempt {attempt + 1}/16 failed: {exc}", flush=True)
             time.sleep(min(25, 4 + 2 * (attempt % len(endpoints))))
-    if elements is None:
-        raise SystemExit(f"Could not build tile {index + 1} ({box}): {last_error}")
-    result["tiles"][box] = elements
-    print(f"Tile {index + 1}/4: {len(elements)} OSM elements", flush=True)
+    if elements is not None:
+        result["tiles"][box] = elements
+        fresh += 1
+        print(f"Tile {index + 1}/4 refreshed: {len(elements)} OSM elements", flush=True)
+    else:
+        failed += 1
+        if box in cached_tiles:
+            print(f"Tile {index + 1}/4: retaining previous cached data ({len(cached_tiles[box])} elements); latest error: {last_error}", flush=True)
+        else:
+            print(f"Tile {index + 1}/4: no data available yet; it will use the live OSM fallback. Error: {last_error}", flush=True)
 
-os.makedirs("data", exist_ok=True)
+if not result["tiles"]:
+    raise SystemExit("No city tiles could be fetched and no previous cache exists; refusing to publish an empty package.")
+
 raw = json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 compressed = gzip.compress(raw, compresslevel=8, mtime=0)
 if len(compressed) > 90 * 1024 * 1024:
     raise SystemExit(f"Compressed city cache is too large for a safe GitHub commit: {len(compressed)} bytes")
-with open("data/namyslow-osm-v1.json.gz", "wb") as handle:
+with open(cache_path, "wb") as handle:
     handle.write(compressed)
-print(f"Shared cache written: {len(raw)} bytes JSON, {len(compressed)} bytes gzip", flush=True)
+print(f"Shared cache written: {len(result['tiles'])}/4 tiles, {fresh} refreshed, {failed} unavailable; {len(raw)} bytes JSON, {len(compressed)} bytes gzip", flush=True)
