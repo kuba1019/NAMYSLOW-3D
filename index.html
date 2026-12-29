@@ -198,7 +198,7 @@ async function loadOSM(){
  const loadTile=async()=>{
   while(nextTile<tiles.length){
    const tileIndex=nextTile++,box=tiles[tileIndex].map(v=>v.toFixed(6)).join(',');
-   const q='[out:json][timeout:12];(way["highway"]('+box+');way["building"]('+box+');way["leisure"~"park|garden|playground"]('+box+');way["landuse"~"grass|forest|recreation_ground"]('+box+');way["natural"="tree_row"]('+box+');node["natural"="tree"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+box+'););out geom;';
+   const q='[out:json][timeout:12];(way["highway"]('+box+');way["building"]('+box+');way["leisure"~"park|garden|playground"]('+box+');way["landuse"~"grass|forest|recreation_ground"]('+box+');way["natural"="tree_row"]('+box+');node["natural"="tree"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way|bus_stop"]('+box+');node["amenity"~"bench|waste_basket|bicycle_parking|post_box|vending_machine"]('+box+');node["emergency"="fire_hydrant"]('+box+');node["barrier"="bollard"]('+box+'););out geom;';
    let result=null,lastError=null;
    for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{
@@ -233,7 +233,7 @@ async function loadOSM(){
    if(elementIndex%16===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
    elementIndex++;
   const t=el.tags||{};
-  if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else if(['traffic_signals','street_lamp','stop','give_way'].includes(t.highway))streetObjects.push({point:p,type:t.highway,tags:t});continue}
+  if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else{const objectType=streetObjectType(t);if(objectType)streetObjects.push({point:p,type:objectType,tags:t});}continue}
   if(!el.geometry||el.geometry.length<2)continue;
   const coords=[];
   // Także początkowy import OSM przelicza długie ulice etapami.
@@ -423,7 +423,7 @@ async function pumpOSMTileQueue(){
    const size=OSM_STREAM_TILE_SIZE,x0=tile.tx*size,y0=tile.ty*size,corners=[localToGeo(x0,y0),localToGeo(x0+size,y0+size)];
    const south=Math.min(corners[0].lat,corners[1].lat),north=Math.max(corners[0].lat,corners[1].lat),west=Math.min(corners[0].lon,corners[1].lon),east=Math.max(corners[0].lon,corners[1].lon);
    const box=[south,west,north,east].map(v=>v.toFixed(6)).join(',');
-   const query='[out:json][timeout:18];(way["highway"]('+box+');way["building"]('+box+');node["natural"="tree"]('+box+');way["natural"="tree_row"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way"]('+box+');way["leisure"]('+box+');way["landuse"]('+box+'););out geom;';
+   const query='[out:json][timeout:18];(way["highway"]('+box+');way["building"]('+box+');node["natural"="tree"]('+box+');way["natural"="tree_row"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way|bus_stop"]('+box+');node["amenity"~"bench|waste_basket|bicycle_parking|post_box|vending_machine"]('+box+');node["emergency"="fire_hydrant"]('+box+');node["barrier"="bollard"]('+box+');way["leisure"]('+box+');way["landuse"]('+box+'););out geom;';
    let result=null,lastError=null;
    for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{const response=await fetch(url,{method:'POST',body:query,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(20000)});if(!response.ok)throw new Error('HTTP '+response.status);result=await response.json();break;}catch(error){lastError=error;}
@@ -438,7 +438,7 @@ async function pumpOSMTileQueue(){
      const point=projectLocal(el.lat,el.lon);
      if(tags.natural==='tree')tileTrees.push({point,tags});
      else if(tags.highway==='crossing')tileCrossings.push(point);
-     else if(['traffic_signals','street_lamp','stop','give_way'].includes(tags.highway))tileStreetObjects.push({point,type:tags.highway});
+     else{const objectType=streetObjectType(tags);if(objectType)tileStreetObjects.push({point,type:objectType});}
      continue;
     }
     if(!el.geometry||el.geometry.length<2)continue;
@@ -897,10 +897,44 @@ async function refreshFacadeDetails(force=false){
  }
  lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();
 }
+function streetObjectType(tags){
+ if(['traffic_signals','street_lamp','stop','give_way'].includes(tags.highway))return tags.highway;
+ if(tags.highway==='bus_stop')return 'bus_stop';
+ if(tags.amenity==='bench')return 'bench';if(tags.amenity==='waste_basket')return 'waste_basket';
+ if(tags.amenity==='bicycle_parking')return 'bicycle_parking';if(tags.amenity==='post_box')return 'post_box';
+ if(tags.amenity==='vending_machine')return 'vending_machine';if(tags.emergency==='fire_hydrant')return 'fire_hydrant';
+ if(tags.barrier==='bollard')return 'bollard';return null;
+}
 function addStreetObject(p,type,batch,roads=driveRoads){
  const x=p.x,y=p.y,base=.22,distance=Math.hypot(x-carX,y-carY);
  const add=o=>batch.push(viewer.entities.add(o));
  const poleColor=Cesium.Color.fromCssColorString('#343b40');
+ // Dodatkowe obiekty uliczne z OSM otrzymują osobne bryły 3D.
+ if(['bench','waste_basket','bicycle_parking','post_box','vending_machine','fire_hydrant','bollard','bus_stop'].includes(type)){
+  if(distance>1150){add({position:world(x,y,1),point:{pixelSize:4,color:Cesium.Color.fromCssColorString(type==='fire_hydrant'?'#d83a32':'#c6d0d5')}});return;}
+  const box=(ox,oy,z,dx,dy,dz,color)=>add({position:world(x+ox,y+oy,z),box:{dimensions:new Cesium.Cartesian3(dx,dy,dz),material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#343b40')}});
+  const cyl=(ox,oy,z,length,r,color)=>add({position:world(x+ox,y+oy,z),cylinder:{length,topRadius:r,bottomRadius:r*1.12,material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#343b40')}});
+  if(type==='bench'){
+   box(0,0,.48,1.65,.48,.12,'#8b6545');box(0,-.19,.86,1.65,.12,.72,'#8b6545');
+   for(const ox of [-.68,.68]){box(ox,0,.23,.09,.43,.46,'#424b50');box(ox,-.17,.73,.08,.08,.55,'#424b50');}
+   for(let slat=-2;slat<=2;slat++)box(slat*.29,.015,.555,.24,.49,.035,'#b68a5c');
+  }else if(type==='waste_basket'){
+   cyl(0,0,.58,1.05,.27,'#52656b');cyl(0,0,1.13,.12,.29,'#303a3e');box(0,0,.18,.12,.12,.34,'#343b40');
+  }else if(type==='bicycle_parking'){
+   for(const ox of [-.75,0,.75])add({polyline:{positions:[world(x+ox,y,.18),world(x+ox,y,.72),world(x+ox+.32,y,.72),world(x+ox+.32,y,.18)],width:.12,material:Cesium.Color.fromCssColorString('#9da8ad')}});
+  }else if(type==='post_box'){
+   cyl(0,0,.72,1.35,.34,'#b83232');box(0,-.34,1.13,.34,.045,.08,'#f2dfc8');
+  }else if(type==='vending_machine'){
+   box(0,0,1.05,.85,.58,2.1,'#697c83');box(0,-.305,1.16,.58,.035,1.18,'#8db4c2');box(.23,-.33,.44,.18,.045,.12,'#d7e1df');
+  }else if(type==='fire_hydrant'){
+   cyl(0,0,.48,.82,.18,'#d83b32');cyl(0,0,.94,.18,.23,'#d83b32');for(const ox of [-.22,.22])cyl(ox,0,.67,.18,.095,'#d83b32');
+  }else if(type==='bollard'){
+   cyl(0,0,.48,.82,.13,'#626b70');cyl(0,0,.9,.08,.14,'#e3c44b');
+  }else if(type==='bus_stop'){
+   cyl(0,0,1.45,2.8,.045,'#58666d');box(0,-.05,2.52,.62,.08,.48,'#2679a8');box(0,0,.9,.9,.18,.12,'#606d70');box(0,.05,.95,.08,.12,1.65,'#53636a');
+  }
+  return;
+ }
  if(type==='street_lamp'){
   // Dalekie latarnie są pojedynczym punktem światła; pełny słup i wysięgnik
   // powstają dopiero w zasięgu, w którym widać ich geometrię.
