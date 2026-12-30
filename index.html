@@ -637,7 +637,32 @@ function addGreenArea(area,batch){
  const park=kind==='park'||kind==='garden'||kind==='recreation_ground';
  const playground=kind==='playground';
  const col=parking?'#777873':forest?'#345d3d':playground?'#63834f':'#55794c';
- batch.push(viewer.entities.add({polygon:{hierarchy:positions,material:Cesium.Color.fromCssColorString(col).withAlpha(.82),height:.08,perPositionHeight:false},properties:{type:'zieleń'}}));
+ batch.push(viewer.entities.add({polygon:{hierarchy:positions,material:Cesium.Color.fromCssColorString(col).withAlpha(.82),height:.08,perPositionHeight:false},properties:{type:parking?'parking':'zieleń'}}));
+ if(parking&&area.coords.length>=4){
+  // Oznaczenia stanowisk wyznaczane z najdłuższej krawędzi parkingu.
+  // Linie są rysowane tylko wtedy, gdy środek poligonu wskazuje wystarczającą głębokość.
+  let edgeIndex=0,edgeLength=0;
+  for(let i=0;i<area.coords.length;i++){
+   const a=area.coords[i],b=area.coords[(i+1)%area.coords.length],d=Math.hypot(b.x-a.x,b.y-a.y);
+   if(d>edgeLength){edgeLength=d;edgeIndex=i;}
+  }
+  const a=area.coords[edgeIndex],b=area.coords[(edgeIndex+1)%area.coords.length];
+  const cx=area.coords.reduce((v,p)=>v+p.x/area.coords.length,0),cy=area.coords.reduce((v,p)=>v+p.y/area.coords.length,0);
+  const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,ex=b.x-a.x,ey=b.y-a.y,elen=Math.hypot(ex,ey)||1;
+  let nx=-ey/elen,ny=ex/elen;
+  if((cx-mx)*nx+(cy-my)*ny<0){nx=-nx;ny=-ny;}
+  const depth=(cx-mx)*nx+(cy-my)*ny;
+  if(edgeLength>8&&depth>5.2){
+   const count=Math.min(24,Math.floor((edgeLength-1)/2.5));
+   const mark=Cesium.Color.fromCssColorString('#e6e3d8').withAlpha(.78);
+   for(let k=0;k<=count;k++){
+    const u=(k+.5)/(count+1),x=a.x+ex*u,y=a.y+ey*u;
+    const end=world(x+nx*Math.min(4.7,depth*.72),y+ny*Math.min(4.7,depth*.72),.16);
+    const start=world(x,y,.16);
+    batch.push(viewer.entities.add({polyline:{positions:[start,end],width:1.5,material:mark},properties:{type:'oznaczenie parkingowe'}}));
+   }
+  }
+ }
  // Niskie krzewy wzdłuż obrzeży skwerów i ogrodów. Rozmieszczenie wynika
  // z geometrii OSM, jest powtarzalne i ograniczone limitem na każdy obszar.
  if(!parking&&!forest&&(park||playground)&&area.coords.length>=4){
