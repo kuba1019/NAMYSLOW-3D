@@ -2526,6 +2526,25 @@ function toggleMeshPick(){
  }
 }
 let nmtTerrainPrimitives=new Map();
+const NAMYSLOW_NMT_DB='namyslow-nmt-cache-v1';
+function openNamyslowNmtDb(){
+ return new Promise((resolve,reject)=>{
+  if(!('indexedDB' in window)){reject(new Error('IndexedDB niedostępne'));return;}
+  const req=indexedDB.open(NAMYSLOW_NMT_DB,1);
+  req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('rasters'))db.createObjectStore('rasters',{keyPath:'key'});};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Błąd IndexedDB'));
+ });
+}
+async function getNamyslowNmtRaster(key){
+ const db=await openNamyslowNmtDb();
+ try{return await new Promise((resolve,reject)=>{const tx=db.transaction('rasters','readonly'),req=tx.objectStore('rasters').get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);});}
+ finally{db.close();}
+}
+async function saveNamyslowNmtRaster(key,blob,meta){
+ const db=await openNamyslowNmtDb();
+ try{await new Promise((resolve,reject)=>{const tx=db.transaction('rasters','readwrite');tx.objectStore('rasters').put({key,blob,bbox:meta.bbox,width:meta.width,height:meta.height,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Zapis przerwany'));});}
+ finally{db.close();}
+}
 window.NAMYSLOW_NMT_HEIGHT_TILES=window.NAMYSLOW_NMT_HEIGHT_TILES||{};
 function sampleNamyslowNmtHeight(lon,lat){
  if(!window.proj4||!Number.isFinite(lon)||!Number.isFinite(lat))return null;
@@ -2578,82 +2597,39 @@ async function inspectNmtWcs(){
     describe.disabled=true;describe.textContent='ODCZYT…';
     try{
      const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'DescribeCoverage',COVERAGE:item.name});
-     const res=await fetch('https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?'+q.toString(),{headers});
-     const body=await res.text();if(!res.ok)throw new Error('HTTP '+res.status+' '+body.slice(0,250));
-     const parsed=new DOMParser().parseFromString(body,'text/xml');
-     if(parsed.querySelector('parsererror'))throw new Error('Nieprawidłowy XML odpowiedzi.');
-     const info=document.createElement('pre');info.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;margin-top:6px;font-size:11px';
-     const keyNodes=descendants(parsed).filter(n=>/^(name|label|nativeFormat|supportedFormat|crs|srs|lonLatEnvelope|envelope|origin|offsetVector)$/i.test(n.localName));
-     const lines=keyNodes.map(n=>n.localName+': '+(n.textContent||'').trim()).filter(x=>x.length>3);
-     info.textContent=lines.length?lines.join('\n'):body.slice(0,2600);
-     row.appendChild(info);describe.textContent='PARAMETRY ODCZYTANE';
-    }catch(error){describe.textContent='BŁĄD — PONÓW';const err=document.createElement('div');err.textContent=error.message||String(error);row.appendChild(err);describe.disabled=false;}
-   };
-   row.appendChild(describe);panel.appendChild(row);
-  });
-  const testButton=document.createElement('button');
-  testButton.textContent='POBIERZ WYBRANY KAFEL NMT (4 km²)';
-  testButton.style.cssText='display:block;margin-top:12px;background:#145b47';
-  const tilePicker=document.createElement('div');
-  tilePicker.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:12px;max-width:330px';
-  const tileChoices=[
-   {x:-1,y:1,label:'PÓŁNOCNY-ZACHÓD'},{x:0,y:1,label:'PÓŁNOC'},{x:1,y:1,label:'PÓŁNOCNY-WSCHÓD'},
-   {x:-1,y:0,label:'ZACHÓD'},{x:0,y:0,label:'CENTRUM'},{x:1,y:0,label:'WSCHÓD'},
-   {x:-1,y:-1,label:'POŁUDNIOWY-ZACHÓD'},{x:0,y:-1,label:'POŁUDNIE'},{x:1,y:-1,label:'POŁUDNIOWY-WSCHÓD'}
-  ];
-  tileChoices.forEach(tile=>{
-   const choice=document.createElement('button');
-   choice.type='button';choice.textContent=tile.label;
-   choice.style.cssText='font-size:10px;padding:7px 3px;min-height:34px';
-   if(tile.x===0&&tile.y===0)choice.style.background='#245b87';
-   choice.onclick=()=>{
-    nmtTileOffset={x:tile.x,y:tile.y};
-    tilePicker.querySelectorAll('button').forEach(b=>b.style.outline='none');
-    choice.style.outline='2px solid #78c8ff';
-    testButton.textContent='POBIERZ KAFEL: '+tile.label+' (4 km²)';
-    status.textContent='Wybrano kafel NMT '+tile.label+'. Pobierz go przyciskiem poniżej.';
-   };
-   tilePicker.appendChild(choice);
-  });
-  panel.appendChild(tilePicker);
-  testButton.onclick=async()=>{
-   testButton.disabled=true;
-   testButton.textContent='START ŻĄDANIA…';
-   status.textContent='Rozpoczynam pobieranie małego rastra NMT z GUGiK…';
-   const report=document.createElement('pre');
-   report.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;margin-top:8px;font-size:11px';
-   report.textContent='Start żądania GetCoverage…';
-   panel.appendChild(report);
-   const controller=new AbortController();
-   const timeout=setTimeout(()=>controller.abort(),nmtWideAreaMode?100000:60000);
-   try{
-    // Rozszerzony raster 1 km² wokół wcześniej sprawdzonego fragmentu; 1 m/piksel.
-    const baseBbox=[409020,356332,411068,358380];
-    const shiftX=nmtTileOffset.x*2048,shiftY=nmtTileOffset.y*2048;
-    const bbox=nmtWideAreaMode?[406972,354284,413116,360428]:[baseBbox[0]+shiftX,baseBbox[1]+shiftY,baseBbox[2]+shiftX,baseBbox[3]+shiftY];
-    const rasterSize=nmtWideAreaMode?1536:1024;
-    const meshStep=nmtWideAreaMode?3:2;
-    const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'GetCoverage',COVERAGE:'DTM_PL-KRON86-NH_TIFF',CRS:'EPSG:2180',BBOX:bbox.join(','),WIDTH:String(rasterSize),HEIGHT:String(rasterSize),FORMAT:'image/tiff'});
-    testButton.textContent='ŁĄCZENIE Z GUGiK…';
-    const res=await fetch('https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?'+q.toString(),{headers:{apikey:headers.apikey},signal:controller.signal});
-    if(!res.ok)throw new Error('GetCoverage HTTP '+res.status+': '+(await res.text()).slice(0,500));
-    const total=Number(res.headers.get('content-length'))||0;
-    const reader=res.body?.getReader();
-    if(!reader)throw new Error('Serwer nie zwrócił strumienia danych.');
-    const chunks=[];let received=0;
-    while(true){
-     const part=await reader.read();
-     if(part.done)break;
-     chunks.push(part.value);received+=part.value.byteLength;
-     testButton.textContent='POBIERANIE '+(received/1024).toFixed(0)+' KB'+(total?' / '+(total/1024).toFixed(0)+' KB':'');
-     report.textContent='Odpowiedź HTTP '+res.status+'\\nOdebrano: '+(received/1048576).toFixed(2)+' MB'+(total?' / '+(total/1048576).toFixed(2)+' MB':'')+'\\nTyp: '+(res.headers.get('content-type')||'nieznany')+'\\nCzekam na zakończenie strumienia…';
-     if(received>30*1024*1024)throw new Error('Raster przekroczył limit diagnostyczny 30 MB.');
+     const cacheKey=bbox.join(',');
+    let res=null,blob=null,cacheNote='';
+    try{
+     const saved=await getNamyslowNmtRaster(cacheKey);
+     if(saved&&saved.blob instanceof Blob&&saved.blob.size>1000){
+      blob=saved.blob;cacheNote='\nŹródło: pamięć urządzenia (IndexedDB), zapisano '+new Date(saved.savedAt).toLocaleString('pl-PL');
+      testButton.textContent='WCZYTYWANIE Z PAMIĘCI…';
+     }
+    }catch(cacheError){console.warn('Odczyt cache NMT:',cacheError);}
+    if(!blob){
+     testButton.textContent='ŁĄCZENIE Z GUGiK…';
+     res=await fetch('https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?'+q.toString(),{headers:{apikey:headers.apikey},signal:controller.signal});
+     if(!res.ok)throw new Error('GetCoverage HTTP '+res.status+': '+(await res.text()).slice(0,500));
+     const total=Number(res.headers.get('content-length'))||0;
+     const reader=res.body?.getReader();
+     if(!reader)throw new Error('Serwer nie zwrócił strumienia danych.');
+     const chunks=[];let received=0;
+     while(true){
+      const part=await reader.read();
+      if(part.done)break;
+      chunks.push(part.value);received+=part.value.byteLength;
+      testButton.textContent='POBIERANIE '+(received/1024).toFixed(0)+' KB'+(total?' / '+(total/1024).toFixed(0)+' KB':'');
+      report.textContent='Odpowiedź HTTP '+res.status+'\\nOdebrano: '+(received/1048576).toFixed(2)+' MB'+(total?' / '+(total/1048576).toFixed(2)+' MB':'')+'\\nTyp: '+(res.headers.get('content-type')||'nieznany')+'\\nCzekam na zakończenie strumienia…';
+      if(received>30*1024*1024)throw new Error('Raster przekroczył limit diagnostyczny 30 MB.');
+     }
+     blob=new Blob(chunks,{type:res.headers.get('content-type')||'image/tiff'});
+     try{await saveNamyslowNmtRaster(cacheKey,blob,{bbox,width:rasterSize,height:rasterSize});cacheNote='\\nKopia zapisana w pamięci urządzenia.';}
+     catch(cacheError){console.warn('Nie udało się zapisać cache NMT:',cacheError);cacheNote='\\nNie udało się zapisać kopii offline: '+(cacheError.message||cacheError);}
     }
-    const blob=new Blob(chunks,{type:res.headers.get('content-type')||'image/tiff'});
     const bytes=new Uint8Array(await blob.slice(0,16).arrayBuffer());
     const signature=Array.from(bytes).map(v=>v.toString(16).padStart(2,'0')).join(' ');
     const isTiff=(bytes[0]===0x49&&bytes[1]===0x49&&bytes[2]===0x2a&&bytes[3]===0x00)||(bytes[0]===0x4d&&bytes[1]===0x4d&&bytes[2]===0x00&&bytes[3]===0x2a);
-    report.textContent='WCS GetCoverage: HTTP '+res.status+'\\nTyp: '+(res.headers.get('content-type')||blob.type||'nieznany')+'\\nRozmiar: '+(blob.size/1048576).toFixed(3)+' MB\\nSygnatura TIFF: '+(isTiff?'PRAWIDŁOWA':'niepotwierdzona')+'\\nPierwsze 16 bajtów: '+signature+'\\nZakres EPSG:2180: '+bbox.join(', ')+'\\nObszar: '+((bbox[2]-bbox[0])*(bbox[3]-bbox[1])/1000000).toFixed(2)+' km²\\nRozdzielczość: ok. '+((bbox[2]-bbox[0])/rasterSize).toFixed(1)+' m/piksel ('+rasterSize+' × '+rasterSize+')';
+    report.textContent=(res?'WCS GetCoverage: HTTP '+res.status:'Raster z pamięci urządzenia')+'\\nTyp: '+(res?.headers.get('content-type')||blob.type||'nieznany')+'\\nRozmiar: '+(blob.size/1048576).toFixed(3)+' MB\\nSygnatura TIFF: '+(isTiff?'PRAWIDŁOWA':'niepotwierdzona')+'\\nPierwsze 16 bajtów: '+signature+'\\nZakres EPSG:2180: '+bbox.join(', ')+'\\nObszar: '+((bbox[2]-bbox[0])*(bbox[3]-bbox[1])/1000000).toFixed(2)+' km²\\nRozdzielczość: ok. '+((bbox[2]-bbox[0])/rasterSize).toFixed(1)+' m/piksel ('+rasterSize+' × '+rasterSize+')';
     if(isTiff){
      const download=document.createElement('button');download.textContent='POBIERZ RASTER NMT';download.style.marginTop='6px';
      download.onclick=()=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='namyslow-nmt-4km2-2m.tif';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
