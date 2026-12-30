@@ -1427,6 +1427,31 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    add({position:entryLight,orientation:q,box:{dimensions:new Cesium.Cartesian3(.32,.16,.12),material:Cesium.Color.fromCssColorString('#e7d9a9'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#514d43')}});
   }
  }
+ // Nadbudówka klatki schodowej na płaskich dachach bloków.
+ // Jej położenie i rozmiar wynikają z obrysu budynku, z niewielką stałą wariacją
+ // między obiektami, zamiast powtarzać identyczny element na każdym dachu.
+ if(lod===0&&blockReference&&!pitchedRoof&&height>=9&&(facadeHash>>>0)%5!==0){
+  const minX=Math.min(...coords.map(p=>p.x)),maxX=Math.max(...coords.map(p=>p.x));
+  const minY=Math.min(...coords.map(p=>p.y)),maxY=Math.max(...coords.map(p=>p.y));
+  const spanX=maxX-minX,spanY=maxY-minY;
+  if(spanX>7&&spanY>5){
+   const unitWidth=Math.min(4.2,Math.max(2.2,spanX*(.16+((facadeHash>>>4)%8)*.01)));
+   const unitDepth=Math.min(3.6,Math.max(1.9,spanY*(.17+((facadeHash>>>8)%7)*.01)));
+   const offsetX=((facadeHash>>>12)%3-1)*Math.min(1.1,spanX*.07);
+   const offsetY=((facadeHash>>>16)%3-1)*Math.min(.9,spanY*.06);
+   const ux=Cesium.Math.clamp(center.x+offsetX,minX+unitWidth*.58,maxX-unitWidth*.58);
+   const uy=Cesium.Math.clamp(center.y+offsetY,minY+unitDepth*.58,maxY-unitDepth*.58);
+   const unitHeight=1.35+((facadeHash>>>20)%4)*.16;
+   const wall=world(ux,uy,height+unitHeight*.5);
+   const unitColor=cssColor(rawFacade, '#b8b7ae');
+   add({position:wall,box:{dimensions:new Cesium.Cartesian3(unitWidth,unitDepth,unitHeight),material:unitColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#666b69')}});
+   const cap=world(ux,uy,height+unitHeight+.07);
+   add({position:cap,box:{dimensions:new Cesium.Cartesian3(unitWidth+.18,unitDepth+.18,.14),material:Cesium.Color.fromCssColorString('#666d70'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#41494b')}});
+   // Małe okno techniczne na nadbudówce, widoczne z wyższego kąta kamery.
+   const vent=world(ux,uy-unitDepth*.505,height+unitHeight*.58);
+   add({position:vent,box:{dimensions:new Cesium.Cartesian3(.72,.055,.58),material:Cesium.Color.fromCssColorString('#607b83'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d0d0c8')}});
+  }
+ }
  // Rury spustowe przy narożnikach: drobny detal widoczny z poziomu ulicy.
  // Ograniczone do najbliższego LOD, aby nie mnożyć encji w dalszych sektorach.
  if(lod===0&&height>=3.5&&['house','detached','semidetached_house','bungalow','terrace','cabin','hut','apartments','residential','dormitory','commercial','retail','office','school','hospital'].includes(type)){
