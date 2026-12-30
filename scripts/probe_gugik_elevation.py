@@ -10,7 +10,7 @@ def local(tag): return tag.rsplit("}",1)[-1].split(":")[-1].lower()
 def request(url,params):
  full=url+"?"+urllib.parse.urlencode(params)
  req=urllib.request.Request(full,headers=HEADERS)
- with urllib.request.urlopen(req,timeout=120) as response:
+ with urllib.request.urlopen(req,timeout=35) as response:
   return response.status,response.headers.get("Content-Type",""),response.read()
 result={"generatedAt":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"services":{}}
 for name,url in SERVICES.items():
