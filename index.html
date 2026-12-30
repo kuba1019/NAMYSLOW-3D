@@ -1213,6 +1213,38 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     }
    }
   }
+  // Zróżnicowane zwieńczenia kamienic: gzyms nie jest jedną płaską listwą.
+  // Wariant pozostaje stały dla budynku, a detale są ograniczone do najbliższego LOD.
+  if(lod===0&&historicFacade&&height>=5){
+   const corniceStyle=facadeHash%3;
+   const edgeQ=Cesium.Transforms.headingPitchRollQuaternion(world(mx,my,height+.12),new Cesium.HeadingPitchRoll(heading,0,0));
+   const stoneA=Cesium.Color.fromCssColorString('#c9bba4');
+   const stoneB=Cesium.Color.fromCssColorString('#a99b85');
+   const corniceLayers=corniceStyle===0?[
+    {z:height+.12,h:.22,d:.38,c:stoneB},
+    {z:height+.29,h:.14,d:.52,c:stoneA},
+    {z:height+.43,h:.10,d:.62,c:stoneB}
+   ]:corniceStyle===1?[
+    {z:height+.12,h:.16,d:.30,c:stoneA},
+    {z:height+.25,h:.22,d:.48,c:stoneB}
+   ]:[
+    {z:height+.12,h:.12,d:.28,c:stoneB},
+    {z:height+.23,h:.12,d:.42,c:stoneA},
+    {z:height+.34,h:.16,d:.56,c:stoneA}
+   ];
+   for(const layer of corniceLayers){
+    const layerPos=world(mx+nx*sign*(layer.d*.22),my+ny*sign*(layer.d*.22),layer.z);
+    add({position:layerPos,orientation:edgeQ,box:{dimensions:new Cesium.Cartesian3(len,layer.d,layer.h),material:layer.c}});
+   }
+   if(len>=12){
+    const supportCount=Math.min(5,Math.max(2,Math.floor(len/5)));
+    for(let support=1;support<=supportCount;support++){
+     const u=support/(supportCount+1),sx=a.x+dx*u+nx*sign*.18,sy=a.y+dy*u+ny*sign*.18;
+     const bracket=world(sx,sy,height-.12);
+     add({position:bracket,orientation:edgeQ,box:{dimensions:new Cesium.Cartesian3(.22,.34,.34),material:stoneB}});
+    }
+   }
+  }
   // Bloki o długich elewacjach dostają subtelne pionowe podziały segmentów.
   // To wizualnie rozbija monotonną ścianę na klatki/biegi, bez zmiany footprintu.
   if(lod===0&&blockReference&&height>=9&&len>=18){
