@@ -1031,6 +1031,26 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      const actualEnd=endVertices.reduce((sum,p)=>sum+p.along,0)/endVertices.length;
      const ridge=point(actualEnd,cm,roofZ+ridgeHeight);
      addRoofFace([point(actualEnd,low,roofZ),point(actualEnd,high,roofZ),ridge]);
+     // Obramowanie szczytu i okno poddasza na elewacji szczytowej.
+     if(lod===0&&historicFacade&&ridgeHeight>=1.15){
+      const endSide=endA<=(amin+amax)/2?-1:1;
+      const faceOffset=.075*endSide;
+      const gableBaseLeft=point(actualEnd+faceOffset,low,roofZ+.08);
+      const gableBaseRight=point(actualEnd+faceOffset,high,roofZ+.08);
+      const gableApex=point(actualEnd+faceOffset,cm,roofZ+ridgeHeight-.08);
+      const trimColor=Cesium.Color.fromCssColorString('#e0d4c2');
+      add({polyline:{positions:[gableBaseLeft,gableApex,gableBaseRight],width:2.4,material:trimColor}});
+      const atticZ=roofZ+ridgeHeight*.48;
+      const atticCenter=point(actualEnd+faceOffset,cm,atticZ);
+      const heading=Math.atan2(vx,vy);
+      const atticQ=Cesium.Transforms.headingPitchRollQuaternion(atticCenter,new Cesium.HeadingPitchRoll(heading,0,0));
+      const surround=Cesium.Color.fromCssColorString('#d8cbb8');
+      add({position:atticCenter,orientation:atticQ,box:{dimensions:new Cesium.Cartesian3(.94,.13,.78),material:surround,outline:true,outlineColor:Cesium.Color.fromCssColorString('#75685a')}});
+      const atticGlass=point(actualEnd+faceOffset*1.35,cm,atticZ);
+      add({position:atticGlass,orientation:atticQ,box:{dimensions:new Cesium.Cartesian3(.66,.075,.51),material:Cesium.Color.fromCssColorString(glass),outline:true,outlineColor:Cesium.Color.fromCssColorString('#34454b')}});
+      add({position:atticGlass,orientation:atticQ,box:{dimensions:new Cesium.Cartesian3(.055,.09,.52),material:trimColor}});
+      add({position:point(actualEnd+faceOffset*1.4,cm,atticZ),orientation:atticQ,box:{dimensions:new Cesium.Cartesian3(.7,.1,.055),material:trimColor}});
+     }
     }
    }
   }
