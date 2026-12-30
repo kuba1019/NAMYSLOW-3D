@@ -40,7 +40,7 @@ function indexRoadSegments(roads,reset=false){
  }
 }
 function rebuildRoadSpatialIndex(roads){indexRoadSegments(roads,true);}
-let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
+let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],facadeDetailGroups=new Map(),lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
 let lastFacadeSignature='',facadeBuildToken=0;
 const FACADE_GRID_SIZE=300;
 // Budżet detali elewacji dopasowany do słabszych telefonów.
@@ -919,48 +919,68 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
 async function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
  if(!force&&(moved<220||performance.now()-lastFacadeRefresh<5000))return;
- // Odświeżaj szczegóły po dłuższym przejechaniu, ograniczając koszt sortowania i przebudowy encji.
  const detailRadius=1450;
  const minX=Math.floor((carX-detailRadius)/FACADE_GRID_SIZE),maxX=Math.floor((carX+detailRadius)/FACADE_GRID_SIZE);
  const minY=Math.floor((carY-detailRadius)/FACADE_GRID_SIZE),maxY=Math.floor((carY+detailRadius)/FACADE_GRID_SIZE);
  const nearby=[];
  for(let gx=minX;gx<=maxX;gx++)for(let gy=minY;gy<=maxY;gy++){
   const group=osmFacadeGrid.get(gx+':'+gy);
-  if(group)for(const candidate of group){const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);if(distance<detailRadius)nearby.push({candidate,distance});}
+  if(group)for(const candidate of group){
+   const distance=Math.hypot(candidate.centerX-carX,candidate.centerY-carY);
+   if(distance<detailRadius)nearby.push({candidate,distance});
+  }
  }
  nearby.sort((a,b)=>a.distance-b.distance);
  const selected=nearby.slice(0,FACADE_DETAIL_BUDGET);
- const signature=selected.map(item=>Math.round(item.candidate.centerX)+':'+Math.round(item.candidate.centerY)+':'+(item.distance<320?0:item.distance<700?1:2)).join('|');
- // Nie przebudowuj identycznego zestawu; nowsze zadanie anuluje starsze.
+ const desired=new Map();
+ for(const item of selected){
+  const c=item.candidate,lod=item.distance<420?0:item.distance<800?1:2;
+  const key=Math.round(c.centerX)+':'+Math.round(c.centerY)+':'+c.ring.length;
+  desired.set(key,{candidate:c,lod});
+ }
+ const signature=[...desired].map(([key,v])=>key+':'+v.lod).join('|');
  if(!force&&signature===lastFacadeSignature){
   lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();return;
  }
  lastFacadeSignature=signature;
  const token=++facadeBuildToken;
- // Jedna wspólna lista jest źródłem prawdy. Przerwane zadanie pozostawia
- // pozostałe encje na liście, więc następne zadanie może je bezpiecznie usunąć.
- while(facadeDetailEntities.length){
+ // Zachowuj geometrię fasad, które nadal mieszczą się w zasięgu.
+ // Przebudowuj wyłącznie budynki opuszczające LOD lub wchodzące do widocznego zestawu.
+ const obsolete=[];
+ for(const [key,group] of facadeDetailGroups){
+  const next=desired.get(key);
+  if(!next||next.lod!==group.lod){
+   obsolete.push(...group.entities);
+   facadeDetailGroups.delete(key);
+  }
+ }
+ for(let i=0;i<obsolete.length;i+=40){
   if(token!==facadeBuildToken)return;
-  const chunk=facadeDetailEntities.splice(0,40);
   viewer.entities.suspendEvents();
-  try{for(const entity of chunk){try{viewer.entities.remove(entity)}catch(_){}}}
+  try{for(const entity of obsolete.slice(i,i+40)){try{viewer.entities.remove(entity)}catch(_){}}}
   finally{viewer.entities.resumeEvents();}
   viewer.scene.requestRender();
   await new Promise(resolve=>setTimeout(resolve,0));
  }
- for(let i=0;i<selected.length;i+=4){
+ let added=0;
+ for(const [key,item] of desired){
   if(token!==facadeBuildToken)return;
+  if(facadeDetailGroups.has(key))continue;
+  const entities=[];
   viewer.entities.suspendEvents();
-  try{
-   for(const item of selected.slice(i,i+4)){
-    const lod=item.distance<420?0:item.distance<800?1:2;
-    addFacadeDetails(item.candidate.ring,item.candidate.height,facadeDetailEntities,item.candidate.tags,lod);
-   }
-  }finally{viewer.entities.resumeEvents();}
-  viewer.scene.requestRender();
-  await new Promise(resolve=>setTimeout(resolve,0));
+  try{addFacadeDetails(item.candidate.ring,item.candidate.height,entities,item.candidate.tags,item.lod);}
+  finally{viewer.entities.resumeEvents();}
+  facadeDetailGroups.set(key,{lod:item.lod,entities});
+  added++;
+  if(added%3===0){
+   viewer.scene.requestRender();
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
  }
+ facadeDetailEntities.length=0;
+ for(const group of facadeDetailGroups.values())facadeDetailEntities.push(...group.entities);
  lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();
+ viewer.scene.requestRender();
 }
 function streetObjectType(tags){
  if(['traffic_signals','street_lamp','stop','give_way'].includes(tags.highway))return tags.highway;
