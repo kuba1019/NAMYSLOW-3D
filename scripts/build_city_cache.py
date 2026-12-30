@@ -27,6 +27,7 @@ query_template = (
     'way["highway"]({box});way["building"]({box});'
     'way["leisure"~"park|garden|playground"]({box});'
     'way["landuse"~"grass|forest|recreation_ground"]({box});'
+    'way["amenity"="parking"]({box});'
     'way["natural"="tree_row"]({box});node["natural"="tree"]({box});'
     'node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way|bus_stop"]({box});'
     'node["amenity"~"bench|waste_basket|bicycle_parking|post_box|vending_machine"]({box});'
