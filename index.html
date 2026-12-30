@@ -868,6 +868,16 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    add({position:pos,orientation:q,box:{dimensions:new Cesium.Cartesian3(windowWidth,.13,windowHeight),material:Cesium.Color.fromCssColorString(facade),outline:false}});
    const glassPos=world(x,y+ny*sign*.075,z+.025);
    add({position:glassPos,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth,.055,glassHeight),material:Cesium.Color.fromCssColorString(glass).withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
+   // Wariant klatki schodowej widoczny na fotografiach bloków Reymonta:
+   // wąskie, pionowo powtarzane przeszklenie zamiast pełnej szerokości typowego okna.
+   if(lod===0&&reymontaReference&&i===reymontaMainEdgeIndex&&w===Math.floor(count/2)){
+    const stairBack=world(x,y+ny*sign*.092,z);
+    add({position:stairBack,orientation:q,box:{dimensions:new Cesium.Cartesian3(.82,.045,Math.min(1.72,floorHeight*.7)),material:Cesium.Color.fromCssColorString('#c9c9c3')}});
+    const stairGlass=world(x,y+ny*sign*.125,z);
+    add({position:stairGlass,orientation:q,box:{dimensions:new Cesium.Cartesian3(.54,.035,Math.min(1.48,floorHeight*.59)),material:Cesium.Color.fromCssColorString('#536d78').withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#e0ded6')}});
+    const stairBar=world(x,y+ny*sign*.15,z);
+    add({position:stairBar,orientation:q,box:{dimensions:new Cesium.Cartesian3(.54,.045,.045),material:Cesium.Color.fromCssColorString('#303c43')}});
+   }
    // Okiennice tylko tam, gdzie tag OSM wyraźnie je wskazuje.
    const shutterTag=String(tags.shutters||tags['window:shutters']||'').toLowerCase();
    if(lod===0&&['yes','wooden','rolling','true'].includes(shutterTag)){
