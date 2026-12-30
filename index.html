@@ -916,6 +916,9 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const explicitApartmentType=['apartments','dormitory'].includes(type);
  const cadastralApartmentBlock=cadastralResidential&&floors>=3&&earlyArea>=150&&earlySpan>=14&&earlyShortSpan>=7;
  const blockReference=explicitApartmentType||type==='residential'&&(Number.isFinite(taggedFloors)&&taggedFloors>=3||cadastralApartmentBlock)||Number.isFinite(taggedFloors)&&taggedFloors>=4&&earlyArea>=180&&earlySpan>=14;
+ // Wąskie, 2–4-kondygnacyjne budynki mieszkalne z adresem i zwartym rzutem
+ // traktujemy jako miejskie kamienice/szeregowe pierzeje, nie jako domy wolnostojące.
+ const townhouseReference=!blockReference&&!modernFacade&&['residential','house','yes','building'].includes(type)&&floors>=2&&floors<=4&&earlyArea>=38&&earlyArea<=240&&earlyShortSpan>=4&&earlyShortSpan<=11.5&&earlySpan>=8&&earlySpan<=25&&earlySpan/Math.max(1,earlyShortSpan)>=1.35&&!!(tags['addr:street']||tags['addr:housenumber']);
  const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type)||cadastralResidential&&floors>=3||reymontaReference);
  const egibFacadePalette={m:'#d2c4ad',g:'#c8b7a0',t:'#aeb7bb',k:'#d8c99f',z:'#d5d9c9',b:'#b9c5c8',h:'#d6c1a0',p:'#aeb1ad',s:'#b9b9b1',i:'#c8c0b3'},rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(reymontaReference?'#c9c9c3':material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':egibFacadePalette[String(tags['egib:kind']||'').toLowerCase()]||(type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1'));
  const cssColor=(value,fallback)=>{try{return value&&Cesium.Color.fromCssColorString(String(value))||Cesium.Color.fromCssColorString(fallback)}catch(_){return Cesium.Color.fromCssColorString(fallback)}};
@@ -1365,7 +1368,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   }
   // Kamienice otrzymują delikatne poziome pasy między kondygnacjami,
   // które porządkują rytm elewacji bez zamieniania ściany w jednolitą dekorację.
-  if(lod===0&&historicFacade&&height>=6&&height<=30&&floors>=2&&len>=4.5){
+  if(lod===0&&(historicFacade||townhouseReference)&&height>=6&&height<=30&&floors>=2&&len>=4.5){
    const bandColor=Cesium.Color.fromCssColorString('#c8bba6');
    const bandQ=Cesium.Transforms.headingPitchRollQuaternion(world(mx+nx*sign*.12,my+ny*sign*.12,floorHeight),new Cesium.HeadingPitchRoll(heading,0,0));
    for(let level=1;level<floors;level++){
@@ -1412,7 +1415,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   for(let f=0;f<floors;f+=facadeFloorStep)for(let w=0;w<count;w++){
    const u=(w+1)/(count+1),x=a.x+dx*u+nx*sign*.105,y=a.y+dy*u+ny*sign*.105,z=f*floorHeight+floorHeight*.53;
    const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
-   const retail=type==='retail'||type==='commercial'||!!tags.shop,residentialHouse=['house','detached','semidetached_house','bungalow','terrace'].includes(type),industrialFacade=['industrial','warehouse'].includes(type),windowWidth=retail?1.38:historicFacade?1.02:modernFacade?1.52:residentialHouse?1.12:industrialFacade?1.65:blockReference?1.24:1.02,windowHeight=Math.min(retail?1.72:historicFacade?1.68:modernFacade?1.62:residentialHouse?1.42:industrialFacade?1.65:blockReference?1.38:1.28,floorHeight*.58),glassWidth=retail?1.22:historicFacade?.76:modernFacade?1.28:residentialHouse?.88:industrialFacade?1.42:blockReference?1.02:.79,glassHeight=Math.min(retail?1.48:historicFacade?1.42:modernFacade?1.38:residentialHouse?1.16:industrialFacade?1.38:blockReference?1.12:1.02,floorHeight*.48);
+   const retail=type==='retail'||type==='commercial'||!!tags.shop,residentialHouse=['house','detached','semidetached_house','bungalow','terrace'].includes(type),industrialFacade=['industrial','warehouse'].includes(type),windowWidth=retail?1.38:historicFacade?1.02:townhouseReference?.96:modernFacade?1.52:residentialHouse?1.12:industrialFacade?1.65:blockReference?1.24:1.02,windowHeight=Math.min(retail?1.72:historicFacade?1.68:modernFacade?1.62:residentialHouse?1.42:industrialFacade?1.65:blockReference?1.38:1.28,floorHeight*.58),glassWidth=retail?1.22:historicFacade?.76:modernFacade?1.28:residentialHouse?.88:industrialFacade?1.42:blockReference?1.02:.79,glassHeight=Math.min(retail?1.48:historicFacade?1.42:modernFacade?1.38:residentialHouse?1.16:industrialFacade?1.38:blockReference?1.12:1.02,floorHeight*.48);
    // Wspólny pion klatki schodowej na głównej elewacji każdego rozpoznanego bloku.
    // W Reymonta zachowujemy dotychczasowe położenie kolumny przy końcu elewacji.
    const stairwellCell=lod===0&&blockReference&&i===reymontaMainEdgeIndex&&w===(reymontaReference?count-1:Math.floor(count/2));
