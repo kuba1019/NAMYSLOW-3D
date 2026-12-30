@@ -1356,8 +1356,17 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    if(lod===0&&hasBalconies&&f>0&&(!reymontaReference?( (!blockReference||len>=reymontaMainEdgeLength*.72) && (balconyPattern===0?w%2===0:balconyPattern===1?w%3===1:balconyPattern===2?Math.floor(w/2)%2===0:w%4===1) ):(i===reymontaMainEdgeIndex&&w===count-1))){
     const balconyMaterial=String(tags['balcony:material']||'').toLowerCase();
     const balconyColor=cssColor(tags['balcony:colour'],balconyMaterial.includes('wood')?'#8a765e':balconyMaterial.includes('concrete')?'#aaa69d':reymontaReference?'#896b5b':'#aaa69d');
-    const balcony=world(x,y+ny*sign*.42,z-.36);
-    add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(blockReference?1.48:1.25,.72,.13),material:balconyColor}});
+    const balconyShape=balconyPattern===0?{width:1.5,depth:.82,slab:.17,side:.42}:balconyPattern===1?{width:1.38,depth:.64,slab:.12,side:.34}:balconyPattern===2?{width:1.58,depth:.76,slab:.14,side:.38}:{width:1.44,depth:.9,slab:.16,side:.4};
+    const balconyWidth=blockReference?balconyShape.width:balconyShape.width*.88;
+    const balcony=world(x,y+ny*sign*(balconyShape.depth*.58),z-.36);
+    add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(balconyWidth,balconyShape.depth,balconyShape.slab),material:balconyColor}});
+    // Wsporniki pod płytą i zróżnicowane boczne policzki nadają balkonowi pełniejszą bryłę.
+    if(balconyPattern===0||balconyPattern===2){
+     for(const side of [-1,1]){
+      const bracket=world(x+dx/len*side*(balconyWidth*.34),y+ny*sign*(balconyShape.depth*.34),z-.49);
+      add({position:bracket,orientation:q,box:{dimensions:new Cesium.Cartesian3(.13,balconyShape.depth*.58,.18),material:Cesium.Color.fromCssColorString('#777a78')}});
+     }
+    }
     // Balustrada reaguje na opis materiału i rodzaju wypełnienia w OSM.
     const railingType=String(tags['balcony:railing']||tags['balcony:railing:material']||'').toLowerCase();
     const railY=y+ny*sign*.69,railColor=cssColor(tags['balcony:railing:colour'],railingType.includes('wood')?'#72583f':reymontaReference?'#765747':'#555e62');
@@ -1369,7 +1378,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     for(const side of [-1,1]){
      const sideX=x+dx/len*side*.61,sideY=y+dy/len*side*.61+ny*sign*.54;
      const cheek=world(sideX,sideY,z-.02);
-     add({position:cheek,orientation:q,box:{dimensions:new Cesium.Cartesian3(.07,.38,.48),material:balconyColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#65584e')}});
+     add({position:cheek,orientation:q,box:{dimensions:new Cesium.Cartesian3(.07,balconyShape.side,.48),material:balconyColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#65584e')}});
     }
     const railingPattern=railingType.includes('glass')?3:balconyPattern;
     if(railingPattern===0){
