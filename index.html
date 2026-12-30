@@ -1473,6 +1473,21 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
       }
      }
     }
+    // Kamienice i miejska zabudowa szeregowa: kamienne parapety,
+    // nadproża oraz środkowy podział stolarki dla okien na wszystkich piętrach.
+    if(lod===0&&townhouseReference){
+     const stoneTrim=Cesium.Color.fromCssColorString((facadeHash>>>10)%2?'#c9bda9':'#b9ad99');
+     const sill=world(x,y+ny*sign*.145,z-facadeWindowHeight*.5-.045);
+     add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(facadeWindowWidth+.2,.19,.105),material:stoneTrim}});
+     const lintel=world(x,y+ny*sign*.14,z+facadeWindowHeight*.5+.055);
+     add({position:lintel,orientation:q,box:{dimensions:new Cesium.Cartesian3(facadeWindowWidth+.14,.18,.12),material:stoneTrim}});
+     const mullion=world(x,y+ny*sign*.17,z);
+     add({position:mullion,orientation:q,box:{dimensions:new Cesium.Cartesian3(.055,.065,facadeGlassHeight*.94),material:Cesium.Color.fromCssColorString('#59666a')}});
+     if(floors>=3&&facadeWindowWidth>=.85){
+      const keystone=world(x,y+ny*sign*.245,z+facadeWindowHeight*.5+.06);
+      add({position:keystone,orientation:q,box:{dimensions:new Cesium.Cartesian3(.16,.12,.17),material:stoneTrim}});
+     }
+    }
     if(lod===0&&groundShopfront){
      const shopFrame=Cesium.Color.fromCssColorString('#34454b');
      for(const side of [-1,1]){
