@@ -1757,6 +1757,16 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
       }
       const shelf=world(px+nx*sign*.29,py+ny*sign*.29,.94);
       add({position:shelf,orientation:q,box:{dimensions:new Cesium.Cartesian3(displayWidth*.82,.24,.055),material:Cesium.Color.fromCssColorString('#8b8170')}});
+      // Wnętrze ekspozycji: ciepłe tło, niski podest i kilka neutralnych
+      // obiektów wystawowych. Nie przypisujemy sklepowi nieznanej branży.
+      const backing=world(px+nx*sign*.115,py+ny*sign*.115,1.3);
+      add({position:backing,orientation:q,box:{dimensions:new Cesium.Cartesian3(displayWidth*.9,.035,1.12),material:Cesium.Color.fromCssColorString('#b9aa91').withAlpha(.48)}});
+      const pedestal=world(px+nx*sign*.31,py+ny*sign*.31,.78);
+      add({position:pedestal,orientation:q,box:{dimensions:new Cesium.Cartesian3(displayWidth*.56,.28,.34),material:Cesium.Color.fromCssColorString('#d0c5b2'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#756d61')}});
+      const displayItem=world(px+dx/len*(displayWidth*.12)+nx*sign*.34,py+dy/len*(displayWidth*.12)+ny*sign*.34,1.12);
+      add({position:displayItem,orientation:q,box:{dimensions:new Cesium.Cartesian3(displayWidth*.2,.2,.34),material:Cesium.Color.fromCssColorString('#788b88'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d8d0c2')}});
+      const secondItem=world(px-dx/len*(displayWidth*.16)+nx*sign*.34,py-dy/len*(displayWidth*.16)+ny*sign*.34,1.1);
+      add({position:secondItem,ellipsoid:{radii:new Cesium.Cartesian3(.16,.11,.2),material:Cesium.Color.fromCssColorString('#a4775e')}});
      }
     }
    }
