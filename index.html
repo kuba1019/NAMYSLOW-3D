@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Widgets/widgets.css"><script defer src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.12.1/proj4.min.js"></script><script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box}html,body,#cesiumContainer{width:100%;height:100%;margin:0;overflow:hidden;background:#101820;font-family:system-ui,Arial}#cesiumContainer{position:absolute;inset:0}.cesium-viewer-bottom{display:none}.cesium-widget-credits{display:block!important;right:6px!important;bottom:3px!important;font-size:10px!important;opacity:.8}
-#top{position:absolute;z-index:5;top:env(safe-area-inset-top,8px);left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}.brand,.pill,.panel,.controls{background:#101820e8;color:#fff;border:1px solid #ffffff25;border-radius:13px;backdrop-filter:blur(10px);box-shadow:0 4px 20px #0005}.brand{padding:9px 13px;font-weight:800;letter-spacing:.4px}.brand small{display:block;font-weight:500;color:#b9c9d4;font-size:10px;letter-spacing:0}.actions{display:flex;gap:6px;pointer-events:auto}.pill,button{padding:9px 11px;color:#fff;background:#182b3a;border:1px solid #ffffff25;border-radius:10px;font-weight:650;font-size:12px}
+#top{position:absolute;z-index:5;top:env(safe-area-inset-top,8px);left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}.brand,.pill,.panel,.controls{background:#101820e8;color:#fff;border:1px solid #ffffff25;border-radius:13px;backdrop-filter:blur(10px);box-shadow:0 4px 20px #0005}.brand{padding:9px 13px;font-weight:800;letter-spacing:.4px}.brand small{display:block;font-weight:500;color:#b9c9d4;font-size:10px;letter-spacing:0}.actions{display:flex;gap:6px;pointer-events:auto;overflow-x:auto;min-width:0}.actions button{white-space:nowrap}.pill,button{padding:9px 11px;color:#fff;background:#182b3a;border:1px solid #ffffff25;border-radius:10px;font-weight:650;font-size:12px}
 #status{position:absolute;z-index:5;top:64px;left:10px;padding:8px 11px;font-size:11px;color:#d9e7ef;max-width:75%;pointer-events:none}
 #loading{position:absolute;z-index:10;inset:0;display:grid;place-items:center;background:#101820c9;color:white;text-align:center;padding:25px;backdrop-filter:blur(2px);pointer-events:none}.loadbox{max-width:330px}.spinner{width:34px;height:34px;border:3px solid #526575;border-top-color:#6bc5ff;border-radius:50%;margin:0 auto 15px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #controls{position:absolute;z-index:6;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:end;pointer-events:none}.pad,.pedals{display:flex;gap:7px;pointer-events:auto}.pad{align-items:end}.pedals{flex-direction:column}.drive{min-width:60px;min-height:54px;font-size:13px;background:#19364a}.pedal{min-width:72px;min-height:58px;background:#17623f}.brake{background:#7a2c2c}.wide{min-width:78px}
@@ -15,7 +15,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 @media(min-width:800px){#controls{left:24px;right:24px;bottom:22px}.drive{min-width:72px;min-height:62px}#help{bottom:105px;left:24px}}
 </style></head><body>
 <div id="cesiumContainer"></div>
-<div id="top"><div class="brand">NAMYSŁÓW 3D<small>ŚWIAT MIEJSKI • SILNIK GEOGRAFICZNY</small></div><div class="actions"><button id="follow">KAMERA: AUTO</button><button id="viewMode">WIDOK: ZA AUTEM</button><button id="map">ULICE</button><button id="satellite">SATELITA</button><button id="ortho">ORTOFOTO</button><button id="mesh">MESH: INFORMACJE</button><button id="meshPick">WYBIERZ ARKUSZ</button><button id="nmptPick">NMPT</button><button id="lidarPick">LIDAR</button><button id="buildingPick">BUDYNKI 3D</button><button id="gugikLoad">GEOMETRIA GUGiK</button><button id="locate">START</button></div></div>
+<div id="top"><div class="brand">NAMYSŁÓW 3D<small>ŚWIAT MIEJSKI • SILNIK GEOGRAFICZNY</small></div><div class="actions"><button id="follow">KAMERA: AUTO</button><button id="viewMode">WIDOK: Z LOTU PTAKA</button><button id="map">ULICE</button><button id="satellite">SATELITA</button><button id="ortho">ORTOFOTO</button><button id="mesh">MESH: INFORMACJE</button><button id="meshPick">WYBIERZ ARKUSZ</button><button id="nmptPick">NMPT</button><button id="lidarPick">LIDAR</button><button id="buildingPick">BUDYNKI 3D</button><button id="gugikLoad">GEOMETRIA GUGiK</button><button id="locate">START</button></div></div>
 <div id="status" class="panel">Uruchamianie mapy…</div><div id="meshResult" style="position:absolute;z-index:8;top:104px;left:10px;right:10px;display:none;background:#101820ed;color:#fff;padding:10px;border:1px solid #ffffff30;border-radius:10px;font-size:12px;overflow-wrap:anywhere"></div>
 <div id="search"><input id="streetSearch" placeholder="Wpisz nazwę ulicy…"><button id="searchBtn">Szukaj ulicy</button></div>
 <div id="hud"><strong id="speedValue">0</strong><small>KM/H</small><div id="gearValue" style="font-size:10px;color:#9fc9e3;margin-top:4px">N • POSTÓJ</div></div><div id="help">WASD / strzałki — jazda • mysz / dotyk — obrót i zoom</div>
@@ -25,7 +25,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
-let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
+let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='air',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 let roadSpatialGrid=new Map();const ROAD_GRID_SIZE=250;
 let roadSpatialNextSegmentId=0;
 const loadedOSMElementIds=new Set();let osmInitialLoadComplete=false,osmStreamTileEntityRecords=new Map(),lastStreamTileCull=0,osmTileQueue=[],osmTilePending=new Set(),osmTileLoaded=new Set(),osmTileRetryAfter=new Map(),osmTileWorkerBusy=false,lastOSMTileSchedule=0,lastOSMTileScheduleX=Infinity,lastOSMTileScheduleY=Infinity;
@@ -104,7 +104,7 @@ function buildingWallHeight(tags){
 function world(x,y,z=0){const p=projectLocal(CENTER.lat,CENTER.lon);return Cesium.Cartesian3.fromDegrees(CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI,CENTER.lat+y/6378137*180/Math.PI,z)}
 function init(){
  if(!window.Cesium){status.textContent='Błąd: nie udało się załadować silnika CesiumJS.';$('loading').innerHTML='Nie udało się pobrać silnika CesiumJS. Sprawdź połączenie z internetem.';return}
- viewer=new Cesium.Viewer('cesiumContainer',{animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,infoBox:false,selectionIndicator:false,fullscreenButton:false,shouldAnimate:false,requestRenderMode:true,maximumRenderTimeChange:Infinity,baseLayer:false});
+ viewer=new Cesium.Viewer('cesiumContainer',{animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,infoBox:false,selectionIndicator:false,fullscreenButton:false,shouldAnimate:false,requestRenderMode:false,baseLayer:false});
  // Ogranicz liczbę pikseli renderowanych na ekranach o wysokim DPR.
  // Na telefonach zmniejsza to obciążenie GPU bez zmiany geometrii miasta.
  const updateRenderResolution=()=>{
@@ -118,9 +118,9 @@ function init(){
  };
  updateRenderResolution();
  addEventListener('resize',updateRenderResolution,{passive:true});
- viewer.scene.globe.depthTestAgainstTerrain=false;viewer.scene.globe.enableLighting=true;viewer.scene.fog.enabled=true;viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=3;viewer.scene.screenSpaceCameraController.maximumZoomDistance=3000;
+ viewer.scene.globe.depthTestAgainstTerrain=false;viewer.scene.globe.enableLighting=true;viewer.scene.fog.enabled=true;viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=3;viewer.scene.screenSpaceCameraController.maximumZoomDistance=8000;
  viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
- viewer.scene.mode=Cesium.SceneMode.SCENE3D;
+ viewer.scene.mode=Cesium.SceneMode.SCENE3D;viewer.clock.currentTime=Cesium.JulianDate.fromIso8601('2026-06-21T10:00:00Z');
  createCar();
  updateDrivingCamera();status.textContent='Uruchamianie sceny 3D i pobieranie danych miasta…';requestAnimationFrame(frame);loadOSM().then(()=>{ $('loading').style.display='none';status.textContent='Miasto gotowe • '+osmRoads+' ulic • '+osmBuildings+' budynków'; }).catch(e=>{console.error('Błąd ładowania OSM:',e);$('loading').style.display='none';status.textContent='Scena 3D działa, ale dane miasta nie zostały w pełni pobrane. Odśwież stronę, aby spróbować ponownie.';toast('Nie udało się pobrać pełnych danych miasta');});
 }
@@ -336,6 +336,7 @@ async function loadOSM(){
     id:'osm-building-'+osmBuildings
    }));
    osmBuildings++;
+   osmBuildingSectors.get(sectorKey).push(roofCap(hierarchy,height,t));
    // Tworzenie PolygonGeometry jest kosztowne nawet przy późniejszym renderowaniu asynchronicznym.
    // Oddaj główny wątek co 12 budynków, aby interfejs i sterowanie pozostały responsywne.
    if(osmBuildings%12===0){status.textContent='Budowanie brył budynków: '+osmBuildings+'…';viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
@@ -348,7 +349,7 @@ async function loadOSM(){
     if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
    }
    batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway,t),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:t.name||'',type:t.highway}}));
-   if(!walkway&&coords.length>1&&osmRoads<=150){
+   if(!walkway&&coords.length>1&&osmRoads<=400){
     const sidewalkWidth=['primary','secondary','tertiary'].includes(t.highway)?1.9:(['service','track','living_street'].includes(t.highway)?1.25:1.65);
     const sidewalkTag=String(t.sidewalk||'').toLowerCase();
     const sidewalkLeft=sidewalkTag==='both'||sidewalkTag==='left'||(!sidewalkTag&&t['sidewalk:left']!=='no');
@@ -416,7 +417,7 @@ async function loadOSM(){
   }
  };
  await addInitialChunks(greenAreas,area=>addGreenArea(area,batch));
- await addInitialChunks(trees.slice(0,300),tree=>addTree(tree.point,tree.tags,batch));
+ await addInitialChunks(trees.slice(0,900),tree=>addTree(tree.point,tree.tags,batch));
  await addInitialChunks(crossings.slice(0,100),point=>addCrossing(point,roads,batch));
  await addInitialChunks(streetObjects.slice(0,180),item=>addStreetObject(item.point,item.type,batch,roads));
  viewer.scene.requestRender();
@@ -524,7 +525,7 @@ async function pumpOSMTileQueue(){
      const height=buildingWallHeight(tags);
      const center=ring.reduce((a,p)=>({x:a.x+p.x/ring.length,y:a.y+p.y/ring.length}),{x:0,y:0}),sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
      const geometry=new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(ring.map(p=>world(p.x,p.y,0))),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT});
-     if(!sectorInstances.has(sectorKey))sectorInstances.set(sectorKey,[]);sectorInstances.get(sectorKey).push(new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(tags))},id:'osm-building-'+osmBuildings}));osmBuildings++;addedBuildings++;
+     if(!sectorInstances.has(sectorKey))sectorInstances.set(sectorKey,[]);sectorInstances.get(sectorKey).push(new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(tags))},id:'osm-building-'+osmBuildings}));osmBuildings++;addedBuildings++;sectorInstances.get(sectorKey).push(roofCap(ring.map(p=>world(p.x,p.y,0)),height,tags));
      if(Math.hypot(center.x-carX,center.y-carY)<2600)newFacades.push({ring,height,tags,centerX:center.x,centerY:center.y});
     }else if(tags.highway){
      const width=roadWidth(tags.highway,tags),walkway=['footway','path','pedestrian','cycleway','steps'].includes(tags.highway);
@@ -1011,9 +1012,9 @@ function addStreetObject(p,type,batch,roads=driveRoads){
    add({position:world(x,y,5.62),point:{pixelSize:5,color:Cesium.Color.fromCssColorString('#ffe6a0')}});
    return;
   }
-  add({polyline:{positions:[world(x,y,base),world(x,y,5.7)],width:distance<450?.13:.09,material:poleColor}});
+  add({polyline:{positions:[world(x,y,base),world(x,y,5.7)],width:distance<450?4:3,material:poleColor}});
   if(distance<1450){
-   add({polyline:{positions:[world(x,y,5.7),world(x+.72,y,5.7)],width:.11,material:poleColor}});
+   add({polyline:{positions:[world(x,y,5.7),world(x+.72,y,5.7)],width:3,material:poleColor}});
    add({position:world(x+.72,y,5.62),ellipsoid:{radii:new Cesium.Cartesian3(.22,.22,.12),material:Cesium.Color.fromCssColorString('#ffe6a0').withAlpha(.92)}});
   }else{
    add({position:world(x,y,5.62),point:{pixelSize:5,color:Cesium.Color.fromCssColorString('#ffe6a0')}});
@@ -1021,7 +1022,7 @@ function addStreetObject(p,type,batch,roads=driveRoads){
   return;
  }
  if(type==='traffic_signals'){
-  add({polyline:{positions:[world(x,y,base),world(x,y,3.8)],width:.16,material:poleColor}});
+  add({polyline:{positions:[world(x,y,base),world(x,y,3.8)],width:4,material:poleColor}});
   add({position:world(x,y,3.9),box:{dimensions:new Cesium.Cartesian3(distance<500?.48:.3,distance<500?.32:.2,distance<500?1.18:.7),material:Cesium.Color.fromCssColorString('#24282c'),outline:distance<500,outlineColor:Cesium.Color.fromCssColorString('#111315')}});
   if(distance<1150){
    const lenses=[['#ed3434',4.28],['#f5c542',3.91],['#35bd67',3.54]];
@@ -1058,7 +1059,7 @@ function addStreetObject(p,type,batch,roads=driveRoads){
   add({position:world(x,y,2.95),point:{pixelSize:5,color:Cesium.Color.fromCssColorString(type==='stop'?'#d83232':'#f1e7d0')}});
   return;
  }
- add({polyline:{positions:[world(x,y,base),world(x,y,2.65)],width:.12,material:Cesium.Color.fromCssColorString('#45494c')}});
+ add({polyline:{positions:[world(x,y,base),world(x,y,2.65)],width:3,material:Cesium.Color.fromCssColorString('#45494c')}});
  // Znak STOP otrzymuje linię zatrzymania na jezdni, ustawioną poprzecznie do najbliższego odcinka drogi.
  if(type==='stop'&&Array.isArray(roads)&&roads.length){
   let nearest=null,nearestDistance=Infinity;
@@ -1159,11 +1160,11 @@ function addCrossing(point,roads,batch){
   const along=(k-(stripeCount-1)/2)*stripeSpacing,ox=tx*along,oy=ty*along;
   const p1=world(best.x+ox+nx*span/2,best.y+oy+ny*span/2,.255);
   const p2=world(best.x+ox-nx*span/2,best.y+oy-ny*span/2,.255);
-  stripes.add({positions:[p1,p2],width:stripeWidth,material:white});
+  stripes.add({positions:[p1,p2],width:4,material:white});
  }
  for(const side of [-1,1]){
   const offset=side*(span/2+.18),a=world(best.x+nx*offset-tx*.12,best.y+ny*offset-ty*.12,.248),b=world(best.x+nx*offset+tx*.12,best.y+ny*offset+ty*.12,.248);
-  stripes.add({positions:[a,b],width:.09,material:edgeMat});
+  stripes.add({positions:[a,b],width:2,material:edgeMat});
  }
  viewer.scene.primitives.add(stripes);batch.push(stripes);
 }
@@ -1172,6 +1173,11 @@ function buildingColor(t){
  const fallback=material.includes('brick')?'#a8755f':material.includes('stone')?'#b7b0a2':material.includes('wood')?'#987b5c':material.includes('concrete')?'#999b98':type==='industrial'?'#9b9b91':type==='church'?'#b8a78d':type==='retail'?'#b9b3a5':type==='house'||type==='detached'?'#c9bba8':'#c6c4bd';
  const raw=t['building:colour']||t['building:colour:colour']||fallback;
  try{return Cesium.Color.fromCssColorString(String(raw)).withAlpha(.97)}catch(_){return Cesium.Color.fromCssColorString(fallback).withAlpha(.97)}
+}
+function roofCap(h,height,t){
+ const type=String(t.building||'');
+ let col;try{col=Cesium.Color.fromCssColorString(String(t['roof:colour']||(/house|detached|terrace|church|residential|yes/.test(type)?'#a4523d':'#6f7478')));}catch(e){}
+ return new Cesium.GeometryInstance({geometry:new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(h),height:height+.03,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}),attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(col||Cesium.Color.GRAY)}});
 }
 function roadWidth(t,tags={}){
  const parseWidth=value=>{const n=parseFloat(String(value||'').replace(',','.'));return Number.isFinite(n)?n:NaN};
@@ -1398,7 +1404,7 @@ let gugikBuildingPrimitive=null,gugikLoading=false,gugikAbortController=null,osm
 let lastBuildingCullX=NaN,lastBuildingCullY=NaN,lastBuildingCullGugik=null;
 function updateBuildingSectorVisibility(force=false){
  if(!osmBuildingSectorRecords.length)return;
- const enterRadius=1250,exitRadius=1400,gugikActive=!!(gugikBuildingPrimitive&&gugikBuildingPrimitive.show);
+ const enterRadius=20000,exitRadius=20500,gugikActive=!!(gugikBuildingPrimitive&&gugikBuildingPrimitive.show);
  // Pełny przebieg sektorów wykonuj dopiero po wyraźnym ruchu auta.
  // Przełączenie GUGiK i dopisanie nowych sektorów nadal wymusza natychmiastową aktualizację.
  if(!force&&gugikActive===lastBuildingCullGugik&&Number.isFinite(lastBuildingCullX)&&
@@ -1737,17 +1743,17 @@ function toggleBuildingPick(){
 
 function toggleSatellite(){if(!satelliteLayer){satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));}if(orthoLayer){orthoLayer.show=false;orthoOn=false;$('ortho').textContent='ORTOFOTO';}satelliteOn=!satelliteOn;satelliteLayer.show=satelliteOn;streetLayer.show=!satelliteOn;$('satellite').textContent=satelliteOn?'MAPA OSM':'SATELITA';toast(satelliteOn?'Włączono zdjęcia satelitarne':'Włączono mapę ulic');}
 function updateDrivingCamera(){
- if(cameraMode==='cockpit'){
+ if(cameraMode==='air'){viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-38),420));}else if(cameraMode==='cockpit'){
   viewer.camera.setView({destination:carOffset(0,1.25,1.48),orientation:{heading:heading,pitch:Cesium.Math.toRadians(-1),roll:0}});
  }else{
   viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-9),7.5));
  }
 }
 function toggleViewMode(){
- cameraMode=cameraMode==='chase'?'cockpit':'chase';
- $('viewMode').textContent=cameraMode==='chase'?'WIDOK: ZA AUTEM':'WIDOK: KOKPIT';
+ cameraMode={air:'chase',chase:'cockpit',cockpit:'air'}[cameraMode];
+ $('viewMode').textContent={air:'WIDOK: Z LOTU PTAKA',chase:'WIDOK: ZA AUTEM',cockpit:'WIDOK: KOKPIT'}[cameraMode];
  follow=true;updateDrivingCamera();
- toast(cameraMode==='chase'?'Kamera za samochodem':'Widok z miejsca kierowcy');
+ 
 }
 function start(){driving=true;follow=true;speed=0;updateDrivingCamera();toast('Jazda rozpoczęta • użyj przycisków lub WASD')}
 function setFollow(){follow=!follow;if(!follow)viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);$('follow').textContent='KAMERA: '+(follow?'AUTO':'WOLNA');toast(follow?'Kamera za pojazdem':'Swobodna kamera')}
