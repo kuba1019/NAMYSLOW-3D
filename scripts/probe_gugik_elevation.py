@@ -7,6 +7,7 @@ SERVICES = {
     "NMT_WCS_ASCII": ("WCS", "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModel", "1.0.0"),
     "NMT_WCS_TIFF": ("WCS", "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF", "1.0.0"),
     "NMT_WFS_SHEETS": ("WFS", "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NumerycznyModelTerenuEVRF2007/WFS/Skorowidze", "1.1.0"),
+    "NMPT_WFS_SHEETS_EVRF": ("WFS", "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NumerycznyModelPokryciaTerenuEVRF2007/WFS/Skorowidze", "1.1.0"),
     "NMPT_WMS_SHEETS": ("WMS", "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMPT/WMS/SkorowidzeWUkladzieEVRF2007", "1.3.0"),
 }
 HEADERS = {"User-Agent": "Namyslow3D/1.2 (official GUGiK metadata probe)", "Accept": "application/xml,text/xml,*/*"}
@@ -17,7 +18,7 @@ def local(tag):
 def request(url, params):
     full = url + "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(full, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=18) as response:
+    with urllib.request.urlopen(req, timeout=12) as response:
         return response.status, response.headers.get("Content-Type", ""), response.read()
 
 def extract(root, service):
