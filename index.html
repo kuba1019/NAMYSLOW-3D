@@ -1371,14 +1371,30 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      const cheek=world(sideX,sideY,z-.02);
      add({position:cheek,orientation:q,box:{dimensions:new Cesium.Cartesian3(.07,.38,.48),material:balconyColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#65584e')}});
     }
-    if(railingType.includes('glass')){
+    const railingPattern=railingType.includes('glass')?3:balconyPattern;
+    if(railingPattern===0){
+     // Pełniejsza betonowa balustrada, spotykana w starszych blokach.
+     const parapet=world(x,railY,z+.12);
+     add({position:parapet,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.34,.12,.34),material:Cesium.Color.fromCssColorString('#b8b5ae'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#777873')}});
+    }else if(railingPattern===3){
      const glassPanel=world(x,railY,z+.12);
      add({position:glassPanel,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.17,.045,.36),material:Cesium.Color.fromCssColorString('#8baeb7').withAlpha(.62),outline:true,outlineColor:Cesium.Color.fromCssColorString('#b9c9c8')}});
+     for(const side of [-1,1]){
+      const clamp=world(x+dx/len*side*.57,y+dy/len*side*.57+ny*sign*.69,z+.12);
+      add({position:clamp,orientation:q,box:{dimensions:new Cesium.Cartesian3(.055,.075,.42),material:railColor}});
+     }
     }else{
-     for(let post=0;post<5;post++){
-      const offset=(post-2)*(blockReference?.29:.25),px=x+dx/len*offset,py=y+dy/len*offset+ny*sign*.69;
+     const postCount=railingPattern===1?7:4;
+     for(let post=0;post<postCount;post++){
+      const offset=(post-(postCount-1)/2)*(blockReference?.22:.19),px=x+dx/len*offset,py=y+dy/len*offset+ny*sign*.69;
       const postCenter=world(px,py,z-.02);
-      add({position:postCenter,orientation:q,box:{dimensions:new Cesium.Cartesian3(.045,.065,.62),material:railColor}});
+      add({position:postCenter,orientation:q,box:{dimensions:new Cesium.Cartesian3(railingPattern===1?.035:.055,.065,.62),material:railColor}});
+     }
+     if(railingPattern===2){
+      for(const railZ of [.13,.25]){
+       const cross=world(x,railY,z+railZ);
+       add({position:cross,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.34,.06,.045),material:railColor}});
+      }
      }
     }
    }
