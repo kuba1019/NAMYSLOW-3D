@@ -235,6 +235,16 @@ async function readSharedOSMPack(){
   return pack;
  }catch(error){console.warn('Wspólny pakiet OSM niedostępny:',error);return null;}
 }
+function compactRouteGeometry(coords,maxPoints=24){
+ if(!Array.isArray(coords)||coords.length<=maxPoints)return coords;
+ const result=[],last=coords.length-1;
+ for(let i=0;i<maxPoints;i++){
+  const index=Math.round(i*last/(maxPoints-1));
+  const point=coords[index],previous=result[result.length-1];
+  if(!previous||Math.hypot(point.x-previous.x,point.y-previous.y)>.15)result.push(point);
+ }
+ return result;
+}
 async function loadOSM(){
  // Wspólny pakiet pobieraj dopiero wtedy, gdy brakuje kafla w pamięci urządzenia.
  // Dzięki temu ponowne wejście z kompletnym IndexedDB nie wykonuje zbędnego żądania sieciowego.
@@ -362,13 +372,11 @@ async function loadOSM(){
    if(osmBuildings%6===0){status.textContent='Budowanie brył budynków: '+osmBuildings+'/'+INITIAL_BUILDING_BUDGET+'…';window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'processing',stage:status.textContent,roads:osmRoads,buildings:osmBuildings,loadedTiles:finishedTiles,totalTiles:tiles.length,processed:elementIndex};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,12));}
   }else if(t.highway){
    const width=roadWidth(t.highway,t),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
-   if(!walkway)roads.push({coords,width,type:t.highway});
-   const roadPositions=[];
-   for(let pointIndex=0;pointIndex<coords.length;pointIndex++){
-    const point=coords[pointIndex];roadPositions.push(world(point.x,point.y,.16));
-    if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
-   }
-   if(osmRoads<220&&['primary','secondary','tertiary','residential','unclassified','living_street'].includes(t.highway))batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway,t),outline:false,cornerType:Cesium.CornerType.MITERED},properties:{street:t.name||'',type:t.highway}}));
+   if(!walkway)roads.push({coords:compactRouteGeometry(coords,24),width,type:t.highway});
+   const renderMainRoad=osmRoads<220&&['primary','secondary','tertiary','residential','unclassified','living_street'].includes(t.highway);
+   const renderWalkway=walkway&&batch.length<300;
+   const roadPositions=(renderMainRoad||renderWalkway)?coords.map(point=>world(point.x,point.y,.16)):null;
+   if(roadPositions&&roadPositions.length>1&&renderMainRoad)batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway,t),outline:false,cornerType:Cesium.CornerType.MITERED},properties:{street:t.name||'',type:t.highway}}));
    if(!walkway&&coords.length>1&&osmRoads<=90&&['primary','secondary','tertiary','residential'].includes(t.highway)){
     const sidewalkWidth=['primary','secondary','tertiary'].includes(t.highway)?1.9:(['service','track','living_street'].includes(t.highway)?1.25:1.65);
     const sidewalkTag=String(t.sidewalk||'').toLowerCase();
@@ -388,7 +396,7 @@ async function loadOSM(){
     const curbMaterial=Cesium.Color.fromCssColorString('#d0c9b9').withAlpha(.95);
     for(const edge of [leftEdge,rightEdge])if(edge.length>1)batch.push(viewer.entities.add({polyline:{positions:edge,width:1.35,material:curbMaterial,clampToGround:false}}));
    }
-   if(walkway&&coords.length>1){
+   if(renderWalkway&&roadPositions&&roadPositions.length>1){
     const pathTone=t.highway==='cycleway'?'#d6c6a0':t.highway==='steps'?'#a69e8f':'#d0cabc';
     batch.push(viewer.entities.add({polyline:{positions:roadPositions,width:t.highway==='steps'?2.4:1.35,material:Cesium.Color.fromCssColorString(pathTone).withAlpha(.72),clampToGround:false}}));
    }
