@@ -2981,7 +2981,7 @@ async function loadGugikBuildingGeometry(){
    if(!meshBuckets[key])meshBuckets[key]={positions:[],normals:[],indices:[],color:kind==='wall'?wallPalette[slot%wallPalette.length]:kind==='roof'?roofPalette[slot%roofPalette.length]:'#aaa69c'};
    return meshBuckets[key];
   };
-  let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0,processedPolygons=0,nmtMatchedBuildings=0,nmtFallbackBuildings=0;
+  let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0,processedPolygons=0,nmtMatchedBuildings=0,nmtFallbackBuildings=0,nmtBaseVertexSamples=0,nmtBaseVertexMisses=0,nmtBuildingsWithSlope=0;
   const xmlSamples=[],fileSamples=files.slice(0,20).map(entry=>entry.name);window.NAMYSLOW_GUGIK_DIAGNOSTICS.fileSamples=fileSamples;
   const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
   const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
@@ -3082,7 +3082,7 @@ async function loadGugikBuildingGeometry(){
     for(let hashIndex=0;hashIndex<buildingId.length;hashIndex++){buildingHash^=buildingId.charCodeAt(hashIndex);buildingHash=Math.imul(buildingHash,16777619);}
     const wallSlot=(buildingHash>>>0)%wallPalette.length,roofSlot=((buildingHash>>>5)>>>0)%roofPalette.length;
     if(processedBuildings%20===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');status.textContent='Analiza CityGML '+modelLevel+': '+processedBuildings+' budynków, '+faces+' powierzchni…';reportGugikProgress({processedFiles:fi+1,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});await new Promise(resolve=>setTimeout(resolve,0));}
-    let buildingAdded=false,buildingMinZ=Infinity,buildingLonSum=0,buildingLatSum=0,buildingPointCount=0;const buildingTriangles=[];
+    let buildingAdded=false,buildingMinZ=Infinity,buildingLonSum=0,buildingLatSum=0,buildingPointCount=0;const buildingTriangles=[],buildingTerrainSamples=new Map();
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
      if(++processedPolygons%80===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');reportGugikProgress({processedFiles:fi,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});await new Promise(resolve=>setTimeout(resolve,0));}
@@ -3163,19 +3163,38 @@ async function loadGugikBuildingGeometry(){
      if(Number.isFinite(sampledGround))nmtMatchedBuildings++;else nmtFallbackBuildings++;
      const groundZ=Number.isFinite(sampledGround)?sampledGround:CITY_GROUND_HEIGHT;
      const verticalShift=Number.isFinite(buildingMinZ)?groundZ-buildingMinZ:0;
+     // Dopasuj wyłącznie dolną część elewacji do lokalnego spadku NMT.
+     // Korekta zanika liniowo na wysokości 6 m, aby nie wyginać dachów.
+     const terrainBlendHeight=6;
+     const ptsForPoint=p=>{
+      const relativeHeight=Math.max(0,p[2]-buildingMinZ);
+      let localDelta=0;
+      if(Number.isFinite(sampledGround)&&relativeHeight<terrainBlendHeight){
+       const key=p[0].toFixed(7)+','+p[1].toFixed(7);
+       let localGround=buildingTerrainSamples.get(key);
+       if(localGround===undefined){localGround=sampleNamyslowNmtHeight(p[0],p[1]);buildingTerrainSamples.set(key,localGround===null?NaN:localGround);}
+       if(Number.isFinite(localGround)){localDelta=localGround-sampledGround;nmtBaseVertexSamples++;}
+       else nmtBaseVertexMisses++;
+      }
+      const blend=Number.isFinite(sampledGround)?Math.max(0,1-relativeHeight/terrainBlendHeight):0;
+      return Cesium.Cartesian3.fromDegrees(p[0],p[1],p[2]+verticalShift+localDelta*blend);
+     };
+     let buildingHadSlope=false;
      for(const tri of buildingTriangles){
-      const pts=tri.points.map(p=>Cesium.Cartesian3.fromDegrees(p[0],p[1],p[2]+verticalShift));
+      const pts=tri.points.map(ptsForPoint);
+      if(pts.some((point,index)=>Math.abs(point.height-(tri.points[index][2]+verticalShift))>0.15))buildingHadSlope=true;
       const a=pts[0],bb=pts[1],c=pts[2],ux=bb.x-a.x,uy=bb.y-a.y,uz=bb.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;
       let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const length=Math.hypot(nx,ny,nz)||1;nx/=length;ny/=length;nz/=length;
       const baseVertex=tri.bucket.positions.length/3;
       for(const point of pts){tri.bucket.positions.push(point.x,point.y,point.z);tri.bucket.normals.push(nx,ny,nz);}
       tri.bucket.indices.push(baseVertex,baseVertex+1,baseVertex+2);
      }
+     if(buildingHadSlope)nmtBuildingsWithSlope++;
      buildings++;
     }
     if(faces>=60000)break;
    }
-   reportGugikProgress({processedFiles:fi+1,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings,skippedXML:skipped,nmtMatchedBuildings,nmtFallbackBuildings,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,limitReached:faces>=60000});
+   reportGugikProgress({processedFiles:fi+1,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings,skippedXML:skipped,nmtMatchedBuildings,nmtFallbackBuildings,nmtBaseVertexSamples,nmtBaseVertexMisses,nmtBuildingsWithSlope,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,limitReached:faces>=60000});
    if(faces>=60000)break;
    await new Promise(resolve=>setTimeout(resolve,0));
   }
@@ -3200,7 +3219,7 @@ async function loadGugikBuildingGeometry(){
   updateBuildingSectorVisibility(true);
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
   status.textContent='GUGiK '+modelLevel+' załadowany: '+buildings+' budynków / '+faces+' powierzchni. Pliki XML pominięte: '+skipped+'; poza Namysłowem: '+outside+'; nieudane triangulacje: '+badRings+'.';
-  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,fileSamples,xmlSamples,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,nmtMatchedBuildings,nmtFallbackBuildings,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,nmtAlignmentRate:buildings?Math.round(nmtMatchedBuildings/buildings*1000)/10:0,crs:[...encounteredCRS],limitReached:faces>=60000,progress:window.NAMYSLOW_GUGIK_DIAGNOSTICS?.progress||{},finishedAt:new Date().toISOString()};
+  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,fileSamples,xmlSamples,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,nmtMatchedBuildings,nmtFallbackBuildings,nmtBaseVertexSamples,nmtBaseVertexMisses,nmtBuildingsWithSlope,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,nmtAlignmentRate:buildings?Math.round(nmtMatchedBuildings/buildings*1000)/10:0,crs:[...encounteredCRS],limitReached:faces>=60000,progress:window.NAMYSLOW_GUGIK_DIAGNOSTICS?.progress||{},finishedAt:new Date().toISOString()};
   toast('Załadowano modele budynków GUGiK');
  }catch(e){
   console.error(e);
@@ -3343,6 +3362,9 @@ function showGugikDiagnostics(refreshOnly=false){
   ['Nieudane triangulacje',data.badRings??'—'],
   ['Budynki dopasowane do NMT',data.nmtMatchedBuildings??progress.nmtMatchedBuildings??'—'],
   ['Budynki z wysokością zastępczą',data.nmtFallbackBuildings??progress.nmtFallbackBuildings??'—'],
+  ['Próbki NMT przy podstawach',data.nmtBaseVertexSamples??progress.nmtBaseVertexSamples??'—'],
+  ['Brakujące próbki przy podstawach',data.nmtBaseVertexMisses??progress.nmtBaseVertexMisses??'—'],
+  ['Budynki dopasowane do nachylenia',data.nmtBuildingsWithSlope??progress.nmtBuildingsWithSlope??'—'],
   ['Kafle NMT dostępne w pamięci',data.nmtTileCount??progress.nmtTileCount??Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length],
   ['Pokrycie dopasowaniem NMT',data.nmtAlignmentRate!=null?data.nmtAlignmentRate+'%':'wyliczane po imporcie'],
   ['Budynki OSM',osm.buildings??'—'],
