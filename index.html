@@ -1740,7 +1740,7 @@ async function loadGugikBuildingGeometry(){
    other:{positions:[],indices:[],color:'#aaa69c'}
   };
   let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0,processedPolygons=0;
-  const xmlSamples=[],fileSamples=files.slice(0,20).map(entry=>entry.name);
+  const xmlSamples=[],fileSamples=files.slice(0,20).map(entry=>entry.name);window.NAMYSLOW_GUGIK_DIAGNOSTICS.fileSamples=fileSamples;
   const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
   const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
   // Triangulacja ucha: poprawnie obsługuje wklęsłe obrysy dachów i ścian CityGML.
@@ -1830,7 +1830,7 @@ async function loadGugikBuildingGeometry(){
    if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
    status.textContent='Odczyt CityGML '+(fi+1)+'/'+files.length+'…';reportGugikProgress({processedFiles:fi+1,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});
    const doc=new DOMParser().parseFromString(await files[fi].async('text'),'application/xml');
-   if(xmlSamples.length<8&&doc.documentElement)xmlSamples.push({file:files[fi].name,root:doc.documentElement.localName,namespace:doc.documentElement.namespaceURI||'',srsName:doc.documentElement.getAttribute('srsName')||''});
+   if(xmlSamples.length<8&&doc.documentElement){xmlSamples.push({file:files[fi].name,root:doc.documentElement.localName,namespace:doc.documentElement.namespaceURI||'',srsName:doc.documentElement.getAttribute('srsName')||''});window.NAMYSLOW_GUGIK_DIAGNOSTICS.xmlSamples=xmlSamples.slice();}
    if(doc.querySelector('parsererror')){skipped++;continue;}
    const blds=Array.from(doc.getElementsByTagNameNS('*','Building'));
    for(const b of blds){
@@ -1945,7 +1945,7 @@ async function loadGugikBuildingGeometry(){
  }catch(e){
   console.error(e);
   const previousDiagnostics=window.NAMYSLOW_GUGIK_DIAGNOSTICS||{};
-  window.NAMYSLOW_GUGIK_DIAGNOSTICS={...previousDiagnostics,state:e&&e.name==='AbortError'?'aborted':'error',error:e&&e.message||String(e),progress:{...(previousDiagnostics.progress||{}),processedBuildings:typeof processedBuildings==='number'?processedBuildings:0,processedPolygons:typeof processedPolygons==='number'?processedPolygons:0,coordinateRings:typeof coordinateRings==='number'?coordinateRings:0,validBuildings:typeof buildings==='number'?buildings:0,surfaces:typeof faces==='number'?faces:0,outside:typeof outside==='number'?outside:0,badRings:typeof badRings==='number'?badRings:0},failedAt:new Date().toISOString()};
+  window.NAMYSLOW_GUGIK_DIAGNOSTICS={...previousDiagnostics,state:e&&e.name==='AbortError'?'aborted':'error',error:e&&e.message||String(e),failedAt:new Date().toISOString()};
   // Nie pozostawiaj niegotowej lub uszkodzonej prymitywy po nieudanym imporcie.
   if(gugikBuildingPrimitive){try{viewer.scene.primitives.remove(gugikBuildingPrimitive);}catch(_){}gugikBuildingPrimitive=null;}
   updateBuildingSectorVisibility(true);
