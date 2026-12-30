@@ -63,7 +63,11 @@ function rebuildFacadeGrid(){
   osmFacadeGrid.get(key).push(candidate);
  }
 }
-// NMT GUGiK w tej scenie ma wysokości około 145–159 m KRON86-NH.\n// Do czasu próbkowania wysokości osobno dla każdego obiektu używamy lokalnej\n// wysokości bazowej 150 m, aby budynki i obiekty uliczne nie leżały pod siatką NMT.\nconst CITY_GROUND_HEIGHT=150;\nconst CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
+// NMT GUGiK w tej scenie ma wysokości około 145–159 m KRON86-NH.
+// Do czasu próbkowania wysokości osobno dla każdego obiektu używamy lokalnej
+// wysokości bazowej 150 m, aby budynki i obiekty uliczne nie leżały pod siatką NMT.
+const CITY_GROUND_HEIGHT=150;
+const CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
 // Trwała pamięć danych OSM: po pierwszym pełnym pobraniu miasto otwiera się
 // z IndexedDB zamiast czekać na cztery zapytania do publicznego Overpass API.
 const OSM_CACHE_DB='namyslow-osm-cache-v1',OSM_CACHE_STORE='tiles',OSM_CACHE_MAX_AGE=30*24*60*60*1000;
