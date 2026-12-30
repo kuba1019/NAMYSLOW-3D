@@ -107,6 +107,9 @@ function isReymontaBlock(tags){
 function buildingWallHeight(tags){
  const explicitHeight=parseFloat(tags.height),levels=parseFloat(tags['building:levels']),roofHeight=parseFloat(tags['roof:height']);
  const type=String(tags.building||'').toLowerCase();
+ // Typ kondygnacji wpływa na wysokość tylko wtedy, gdy brak pomiaru height.
+ // Hale i magazyny mają wyższe kondygnacje niż mieszkalne bloki.
+ const floorMeters=({industrial:4.15,warehouse:4.45,commercial:3.55,retail:3.45,school:3.35,hospital:3.45,kindergarten:3.2,civic:3.5,public:3.5,government:3.5,train_station:3.8,office:3.2,hotel:3.05,apartments:2.85,residential:2.85,dormitory:2.85,house:2.8,detached:2.8,semidetached_house:2.8,terrace:2.8,bungalow:2.75})[type]||2.9;
  // Najpierw używaj pomiarów i kondygnacji z OSM; szacunki typologiczne tylko przy braku danych.
  const estimatedFloors=isReymontaBlock(tags)?4:type==='cathedral'||type==='church'||type==='mosque'||type==='temple'?4:
   ['apartments','office','hotel','dormitory','university','college'].includes(type)?5:
@@ -117,7 +120,7 @@ function buildingWallHeight(tags){
  // Wysokość OSM może obejmować dach; odejmij roof:height, jeśli jest podany.
  const wallHeight=Number.isFinite(explicitHeight)&&explicitHeight>0
   ?explicitHeight-(Number.isFinite(roofHeight)&&roofHeight>0?roofHeight:0)
-  :(Number.isFinite(levels)&&levels>0?levels*2.9:estimatedFloors*2.9);
+  :(Number.isFinite(levels)&&levels>0?levels*floorMeters:estimatedFloors*floorMeters);
  return Cesium.Math.clamp(wallHeight,3,100);
 }
 function world(x,y,z=0){const p=projectLocal(CENTER.lat,CENTER.lon);return Cesium.Cartesian3.fromDegrees(CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI,CENTER.lat+y/6378137*180/Math.PI,z)}
@@ -543,7 +546,7 @@ async function loadOfficialCadastralBuildings(){
    if(!Number.isFinite(area)||Math.abs(area)<.5)continue;
    const center=ring.reduce((sum,p)=>({x:sum.x+p.x/ring.length,y:sum.y+p.y/ring.length}),{x:0,y:0});
    const rawFloors=parseInt(feature.properties&&feature.properties.kondygnacje_nadziemne,10);
-   const floors=Number.isFinite(rawFloors)&&rawFloors>0?Math.min(30,rawFloors):2;
+   const floors=Number.isFinite(rawFloors)&&rawFloors>0?Math.min(40,rawFloors):2;
    const matchedTags=findBuildingTags(center.x,center.y);
    // Preserve the real OSM building category (apartments, house, industrial, etc.).
    // Overwriting it with generic "yes" erased facade and roof styling for cadastral footprints.
