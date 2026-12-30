@@ -115,12 +115,20 @@ if not features:
     names=sorted({local(n.tag) for n in root.iter()})
     raise SystemExit("WFS returned no parsable building polygons. XML element names: "+", ".join(names[:80]))
 # Reject coordinates outside the Namyslow request bounds to catch axis-order / CRS mistakes.
+# Keep only footprints whose centroid falls inside the actual Namysłów
+# city scene bounds. The WFS serves the whole county, not just the town.
+west,south,east,north=map(float,BBOX.split(","))
 valid=[]
-for f in features:
-    pts=[p for ring in f["geometry"]["coordinates"] for p in ring]
-    if all(16.0<=p[0]<=19.5 and 50.0<=p[1]<=52.5 for p in pts):
-        valid.append(f)
-if not valid: raise SystemExit("No valid Namysłów lon/lat polygons. Returned coordinates may be projected; inspect GML srsName and request EPSG:4326.")
+for feature in features:
+    ring=feature["geometry"]["coordinates"][0]
+    if len(ring)<4: continue
+    pts=ring[:-1] if ring[0]==ring[-1] else ring
+    cx=sum(p[0] for p in pts)/len(pts)
+    cy=sum(p[1] for p in pts)/len(pts)
+    if west<=cx<=east and south<=cy<=north:
+        valid.append(feature)
+if not valid: raise SystemExit("WFS returned no building centroids inside Namysłów city bounds after CRS conversion.")
+print("County building features parsed: "+str(len(features))+"; inside Namysłów scene bounds: "+str(len(valid)),flush=True)
 out={"type":"FeatureCollection","source":"Powiat namysłowski EGiB WFS","endpoint":BASE,
      "typename":typename,"crs":"OGC:CRS84","sourceCrs":str(source_crs),"bbox":BBOX,
      "generatedAt":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"features":valid}
