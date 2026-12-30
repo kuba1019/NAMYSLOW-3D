@@ -2524,24 +2524,49 @@ function toggleMeshPick(){
 async function inspectNmtWcs(){
  const panel=$('meshResult');panel.innerHTML='';panel.style.display='block';
  const title=document.createElement('b');title.textContent='GUGiK — Numeryczny Model Terenu (WCS / GeoTIFF)';panel.appendChild(title);
- const note=document.createElement('div');note.style.marginTop='7px';note.textContent='Sprawdzanie oficjalnej usługi pobierania wysokości NMT…';panel.appendChild(note);
+ const note=document.createElement('div');note.style.marginTop='7px';note.textContent='Odczyt listy pokryć i parametrów usługi…';panel.appendChild(note);
  status.textContent='Łączenie z usługą WCS NMT GUGiK…';
+ const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=NMT_WCS';
+ const headers={apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu',Accept:'text/xml'};
  try{
-  const url='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=NMT_WCS&SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCapabilities';
-  const response=await fetch(url,{headers:{apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu',Accept:'text/xml'}});
+  const response=await fetch(base+'&SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCapabilities',{headers});
   if(!response.ok)throw new Error('WCS HTTP '+response.status+': '+(await response.text()).slice(0,240));
   const xml=await response.text(),doc=new DOMParser().parseFromString(xml,'text/xml');
   if(doc.querySelector('parsererror'))throw new Error('Usługa zwróciła nieprawidłowy XML.');
-  const coverages=Array.from(doc.getElementsByTagName('*')).filter(el=>/CoverageOfferingBrief|CoverageSummary/i.test(el.localName));
+  const descendants=(node)=>Array.from(node.getElementsByTagName('*'));
+  const coverages=descendants(doc).filter(el=>/CoverageOfferingBrief|CoverageSummary/i.test(el.localName));
   const rows=coverages.map(el=>{
-   const name=Array.from(el.children).find(x=>/name|identifier/i.test(x.localName))?.textContent?.trim()||el.getElementsByTagName('name')[0]?.textContent?.trim()||el.getElementsByTagName('Identifier')[0]?.textContent?.trim();
-   const label=Array.from(el.children).find(x=>/label|title/i.test(x.localName))?.textContent?.trim()||'';
+   const children=Array.from(el.children);
+   const name=children.find(x=>/^(name|identifier)$/i.test(x.localName))?.textContent?.trim()||descendants(el).find(x=>/^(name|identifier)$/i.test(x.localName))?.textContent?.trim();
+   const label=children.find(x=>/^(label|title)$/i.test(x.localName))?.textContent?.trim()||'';
    return {name,label};
   }).filter(x=>x.name);
-  note.textContent='Usługa WCS odpowiedziała poprawnym XML. Wykryte identyfikatory pokrycia: '+rows.length+'.';
-  rows.slice(0,20).forEach(item=>{const row=document.createElement('div');row.style.cssText='margin-top:6px;padding:6px 0;border-top:1px solid #ffffff25;overflow-wrap:anywhere';row.textContent=item.name+(item.label?' — '+item.label:'');panel.appendChild(row);});
-  if(!rows.length){const sample=document.createElement('pre');sample.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto';sample.textContent=xml.slice(0,1800);panel.appendChild(sample);}
-  status.textContent='WCS NMT: odpowiedź odebrana. To przygotowanie do pobierania rastra wysokościowego, nie render terenu 3D.';
+  note.textContent='Usługa WCS działa. Znalezione pokrycia: '+rows.length+'. Sprawdź opis pokrycia, aby odczytać zakres i format danych.';
+  if(!rows.length){
+   const sample=document.createElement('pre');sample.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto';sample.textContent=xml.slice(0,2400);panel.appendChild(sample);
+  }
+  rows.forEach(item=>{
+   const row=document.createElement('div');row.style.cssText='margin-top:8px;padding:7px 0;border-top:1px solid #ffffff25;overflow-wrap:anywhere';
+   const label=document.createElement('div');label.textContent=item.name+(item.label?' — '+item.label:'');row.appendChild(label);
+   const describe=document.createElement('button');describe.textContent='SPRAWDŹ PARAMETRY';describe.style.marginTop='5px';
+   describe.onclick=async()=>{
+    describe.disabled=true;describe.textContent='ODCZYT…';
+    try{
+     const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'DescribeCoverage',COVERAGE:item.name});
+     const res=await fetch('https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?'+q.toString(),{headers});
+     const body=await res.text();if(!res.ok)throw new Error('HTTP '+res.status+' '+body.slice(0,250));
+     const parsed=new DOMParser().parseFromString(body,'text/xml');
+     if(parsed.querySelector('parsererror'))throw new Error('Nieprawidłowy XML odpowiedzi.');
+     const info=document.createElement('pre');info.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;margin-top:6px;font-size:11px';
+     const keyNodes=descendants(parsed).filter(n=>/^(name|label|nativeFormat|supportedFormat|crs|srs|lonLatEnvelope|envelope|origin|offsetVector)$/i.test(n.localName));
+     const lines=keyNodes.map(n=>n.localName+': '+(n.textContent||'').trim()).filter(x=>x.length>3);
+     info.textContent=lines.length?lines.join('\n'):body.slice(0,2600);
+     row.appendChild(info);describe.textContent='PARAMETRY ODCZYTANE';
+    }catch(error){describe.textContent='BŁĄD — PONÓW';const err=document.createElement('div');err.textContent=error.message||String(error);row.appendChild(err);describe.disabled=false;}
+   };
+   row.appendChild(describe);panel.appendChild(row);
+  });
+  status.textContent='WCS NMT: lista pokryć odebrana. Wybierz „SPRAWDŹ PARAMETRY” przy pokryciu.';
  }catch(error){note.textContent='Nie udało się odczytać WCS: '+(error.message||String(error));status.textContent='Błąd usługi WCS NMT.';}
 }
 function toggleNmptPick(){
