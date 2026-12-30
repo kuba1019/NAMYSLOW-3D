@@ -1677,6 +1677,7 @@ async function loadGugikBuildingGeometry(){
   try{if('caches' in window){archiveCache=await caches.open('namyslow-gugik-buildings-v1');file=await archiveCache.match(archiveUrl);}}catch(cacheError){console.warn('Lokalny cache GUGiK niedostępny:',cacheError);}
   if(file){status.textContent='Wczytywanie lokalnej kopii modeli GUGiK…';}
   const fromLocalCache=!!file;
+  reportGugikProgress({source:fromLocalCache?'lokalny cache przeglądarki':'serwer GUGiK'});
   if(!file){
    const timeout=AbortSignal.timeout(95000);
    file=await fetch(archiveUrl,{headers,signal:AbortSignal.any([timeout,gugikAbortController.signal])});
@@ -2063,7 +2064,8 @@ function showGugikDiagnostics(refreshOnly=false){
  const progress=data.progress||{};
  const rows=[
   ['Stan importu',data.state||'brak danych'],
-  ['Pobrano ZIP',progress.downloadedBytes!=null?(progress.downloadedBytes/1048576).toFixed(1)+' MB / '+(progress.totalBytes?((progress.totalBytes/1048576).toFixed(1)+' MB'):'rozmiar nieznany'):'—'],
+  ['Źródło archiwum',progress.source||'—'],
+  ['Pobrano / odczytano ZIP',progress.downloadedBytes!=null?(progress.downloadedBytes/1048576).toFixed(1)+' MB / '+(progress.totalBytes?((progress.totalBytes/1048576).toFixed(1)+' MB'):'rozmiar nieznany'):'—'],
   ['Pliki zakończone / wszystkie',progress.processedFiles!=null?(progress.processedFiles+' / '+(progress.files||'?')):'—'],
   ['Aktualny plik CityGML',progress.currentFile||'—'],
   ['Budynki przeanalizowane',progress.processedBuildings??'—'],
