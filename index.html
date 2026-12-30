@@ -1004,6 +1004,35 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    }
   }
  }
+ // Delikatne rzędy pokrycia dachowego na najbliższych dachach dwuspadowych.
+ // Linie są wycinane do rzeczywistego obrysu wielokąta, więc nie wystają poza dach.
+ if(pitchedRoof&&lod===0&&['gabled','half-hipped','saltbox'].includes(roofShape)&&coords.length>=4){
+  let ra=coords[0],rb=coords[1],rlen=0;
+  for(let k=0;k<coords.length;k++){const a=coords[k],b=coords[(k+1)%coords.length],d=Math.hypot(b.x-a.x,b.y-a.y);if(d>rlen){rlen=d;ra=a;rb=b;}}
+  let rux=(rb.x-ra.x)/(rlen||1),ruy=(rb.y-ra.y)/(rlen||1),rvx=-ruy,rvy=rux;
+  if(String(tags['roof:orientation']||'').toLowerCase()==='across'){const tx=rux;rux=rvx;rvx=-tx;const ty=ruy;ruy=rvy;rvy=-ty;}
+  const ac=coords.map(p=>p.x*rvx+p.y*rvy),lo=Math.min(...ac),hi=Math.max(...ac),mid=(lo+hi)/2,span=Math.max(.1,hi-lo);
+  const alongAt=p=>p.x*rux+p.y*ruy;
+  const tileColor=roofColor.darken(.2,new Cesium.Color()).withAlpha(.62);
+  const rows=Math.min(9,Math.max(4,Math.floor(span/.65)));
+  for(let row=1;row<=rows;row++){
+   const acrossValue=lo+row/(rows+1)*span,hits=[];
+   for(let k=0;k<coords.length;k++){
+    const a=coords[k],b=coords[(k+1)%coords.length],ca=a.x*rvx+a.y*rvy,cb=b.x*rvx+b.y*rvy;
+    if((ca<=acrossValue&&cb>acrossValue)||(cb<=acrossValue&&ca>acrossValue)){
+     const u=(acrossValue-ca)/(cb-ca);
+     hits.push(alongAt({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u}));
+    }
+   }
+   hits.sort((a,b)=>a-b);
+   for(let h=0;h+1<hits.length;h+=2){
+    const z=roofZ+Math.max(.06,ridgeHeight*(1-Math.abs(acrossValue-mid)/(span*.5)))+.018;
+    const start=Cesium.Cartesian3.fromDegrees(CENTER.lon+(rux*hits[h]+rvx*acrossValue)/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI,CENTER.lat+(ruy*hits[h]+rvy*acrossValue)/6378137*180/Math.PI,z);
+    const end=Cesium.Cartesian3.fromDegrees(CENTER.lon+(rux*hits[h+1]+rvx*acrossValue)/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI,CENTER.lat+(ruy*hits[h+1]+rvy*acrossValue)/6378137*180/Math.PI,z);
+    add({polyline:{positions:[start,end],width:1.05,material:tileColor}});
+   }
+  }
+ }
  // Panele fotowoltaiczne tylko wtedy, gdy instalacja jest oznaczona w danych OSM.
  const solarTag=String(tags['generator:source']||tags['roof:solar']||tags.solar_panel||'').toLowerCase();
  if(lod===0&&!pitchedRoof&&!domedRoof&&['solar','yes','photovoltaic','pv'].includes(solarTag)){
