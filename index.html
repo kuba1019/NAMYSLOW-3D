@@ -141,7 +141,22 @@ function init(){
  updateRenderResolution();
  addEventListener('resize',updateRenderResolution,{passive:true});
  viewer.scene.globe.depthTestAgainstTerrain=false;viewer.scene.globe.enableLighting=true;viewer.scene.fog.enabled=true;viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=3;viewer.scene.screenSpaceCameraController.maximumZoomDistance=8000;
- viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
+ viewer.imageryLayers.removeAll();
+ // Oficjalne cieniowanie rzeźby terenu NMT GUGiK — nakładka wizualna,
+ // nie udaje pełnego modelu wysokościowego 3D.
+ let reliefLayer=null;
+ try{
+  reliefLayer=viewer.imageryLayers.addImageryProvider(new Cesium.WebMapServiceImageryProvider({
+   url:'https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief',
+   layers:'Raster',
+   parameters:{service:'WMS',version:'1.3.0',request:'GetMap',styles:'',format:'image/png',transparent:true,crs:'EPSG:4326'},
+   enablePickFeatures:false
+  }));
+  reliefLayer.alpha=.32;
+  reliefLayer.show=true;
+  reliefLayer.imageryProvider.errorEvent.addEventListener(error=>console.warn('Warstwa cieniowania NMT GUGiK niedostępna:',error));
+ }catch(reliefError){console.warn('Nie udało się uruchomić cieniowania NMT GUGiK:',reliefError);}
+ streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
  // Start with real aerial imagery instead of a flat street-map texture.
  satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));
  // Startuj na czytelnej mapie ulic. Zdjęcia satelitarne pozostają dostępne
