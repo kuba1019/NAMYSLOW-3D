@@ -3174,7 +3174,7 @@ async function loadGugikBuildingGeometry(){
   if(!instances.length)throw new Error('ZIP '+modelLevel+': brak powierzchni w obszarze Namysłowa. Pliki GML/XML: '+files.length+'; pominięte XML: '+skipped+'; budynki: '+processedBuildings+'; poligony: '+processedPolygons+'; pierścienie z koordynatami: '+coordinateRings+'; poza obszarem: '+outside+'; błędne pierścienie: '+badRings+'; CRS: '+([...encounteredCRS].slice(0,6).join(', ')||'brak')+'.');
   if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
   status.textContent='Optymalizacja siatek 3D: '+buildings+' budynków, '+faces+' powierzchni…';
-  gugikBuildingPrimitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
+  gugikBuildingPrimitive=viewer.scene.primitives.add(new Cesium.Primitive({geometryInstances:instances,appearance:new Cesium.PerInstanceColorAppearance({flat:false,translucent:false,closed:false,faceForward:true}),asynchronous:true,releaseGeometryInstances:true}));
   if(gugikBuildingPrimitive.readyPromise)await gugikBuildingPrimitive.readyPromise;
   else await new Promise((resolve,reject)=>{const check=()=>{if(gugikBuildingPrimitive.ready){resolve();return;}if(gugikBuildingPrimitive._state===Cesium.PrimitiveState.FAILED){reject(new Error('Cesium nie zbudował siatki CityGML.'));return;}requestAnimationFrame(check)};check();});
   updateBuildingSectorVisibility(true);
