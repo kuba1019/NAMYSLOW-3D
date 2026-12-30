@@ -878,6 +878,22 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const transom=world(x,y+ny*sign*.12,z+.025);
     add({position:transom,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth,.065,.045),material:frameColor}});
    }
+   const barsTag=String(tags['window:bars']||'').toLowerCase();
+   if(lod===0&&['yes','true','1','2','3','4'].includes(barsTag)){
+    const barCount=Math.min(3,Math.max(1,parseInt(barsTag,10)||1));
+    for(let bar=1;bar<=barCount;bar++){
+     const bx=x+dx/len*((bar/(barCount+1)-.5)*glassWidth);
+     const by=y+dy/len*((bar/(barCount+1)-.5)*glassWidth)+ny*sign*.14;
+     const vertical=world(bx,by,z+.025);
+     add({position:vertical,orientation:q,box:{dimensions:new Cesium.Cartesian3(.035,.07,glassHeight),material:Cesium.Color.fromCssColorString('#34434a')}});
+    }
+    const crossCount=barsTag==='3'||barsTag==='4'?2:1;
+    for(let bar=1;bar<=crossCount;bar++){
+     const hz=z-glassHeight/2+(bar/(crossCount+1))*glassHeight;
+     const horizontal=world(x,y+ny*sign*.14,hz);
+     add({position:horizontal,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth,.07,.035),material:Cesium.Color.fromCssColorString('#34434a')}});
+    }
+   }
    if(lod<2){
     const sill=world(x,y+ny*sign*.11,z-.61);
     add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.12,.16,.12),material:Cesium.Color.fromCssColorString(trim)}});
