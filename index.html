@@ -2981,7 +2981,7 @@ async function loadGugikBuildingGeometry(){
    if(!meshBuckets[key])meshBuckets[key]={positions:[],normals:[],indices:[],color:kind==='wall'?wallPalette[slot%wallPalette.length]:kind==='roof'?roofPalette[slot%roofPalette.length]:'#aaa69c'};
    return meshBuckets[key];
   };
-  let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0,processedPolygons=0;
+  let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0,processedPolygons=0,nmtMatchedBuildings=0,nmtFallbackBuildings=0;
   const xmlSamples=[],fileSamples=files.slice(0,20).map(entry=>entry.name);window.NAMYSLOW_GUGIK_DIAGNOSTICS.fileSamples=fileSamples;
   const inside=(lon,lat)=>lat>=51.058&&lat<=51.094&&lon>=17.688&&lon<=17.754;
   const colorAttr=hex=>Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString(hex));
@@ -3160,6 +3160,7 @@ async function loadGugikBuildingGeometry(){
     if(buildingAdded){
      const centerLon=buildingPointCount?buildingLonSum/buildingPointCount:NaN,centerLat=buildingPointCount?buildingLatSum/buildingPointCount:NaN;
      const sampledGround=sampleNamyslowNmtHeight(centerLon,centerLat);
+     if(Number.isFinite(sampledGround))nmtMatchedBuildings++;else nmtFallbackBuildings++;
      const groundZ=Number.isFinite(sampledGround)?sampledGround:CITY_GROUND_HEIGHT;
      const verticalShift=Number.isFinite(buildingMinZ)?groundZ-buildingMinZ:0;
      for(const tri of buildingTriangles){
@@ -3174,7 +3175,7 @@ async function loadGugikBuildingGeometry(){
     }
     if(faces>=60000)break;
    }
-   reportGugikProgress({processedFiles:fi+1,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings,skippedXML:skipped,limitReached:faces>=60000});
+   reportGugikProgress({processedFiles:fi+1,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings,skippedXML:skipped,nmtMatchedBuildings,nmtFallbackBuildings,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,limitReached:faces>=60000});
    if(faces>=60000)break;
    await new Promise(resolve=>setTimeout(resolve,0));
   }
@@ -3199,7 +3200,7 @@ async function loadGugikBuildingGeometry(){
   updateBuildingSectorVisibility(true);
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
   status.textContent='GUGiK '+modelLevel+' załadowany: '+buildings+' budynków / '+faces+' powierzchni. Pliki XML pominięte: '+skipped+'; poza Namysłowem: '+outside+'; nieudane triangulacje: '+badRings+'.';
-  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,fileSamples,xmlSamples,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,crs:[...encounteredCRS],limitReached:faces>=60000,progress:window.NAMYSLOW_GUGIK_DIAGNOSTICS?.progress||{},finishedAt:new Date().toISOString()};
+  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,fileSamples,xmlSamples,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,nmtMatchedBuildings,nmtFallbackBuildings,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,nmtAlignmentRate:buildings?Math.round(nmtMatchedBuildings/buildings*1000)/10:0,crs:[...encounteredCRS],limitReached:faces>=60000,progress:window.NAMYSLOW_GUGIK_DIAGNOSTICS?.progress||{},finishedAt:new Date().toISOString()};
   toast('Załadowano modele budynków GUGiK');
  }catch(e){
   console.error(e);
@@ -3340,6 +3341,10 @@ function showGugikDiagnostics(refreshOnly=false){
   ['Układy współrzędnych',Array.isArray(data.crs)?data.crs.join(', '):'—'],
   ['Obiekty poza obszarem',data.outside??'—'],
   ['Nieudane triangulacje',data.badRings??'—'],
+  ['Budynki dopasowane do NMT',data.nmtMatchedBuildings??progress.nmtMatchedBuildings??'—'],
+  ['Budynki z wysokością zastępczą',data.nmtFallbackBuildings??progress.nmtFallbackBuildings??'—'],
+  ['Kafle NMT dostępne w pamięci',data.nmtTileCount??progress.nmtTileCount??Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length],
+  ['Pokrycie dopasowaniem NMT',data.nmtAlignmentRate!=null?data.nmtAlignmentRate+'%':'wyliczane po imporcie'],
   ['Budynki OSM',osm.buildings??'—'],
   ['Ulice OSM',osm.roads??'—'],
   ['Błędy kafli OSM',Array.isArray(osm.errors)?osm.errors.length:0],
