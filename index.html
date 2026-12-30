@@ -6,8 +6,8 @@
 <style>
 *{box-sizing:border-box}html,body,#cesiumContainer{width:100%;height:100%;margin:0;overflow:hidden;background:#101820;font-family:system-ui,Arial}#cesiumContainer{position:absolute;inset:0}.cesium-viewer-bottom{display:none}.cesium-widget-credits{display:block!important;right:6px!important;bottom:3px!important;font-size:10px!important;opacity:.8}
 #top{position:absolute;z-index:5;top:env(safe-area-inset-top,8px);left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}.brand,.pill,.panel,.controls{background:#101820e8;color:#fff;border:1px solid #ffffff25;border-radius:13px;backdrop-filter:blur(10px);box-shadow:0 4px 20px #0005}.brand{padding:9px 13px;font-weight:800;letter-spacing:.4px}.brand small{display:block;font-weight:500;color:#b9c9d4;font-size:10px;letter-spacing:0}.actions{display:flex;gap:6px;pointer-events:auto;overflow-x:auto;min-width:0}.actions button{white-space:nowrap}.pill,button{padding:9px 11px;color:#fff;background:#182b3a;border:1px solid #ffffff25;border-radius:10px;font-weight:650;font-size:12px}
-#status{position:absolute;z-index:5;top:64px;left:10px;padding:8px 11px;font-size:11px;color:#d9e7ef;max-width:75%;pointer-events:none}
-#loading{position:absolute;z-index:10;inset:0;display:grid;place-items:center;background:#101820c9;color:white;text-align:center;padding:25px;backdrop-filter:blur(2px);pointer-events:none}.loadbox{max-width:330px}.spinner{width:34px;height:34px;border:3px solid #526575;border-top-color:#6bc5ff;border-radius:50%;margin:0 auto 15px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#status{display:none;position:absolute;z-index:5;top:64px;left:10px;padding:8px 11px;font-size:11px;color:#d9e7ef;max-width:75%;pointer-events:none}
+#loading{display:none!important}.loadbox{max-width:330px}.spinner{width:34px;height:34px;border:3px solid #526575;border-top-color:#6bc5ff;border-radius:50%;margin:0 auto 15px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #controls{position:absolute;z-index:6;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:end;pointer-events:none}.pad,.pedals{display:flex;gap:7px;pointer-events:auto}.pad{align-items:end}.pedals{flex-direction:column}.drive{min-width:60px;min-height:54px;font-size:13px;background:#19364a}.pedal{min-width:72px;min-height:58px;background:#17623f}.brake{background:#7a2c2c}.wide{min-width:78px}
 #hud{position:absolute;z-index:6;right:10px;bottom:88px;background:#101820e8;color:#fff;border:1px solid #ffffff30;border-radius:12px;padding:10px 13px;min-width:105px;text-align:center;pointer-events:none;box-shadow:0 4px 18px #0005}#hud strong{display:block;font-size:25px;line-height:1.1;font-variant-numeric:tabular-nums}#hud small{font-size:10px;color:#b9c9d4;letter-spacing:.8px}#help{position:absolute;z-index:5;bottom:85px;left:10px;background:#101820d9;color:#dce7ed;border-radius:10px;padding:7px 10px;font-size:10px;pointer-events:none}
 #search{position:absolute;z-index:7;top:110px;right:10px;width:min(260px,65vw);display:none;background:#101820ed;padding:10px;border-radius:12px;color:#fff}#search input{width:100%;padding:10px;border-radius:8px;border:1px solid #526575;background:#0b141c;color:white}#toast{position:absolute;z-index:15;bottom:155px;left:50%;transform:translateX(-50%);background:#101820ed;color:white;padding:9px 14px;border-radius:10px;font-size:12px;display:none}
@@ -48,7 +48,11 @@ let lastFacadeSignature='',facadeBuildToken=0;
 const FACADE_GRID_SIZE=300;
 // Budżet detali elewacji dopasowany do słabszych telefonów.
 // Zachowujemy najbliższe budynki; ograniczamy tylko liczbę dalszych fasad.
-const FACADE_DETAIL_BUDGET=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?240:340;
+const LOW_POWER_DEVICE=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4));
+// Pierwsze uruchomienie ma być lekkie także na telefonach z ograniczoną pamięcią.
+const INITIAL_BUILDING_BUDGET=LOW_POWER_DEVICE?900:1800;
+const INITIAL_BUILDING_RADIUS=LOW_POWER_DEVICE?1550:2450;
+const FACADE_DETAIL_BUDGET=LOW_POWER_DEVICE?65:120;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
  osmFacadeGrid.clear();
@@ -131,17 +135,9 @@ function init(){
  viewer.scene.mode=Cesium.SceneMode.SCENE3D;viewer.clock.currentTime=Cesium.JulianDate.fromIso8601('2026-06-21T10:00:00Z');
  createCar();
  restoreLandmarks();
- updateDrivingCamera();status.textContent='Uruchamianie sceny 3D i pobieranie danych miasta…';requestAnimationFrame(frame);loadOSM().then(async()=>{status.textContent='Ulice i obrysy miasta wczytane • '+osmRoads+' ulic • '+osmBuildings+' budynków. Przygotowuję modele 3D…';const loadingText=$('loading').querySelector('p');if(loadingText)loadingText.textContent='Pobieranie i przygotowywanie szczegółowych modeli budynków. Pierwsze uruchomienie może potrwać dłużej.';await new Promise(resolve=>setTimeout(resolve,900));if(!gugikBuildingPrimitive&&!gugikLoading){try{
-   // Import GUGiK działa w tle. Po 45 sekundach udostępnij jazdę,
-   // ale nie przerywaj pobierania ani przygotowywania modeli.
-   const gugikTask=loadGugikBuildingGeometry();
-   const startupResult=await Promise.race([gugikTask.then(()=> 'ready'),new Promise(resolve=>setTimeout(()=>resolve('background'),45000))]);
-   if(startupResult==='background'){status.textContent='Miasto gotowe do jazdy. Szczegółowe modele GUGiK nadal przygotowują się w tle…';toast('Możesz rozpocząć jazdę — modele 3D nadal się ładują');}
-  }catch(error){console.error('Automatyczny import GUGiK:',error);}
- }else if(gugikLoading){
-   status.textContent='Miasto gotowe do jazdy. Import GUGiK trwa w tle…';
- }
- $('loading').style.display='none';if(!gugikBuildingPrimitive&&!gugikLoading)toast('Miasto uruchomione z danymi OSM; modele GUGiK niedostępne.');}).catch(e=>{console.error('Błąd ładowania OSM:',e);$('loading').style.display='none';status.textContent='Scena 3D działa, ale dane miasta nie zostały w pełni pobrane. Odśwież stronę, aby spróbować ponownie.';toast('Nie udało się pobrać pełnych danych miasta');});
+ updateDrivingCamera();status.textContent='';$('loading').style.display='none';requestAnimationFrame(frame);
+ // Import GUGiK jest ręczny — nie uruchamiaj ciężkiego pobierania archiwum przy starcie.
+ loadOSM().then(()=>{$('loading').style.display='none';toast('Namysłów 3D gotowy do jazdy');}).catch(e=>{console.error('Błąd ładowania OSM:',e);$('loading').style.display='none';toast('Nie udało się pobrać wszystkich danych miasta');});
 }
 function carOffset(dx,dy,dz){const cs=Math.cos(heading),sn=Math.sin(heading);return Cesium.Cartesian3.add(carPos,worldVector(dx*cs+dy*sn,-dx*sn+dy*cs,dz),new Cesium.Cartesian3())}
 function worldVector(x,y,z){const p=Cesium.Cartesian3.fromElements(x,y,z);const m=Cesium.Transforms.eastNorthUpToFixedFrame(carPos);return Cesium.Matrix4.multiplyByPointAsVector(m,p,new Cesium.Cartesian3())}
@@ -343,6 +339,9 @@ async function loadOSM(){
    // Zbieraj kandydatów; wybór najbliższych fasad wykonaj po odczytaniu całego OSM.
    const facadeDistance=Math.hypot(center.x-carX,center.y-carY);
    if(facadeDistance<5000)facadeCandidates.push({ring:buildingRing,height,tags:t,centerX:center.x,centerY:center.y});
+   // Nie twórz tysięcy ciężkich geometrii jednocześnie. Dalsze obrysy pozostają
+   // w indeksie fasad, a pełne bryły startowe ograniczamy do najbliższego obszaru.
+   if(facadeDistance>INITIAL_BUILDING_RADIUS||osmBuildings>=INITIAL_BUILDING_BUDGET)continue;
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=buildingRing.map(p=>world(p.x,p.y,0));
    const polygonGeometry=new Cesium.PolygonGeometry({
