@@ -1770,10 +1770,15 @@ function makeLandmark(type,lon,lat,persist=true){
  }else{
   c(0,0,0,4.2,3.2,.7,'#a99d8b');c(0,0,.7,3.3,2.8,1.2,'#d5c2a0');c(0,0,1.9,2.3,2.1,.12,'#5794a8');c(0,0,2, .28,.18,3.5,'#8e806b');
  }
- if(persist){const saved={id,type,lon,lat};let list=[];try{list=JSON.parse(localStorage.getItem('namyslow-landmarks-v1')||'[]')}catch(_){}list.push(saved);try{localStorage.setItem('namyslow-landmarks-v1',JSON.stringify(list))}catch(_){}}
- toast('Dodano model 3D: '+$('landmarkType').selectedOptions[0].textContent);
+ if(persist){const saved={id,type,lon,lat};let list=[];try{list=JSON.parse(localStorage.getItem('namyslow-landmarks-v1')||'[]')}catch(_){}if(!Array.isArray(list))list=[];list.push(saved);try{localStorage.setItem('namyslow-landmarks-v1',JSON.stringify(list))}catch(_){}const label=$('landmarkType').selectedOptions[0]?.textContent||'zabytek';toast('Dodano model 3D: '+label);}
 }
-function restoreLandmarks(){let list=[];try{list=JSON.parse(localStorage.getItem('namyslow-landmarks-v1')||'[]')}catch(_){}for(const p of list){if(p&&Number.isFinite(p.lon)&&Number.isFinite(p.lat))makeLandmark(p.type,p.lon,p.lat,false);}}
+function restoreLandmarks(){
+ let list=[];try{list=JSON.parse(localStorage.getItem('namyslow-landmarks-v1')||'[]')}catch(_){}
+ if(!Array.isArray(list))return 0;
+ const allowed=new Set(['ratusz','brama','kosciol','kamienica','fontanna']);let restored=0;
+ for(const p of list){if(p&&allowed.has(p.type)&&Number.isFinite(p.lon)&&Number.isFinite(p.lat)&&Math.abs(p.lon)<=180&&Math.abs(p.lat)<=90){makeLandmark(p.type,p.lon,p.lat,false);restored++;}}
+ return restored;
+}
 function toggleLandmarkMode(){
  landmarkMode=!landmarkMode;$('landmarkMode').textContent=landmarkMode?'KLIKNIJ MIEJSCE NA MAPIE':'DODAJ ZABYTEK 3D';
  if(landmarkMode){
