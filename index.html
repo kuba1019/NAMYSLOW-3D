@@ -26,9 +26,8 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 (()=>{'use strict';
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 // Pokazuj na ekranie startowym ten sam etap, który raportują moduły OSM i GUGiK.
-const loadingStatusObserver=new MutationObserver(()=>{const target=$('loadingStatus');if(target)target.textContent=status.textContent;});
+const loadingStatusObserver=new MutationObserver(()=>{const currentStage=status.textContent;const target=$('loadingStatus');if(target)target.textContent=currentStage;const diagnostics=window.NAMYSLOW_GUGIK_DIAGNOSTICS;if(diagnostics&&diagnostics.state==='loading'){diagnostics.stage=currentStage;diagnostics.updatedAt=new Date().toISOString();}});
 loadingStatusObserver.observe(status,{childList:true,characterData:true,subtree:true});
- if(window.NAMYSLOW_GUGIK_DIAGNOSTICS&&window.NAMYSLOW_GUGIK_DIAGNOSTICS.state==='loading')window.NAMYSLOW_GUGIK_DIAGNOSTICS.stage=status.textContent;
 let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='air',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 let roadSpatialGrid=new Map();const ROAD_GRID_SIZE=250;
 let roadSpatialNextSegmentId=0;
