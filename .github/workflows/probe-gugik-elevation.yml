@@ -1,0 +1,35 @@
+name: Probe official GUGiK elevation coverage for Namysłów
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/probe_gugik_elevation.py"
+      - ".github/workflows/probe-gugik-elevation.yml"
+permissions:
+  contents: write
+concurrency:
+  group: namyslow-gugik-elevation
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Inspect official NMPT and NMT WCS services
+        run: python3 scripts/probe_gugik_elevation.py
+      - name: Commit verified service metadata
+        run: |
+          git add data/namyslow-elevation-wcs.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "Elevation service metadata unchanged."
+            exit 0
+          fi
+          git commit -m "Add verified GUGiK elevation service metadata"
+          git pull --rebase origin main
+          git push
