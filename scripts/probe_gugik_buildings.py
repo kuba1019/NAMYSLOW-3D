@@ -9,8 +9,12 @@ HEADERS = {"User-Agent":"Namyslow3D/1.1 (public county WFS geometry import)","Ac
 def get(params, timeout=150):
     url=BASE+"?"+urllib.parse.urlencode(params)
     req=urllib.request.Request(url,headers=HEADERS)
-    with urllib.request.urlopen(req,timeout=timeout) as response:
-        return response.read()
+    try:
+        with urllib.request.urlopen(req,timeout=timeout) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        detail=error.read().decode("utf-8","replace")[:3000]
+        raise RuntimeError("WFS HTTP "+str(error.code)+" for "+url+"\\n"+detail) from error
 def local(tag): return tag.rsplit("}",1)[-1].split(":")[-1].lower()
 def text_nums(s):
     return [float(v) for v in re.split(r"[\\s,]+",s.strip()) if v]
@@ -47,10 +51,26 @@ for node in cap.iter():
 print("Published feature types: "+json.dumps(types,ensure_ascii=False),flush=True)
 typename=next((n for n in types if n.lower().endswith("budynki") or "budynki" in n.lower()),None)
 if not typename: raise SystemExit("WFS did not publish a building feature type.")
-params={"service":"WFS","request":"GetFeature","version":"2.0.0","typeNames":typename,
-        "srsName":CRS84,"bbox":BBOX+","+CRS84,"count":"10000"}
 print("Downloading building geometry from "+typename,flush=True)
-raw=get(params,240)
+# Try standards-compliant WFS 2.0 and 1.1 parameter spellings. Keep the
+# server's native CRS first; request CRS84 only as a fallback.
+attempts=[
+ {"service":"WFS","request":"GetFeature","version":"2.0.0","typeNames":typename,"count":"10000"},
+ {"service":"WFS","request":"GetFeature","version":"2.0.0","typeNames":typename,"srsName":"CRS:84","count":"10000"},
+ {"service":"WFS","request":"GetFeature","version":"1.1.0","typeName":typename,"maxFeatures":"10000"},
+ {"service":"WFS","request":"GetFeature","version":"1.1.0","typeName":typename,"srsName":"EPSG:4326","maxFeatures":"10000"},
+]
+raw=None; failures=[]
+for params in attempts:
+    try:
+        raw=get(params,240)
+        print("WFS request accepted: "+json.dumps(params),flush=True)
+        break
+    except Exception as error:
+        failures.append(str(error))
+        print("WFS variant rejected: "+str(error)[:700],flush=True)
+if raw is None:
+    raise SystemExit("All WFS GetFeature variants failed: "+" | ".join(failures))
 root=ET.fromstring(raw)
 features=[]
 for feature in root.iter():
