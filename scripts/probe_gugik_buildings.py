@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Download and validate Namyslow building footprints from its actual county WFS."""
 import json, os, re, sys, time, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+from pyproj import CRS, Transformer
 
 BASE = "https://iegib.namyslow.pl/cgi-bin/namyslow-egib"
 BBOX = "17.690,51.060,17.752,51.092"
@@ -72,11 +73,37 @@ for params in attempts:
 if raw is None:
     raise SystemExit("All WFS GetFeature variants failed: "+" | ".join(failures))
 root=ET.fromstring(raw)
+# Read the CRS actually declared by the service. This WFS returns coordinates
+# in a projected Polish grid; transform them to WGS84 before storing GeoJSON.
+srs=next((n.attrib.get("srsName") for n in root.iter() if n.attrib.get("srsName")),None)
+if not srs:
+    raise SystemExit("WFS response does not declare srsName; refusing to guess the coordinate system.")
+try:
+    source_crs=CRS.from_user_input(srs)
+    transformer=Transformer.from_crs(source_crs,CRS.from_epsg(4326),always_xy=True)
+except Exception as error:
+    raise SystemExit("Unsupported WFS CRS "+str(srs)+": "+str(error))
+print("Declared GML CRS: "+str(srs)+"; parsed CRS: "+source_crs.to_string(),flush=True)
+def to_wgs84(rings):
+    converted=[]
+    for ring in rings:
+        out_ring=[]
+        for point in ring:
+            x,y=point[0],point[1]
+            # The county WFS uses GML axis order for its projected CRS.
+            # Detect northing/easting order and normalize to always_xy.
+            if 5_000_000 <= x <= 6_000_000 and 6_000_000 <= y <= 7_000_000:
+                x,y=y,x
+            lon,lat=transformer.transform(x,y)
+            out_ring.append([lon,lat])
+        converted.append(out_ring)
+    return converted
 features=[]
 for feature in root.iter():
     if local(feature.tag) not in ("budynki","building"): continue
     rings=rings_from_feature(feature)
     if not rings: continue
+    rings=to_wgs84(rings)
     props={}
     for child in feature:
         if local(child.tag) in ("geometry","geom","geometria"): continue
@@ -95,7 +122,7 @@ for f in features:
         valid.append(f)
 if not valid: raise SystemExit("No valid Namysłów lon/lat polygons. Returned coordinates may be projected; inspect GML srsName and request EPSG:4326.")
 out={"type":"FeatureCollection","source":"Powiat namysłowski EGiB WFS","endpoint":BASE,
-     "typename":typename,"crs":"OGC:CRS84","bbox":BBOX,
+     "typename":typename,"crs":"OGC:CRS84","sourceCrs":str(source_crs),"bbox":BBOX,
      "generatedAt":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"features":valid}
 os.makedirs("data",exist_ok=True)
 tmp="data/namyslow-gugik-buildings.geojson.tmp"
