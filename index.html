@@ -1665,7 +1665,7 @@ async function loadGugikBuildingGeometry(){
   return;
  }
  if(!window.JSZip){toast('Nie załadowała się biblioteka ZIP');return;}
- gugikLoading=true;gugikAbortController=new AbortController();window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'loading',stage:'Rozpoczynanie importu GUGiK…',startedAt:new Date().toISOString()};$('gugikLoad').disabled=false;$('gugikLoad').textContent='ANULUJ IMPORT';
+ gugikLoading=true;gugikAbortController=new AbortController();window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'loading',stage:'Rozpoczynanie importu GUGiK…',startedAt:new Date().toISOString(),progress:{downloadedBytes:0,totalBytes:0,files:0,processedFiles:0,processedBuildings:0,processedPolygons:0,coordinateRings:0,validBuildings:0,surfaces:0,outside:0,badRings:0}};const reportGugikProgress=values=>{const d=window.NAMYSLOW_GUGIK_DIAGNOSTICS;if(d&&d.state==='loading')d.progress={...d.progress,...values,updatedAt:new Date().toISOString()};};$('gugikLoad').disabled=false;$('gugikLoad').textContent='ANULUJ IMPORT';
  const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
  const headers={apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu'};
  try{
@@ -1691,7 +1691,7 @@ async function loadGugikBuildingGeometry(){
   while(true){
    const part=await reader.read();
    if(part.done)break;
-   chunks.push(part.value);received+=part.value.length;
+   chunks.push(part.value);received+=part.value.length;reportGugikProgress({downloadedBytes:received,totalBytes:total});
    if(received-lastUpdate>2*1024*1024){
     const mb=(received/1048576).toFixed(1);
     status.textContent='Pobieranie GUGiK '+modelLevel+': '+mb+' MB'+(total?' / '+(total/1048576).toFixed(1)+' MB':'')+'…';
@@ -1730,6 +1730,7 @@ async function loadGugikBuildingGeometry(){
   buffer=null;
   await cacheWrite;
   const files=Object.values(zip.files).filter(f=>!f.dir&&/\.(gml|xml)$/i.test(f.name));
+  reportGugikProgress({files:files.length});
   if(!files.length)throw new Error('Archiwum nie zawiera plików GML/XML.');
   // Łącz powierzchnie o tym samym materiale w trzy duże siatki.
   // Zamiast tysięcy osobnych GeometryInstance ograniczamy narzut CPU i draw calls.
@@ -1826,13 +1827,13 @@ async function loadGugikBuildingGeometry(){
   };
   for(let fi=0;fi<files.length;fi++){
    if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
-   status.textContent='Odczyt CityGML '+(fi+1)+'/'+files.length+'…';
+   status.textContent='Odczyt CityGML '+(fi+1)+'/'+files.length+'…';reportGugikProgress({processedFiles:fi+1,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});
    const doc=new DOMParser().parseFromString(await files[fi].async('text'),'application/xml');
    if(doc.querySelector('parsererror')){skipped++;continue;}
    const blds=Array.from(doc.getElementsByTagNameNS('*','Building'));
    for(const b of blds){
     processedBuildings++;
-    if(processedBuildings%20===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');status.textContent='Analiza CityGML '+modelLevel+': '+processedBuildings+' budynków, '+faces+' powierzchni…';await new Promise(resolve=>setTimeout(resolve,0));}
+    if(processedBuildings%20===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');status.textContent='Analiza CityGML '+modelLevel+': '+processedBuildings+' budynków, '+faces+' powierzchni…';reportGugikProgress({processedFiles:fi+1,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});await new Promise(resolve=>setTimeout(resolve,0));}
     let buildingAdded=false;
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
@@ -2054,8 +2055,15 @@ function showGugikDiagnostics(){
  const title=document.createElement('b');title.textContent='DIAGNOSTYKA MODELI BUDYNKÓW GUGiK';panel.appendChild(title);
  const data=window.NAMYSLOW_GUGIK_DIAGNOSTICS||{state:'not_started'};
  const osm=window.NAMYSLOW_LOAD_DIAGNOSTICS||{};
+ const progress=data.progress||{};
  const rows=[
   ['Stan importu',data.state||'brak danych'],
+  ['Pobrano ZIP',progress.downloadedBytes!=null?(progress.downloadedBytes/1048576).toFixed(1)+' MB / '+(progress.totalBytes?((progress.totalBytes/1048576).toFixed(1)+' MB'):'rozmiar nieznany'):'—'],
+  ['Pliki przetworzone',progress.processedFiles!=null?(progress.processedFiles+' / '+(progress.files||'?')):'—'],
+  ['Budynki przeanalizowane',progress.processedBuildings??'—'],
+  ['Poligony przeanalizowane',progress.processedPolygons??'—'],
+  ['Pierścienie współrzędnych',progress.coordinateRings??'—'],
+  ['Poprawne budynki / powierzchnie',progress.validBuildings!=null?(progress.validBuildings+' / '+(progress.surfaces||0)):'—'],
   ['Etap',data.stage||data.error||'—'],
   ['Poziom modeli',data.modelLevel||'—'],
   ['Budynki GUGiK',data.buildings??'—'],
