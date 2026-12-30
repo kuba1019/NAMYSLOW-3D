@@ -1646,7 +1646,7 @@ async function loadGugikBuildingGeometry(){
  try{
   status.textContent='Pobieranie modeli 3D Namysłowa z GUGiK (LoD2 / LoD1)…';
   const archiveUrl=base+'?DATASET=BUILDINGS_GML';
-  let file=null,archiveCache=null,cacheWrite=Promise.resolve();
+  let file=null,archiveCache=null,cacheCandidate=null,cacheWrite=Promise.resolve();
   // Po pierwszym pobraniu używaj lokalnej kopii ZIP. Cache API zapisuje odpowiedź
   // jako strumień, bez tworzenia dodatkowej kopii całego archiwum w pamięci JS.
   try{if('caches' in window){archiveCache=await caches.open('namyslow-gugik-buildings-v1');file=await archiveCache.match(archiveUrl);}}catch(cacheError){console.warn('Lokalny cache GUGiK niedostępny:',cacheError);}
@@ -1654,7 +1654,7 @@ async function loadGugikBuildingGeometry(){
   else{
    const timeout=AbortSignal.timeout(95000);
    file=await fetch(archiveUrl,{headers,signal:AbortSignal.any([timeout,gugikAbortController.signal])});
-   if(file.ok&&archiveCache){cacheWrite=archiveCache.put(archiveUrl,file.clone()).catch(cacheError=>console.warn('Nie udało się zapisać lokalnego archiwum GUGiK:',cacheError));}
+   if(file.ok&&archiveCache)cacheCandidate=file.clone();
   }
   if(!file.ok){const detail=await file.text().catch(()=> '');throw new Error('GUGiK HTTP '+file.status+(detail?': '+detail.slice(0,320):''));}
   const modelLevel=file.headers.get('X-GUGiK-Model')||'GUGiK';
@@ -1674,15 +1674,19 @@ async function loadGugikBuildingGeometry(){
    }
   }
   if(received<1000)throw new Error('GUGiK zwrócił niekompletne archiwum ('+received+' B).');
-  const buffer=new Uint8Array(received);
+  let buffer=new Uint8Array(received);
   let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}
+  chunks.length=0;
 
   if(buffer.byteLength<1000)throw new Error('Pobrany plik jest zbyt mały, aby być archiwum CityGML.');
   if(buffer[0]!==0x50||buffer[1]!==0x4b)throw new Error('Odpowiedź GUGiK nie jest archiwum ZIP (brak sygnatury PK). Otrzymano '+Array.from(buffer.slice(0,8)).map(x=>x.toString(16).padStart(2,'0')).join(' ')+'.');
   status.textContent='Rozpakowywanie CityGML '+modelLevel+' ('+(buffer.byteLength/1048576).toFixed(1)+' MB)…';
   if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
-  await cacheWrite;
+  // Zapisuj tylko zweryfikowany ZIP; nie utrwalaj przypadkowej strony błędu HTTP.
+  if(cacheCandidate){cacheWrite=archiveCache.put(archiveUrl,cacheCandidate).catch(cacheError=>console.warn('Nie udało się zapisać lokalnego archiwum GUGiK:',cacheError));}
   const zip=await JSZip.loadAsync(buffer);
+  buffer=null;
+  await cacheWrite;
   const files=Object.values(zip.files).filter(f=>!f.dir&&/\.(gml|xml)$/i.test(f.name));
   if(!files.length)throw new Error('Archiwum nie zawiera plików GML/XML.');
   // Łącz powierzchnie o tym samym materiale w trzy duże siatki.
