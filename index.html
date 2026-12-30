@@ -638,12 +638,12 @@ function addTree(p,tags,batch){
  // Zachowuje sylwetkę zieleni, ale ogranicza liczbę obiektów Cesium w dużym mieście.
  // Poza zasięgiem szczegółowego modelu drzewa używamy billboardowego punktu,
  // aby ograniczyć liczbę kosztownych brył w dalszym planie.
- if(distance>950){
-  add({position:world(p.x,p.y,h*.73),point:{pixelSize:distance>1800?3:4,color:foliage.withAlpha(.95)}});
+ if(distance>1550){
+  add({position:world(p.x,p.y,h*.73),point:{pixelSize:distance>2100?3:4,color:foliage.withAlpha(.95)}});
   return;
  }
  const trunk=world(p.x,p.y,h*.34);
- if(distance<=220){
+ if(distance<=360){
   add({position:trunk,cylinder:{length:h*.68,topRadius:.075,bottomRadius:.17,material:wood}});
   if(evergreen){
    for(let level=0;level<3;level++){
@@ -659,7 +659,7 @@ function addTree(p,tags,batch){
    }
   }
  }else{
-  if(distance<=560)add({position:trunk,cylinder:{length:h*.68,topRadius:.055,bottomRadius:.12,material:wood}});
+  if(distance<=850)add({position:trunk,cylinder:{length:h*.68,topRadius:.055,bottomRadius:.12,material:wood}});
   const crown=world(p.x,p.y,h*.73);
   add({position:crown,ellipsoid:{radii:new Cesium.Cartesian3(r*(distance>650?.82:1),r*(distance>650?.82:.92),h*.29),material:foliage.withAlpha(.96)}});
  }
@@ -980,7 +980,7 @@ function addStreetObject(p,type,batch,roads=driveRoads){
  const poleColor=Cesium.Color.fromCssColorString('#343b40');
  // Dodatkowe obiekty uliczne z OSM otrzymują osobne bryły 3D.
  if(['bench','waste_basket','bicycle_parking','post_box','vending_machine','fire_hydrant','bollard','bus_stop'].includes(type)){
-  if(distance>1150){add({position:world(x,y,1),point:{pixelSize:4,color:Cesium.Color.fromCssColorString(type==='fire_hydrant'?'#d83a32':'#c6d0d5')}});return;}
+  if(distance>1650){add({position:world(x,y,1),point:{pixelSize:4,color:Cesium.Color.fromCssColorString(type==='fire_hydrant'?'#d83a32':'#c6d0d5')}});return;}
   const box=(ox,oy,z,dx,dy,dz,color)=>add({position:world(x+ox,y+oy,z),box:{dimensions:new Cesium.Cartesian3(dx,dy,dz),material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#343b40')}});
   const cyl=(ox,oy,z,length,r,color)=>add({position:world(x+ox,y+oy,z),cylinder:{length,topRadius:r,bottomRadius:r*1.12,material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#343b40')}});
   if(type==='bench'){
@@ -1007,12 +1007,12 @@ function addStreetObject(p,type,batch,roads=driveRoads){
  if(type==='street_lamp'){
   // Dalekie latarnie są pojedynczym punktem światła; pełny słup i wysięgnik
   // powstają dopiero w zasięgu, w którym widać ich geometrię.
-  if(distance>=900){
+  if(distance>=1450){
    add({position:world(x,y,5.62),point:{pixelSize:5,color:Cesium.Color.fromCssColorString('#ffe6a0')}});
    return;
   }
   add({polyline:{positions:[world(x,y,base),world(x,y,5.7)],width:distance<450?.13:.09,material:poleColor}});
-  if(distance<900){
+  if(distance<1450){
    add({polyline:{positions:[world(x,y,5.7),world(x+.72,y,5.7)],width:.11,material:poleColor}});
    add({position:world(x+.72,y,5.62),ellipsoid:{radii:new Cesium.Cartesian3(.22,.22,.12),material:Cesium.Color.fromCssColorString('#ffe6a0').withAlpha(.92)}});
   }else{
@@ -1023,7 +1023,7 @@ function addStreetObject(p,type,batch,roads=driveRoads){
  if(type==='traffic_signals'){
   add({polyline:{positions:[world(x,y,base),world(x,y,3.8)],width:.16,material:poleColor}});
   add({position:world(x,y,3.9),box:{dimensions:new Cesium.Cartesian3(distance<500?.48:.3,distance<500?.32:.2,distance<500?1.18:.7),material:Cesium.Color.fromCssColorString('#24282c'),outline:distance<500,outlineColor:Cesium.Color.fromCssColorString('#111315')}});
-  if(distance<700){
+  if(distance<1150){
    const lenses=[['#ed3434',4.28],['#f5c542',3.91],['#35bd67',3.54]];
    for(const [color,z] of lenses)add({position:world(x,y-.19,z),ellipsoid:{radii:new Cesium.Cartesian3(.105,.07,.105),material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#111315')}});
   }
