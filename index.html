@@ -50,10 +50,10 @@ const FACADE_GRID_SIZE=300;
 // Zachowujemy najbliższe budynki; ograniczamy tylko liczbę dalszych fasad.
 const LOW_POWER_DEVICE=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4));
 // Pierwsze uruchomienie ma być lekkie także na telefonach z ograniczoną pamięcią.
-const INITIAL_BUILDING_BUDGET=LOW_POWER_DEVICE?180:360;
-const INITIAL_BUILDING_RADIUS=LOW_POWER_DEVICE?850:1400;
-const FACADE_DETAIL_BUDGET=LOW_POWER_DEVICE?18:40;
-const MAX_FACADE_CANDIDATES=LOW_POWER_DEVICE?450:900;
+const INITIAL_BUILDING_BUDGET=LOW_POWER_DEVICE?55:110;
+const INITIAL_BUILDING_RADIUS=LOW_POWER_DEVICE?650:1050;
+const FACADE_DETAIL_BUDGET=LOW_POWER_DEVICE?6:14;
+const MAX_FACADE_CANDIDATES=LOW_POWER_DEVICE?180:320;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
  osmFacadeGrid.clear();
@@ -286,15 +286,15 @@ async function loadOSM(){
     }
    }
    finishedTiles++;
-   status.textContent='Pobieranie miasta: '+finishedTiles+'/'+tiles.length+' obszarów…';
+   status.textContent='Pobieranie miasta: '+finishedTiles+'/'+tiles.length+' obszarów…';window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),state:'loading',stage:status.textContent,loadedTiles:finishedTiles,totalTiles:tiles.length,errors:tileErrors.slice(),updatedAt:new Date().toISOString()};
   }
  };
  await Promise.all([loadTile(),loadTile()]);
  const totalTileElements=tileResults.reduce((sum,group)=>sum+(group?group.length:0),0);
- if(!totalTileElements){osmInitialLoadComplete=true;status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
+ if(!totalTileElements){osmInitialLoadComplete=true;status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'error',stage:status.textContent,roads:0,buildings:0,loadedTiles:finishedTiles,totalTiles:tiles.length,errors:tileErrors};return}
  if(tileErrors.length)status.textContent='Częściowe dane miasta: '+tileErrors.join('; ');
  const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[],facadeCandidates=[];
- window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'processing',stage:'Przygotowanie danych OSM',roads:0,buildings:0,loadedTiles:finishedTiles,totalTiles:tiles.length,processed:0};
+ window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'loading',stage:'Pobieranie danych OSM',roads:0,buildings:0,loadedTiles:finishedTiles,totalTiles:tiles.length,processed:0,errors:[]};
  // Przetwarzaj odpowiedzi kafel po kaflu, bez tworzenia dodatkowej kopii wszystkich rekordów OSM.
  const seenOSMElements=loadedOSMElementIds;
  let elementIndex=0;
@@ -369,7 +369,7 @@ async function loadOSM(){
     if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
    }
    batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway,t),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:t.name||'',type:t.highway}}));
-   if(!walkway&&coords.length>1&&osmRoads<=400){
+   if(!walkway&&coords.length>1&&osmRoads<=90&&['primary','secondary','tertiary','residential'].includes(t.highway)){
     const sidewalkWidth=['primary','secondary','tertiary'].includes(t.highway)?1.9:(['service','track','living_street'].includes(t.highway)?1.25:1.65);
     const sidewalkTag=String(t.sidewalk||'').toLowerCase();
     const sidewalkLeft=sidewalkTag==='both'||sidewalkTag==='left'||(!sidewalkTag&&t['sidewalk:left']!=='no');
@@ -441,9 +441,9 @@ async function loadOSM(){
  // Dodawaj szczegóły w porcjach z zawieszonymi zdarzeniami EntityCollection.
  // Cesium dostaje jedną zbiorczą aktualizację zamiast powiadomienia dla każdego elementu.
  const addInitialChunks=async(items,create)=>{
-  for(let i=0;i<items.length;i+=8){
+  for(let i=0;i<items.length;i+=4){
    viewer.entities.suspendEvents();
-   try{for(let j=i;j<Math.min(items.length,i+8);j++)create(items[j]);}
+   try{for(let j=i;j<Math.min(items.length,i+4);j++)create(items[j]);}
    finally{viewer.entities.resumeEvents();}
    viewer.scene.requestRender();
    await new Promise(resolve=>setTimeout(resolve,12));
@@ -456,7 +456,7 @@ async function loadOSM(){
  viewer.scene.requestRender();
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
- const loadSummary={state:'ready',roads:osmRoads,buildings:osmBuildings,crossings:crossings.length,streetObjects:streetObjects.length,loadedTiles:finishedTiles-tileErrors.length,totalTiles:tiles.length,errors:tileErrors.slice(),failedBuildingSectors:failedBuildingSectors.slice(),facadeCandidates:facadeCandidates.length,deviceClass:LOW_POWER_DEVICE?'low-memory':'standard'};
+ const loadSummary={state:'ready',stage:'Podstawowa scena miasta gotowa',roads:osmRoads,buildings:osmBuildings,crossings:crossings.length,streetObjects:streetObjects.length,loadedTiles:finishedTiles-tileErrors.length,totalTiles:tiles.length,errors:tileErrors.slice(),failedBuildingSectors:failedBuildingSectors.slice(),facadeCandidates:facadeCandidates.length,deviceClass:LOW_POWER_DEVICE?'low-memory':'standard',updatedAt:new Date().toISOString()};
  window.NAMYSLOW_LOAD_DIAGNOSTICS=loadSummary;
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść'+(tileErrors.length?' • błędy danych: '+tileErrors.join(' | '):' • wszystkie obszary pobrane')+(failedBuildingSectors.length?' • niegotowe sektory 3D: '+failedBuildingSectors.length:' • geometria sektorów gotowa');
  osmInitialLoadComplete=true;
