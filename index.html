@@ -472,7 +472,7 @@ async function loadOSM(){
  else toast('Załadowano dane miasta');
 }
 
-const OSM_STREAM_TILE_SIZE=700,OSM_STREAM_PREFETCH=1700;
+const OSM_STREAM_TILE_SIZE=700,OSM_STREAM_PREFETCH=2100;
 function localToGeo(x,y){return {lat:CENTER.lat+y/6378137*180/Math.PI,lon:CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI};}
 function tileOutsideInitialBounds(tx,ty){
  const p=localToGeo((tx+.5)*OSM_STREAM_TILE_SIZE,(ty+.5)*OSM_STREAM_TILE_SIZE),[south,west,north,east]=BBOX.split(',').map(Number);
@@ -493,7 +493,7 @@ function scheduleNearbyOSMTiles(now=performance.now()){
  if(Math.hypot(carX-lastOSMTileScheduleX,carY-lastOSMTileScheduleY)<130&&lastOSMTileSchedule!==0)return;
  lastOSMTileSchedule=now;lastOSMTileScheduleX=carX;lastOSMTileScheduleY=carY;
  const cx=Math.floor(carX/OSM_STREAM_TILE_SIZE),cy=Math.floor(carY/OSM_STREAM_TILE_SIZE),candidates=[];
- for(let dx=-3;dx<=3;dx++)for(let dy=-3;dy<=3;dy++){
+ for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
   const tx=cx+dx,ty=cy+dy,key=tx+':'+ty;
   if(osmTileLoaded.has(key)||osmTilePending.has(key)||(osmTileRetryAfter.get(key)||0)>now||!tileOutsideInitialBounds(tx,ty))continue;
   const x=(tx+.5)*OSM_STREAM_TILE_SIZE,y=(ty+.5)*OSM_STREAM_TILE_SIZE,dist=Math.hypot(x-carX,y-carY);
@@ -511,7 +511,7 @@ async function pumpOSMTileQueue(){
  try{
   while(osmTileQueue.length){
    osmTileQueue.sort((a,b)=>{
-    const score=tile=>{const x=(tile.tx+.5)*OSM_STREAM_TILE_SIZE-carX,y=(tile.ty+.5)*OSM_STREAM_TILE_SIZE-carY,dist=Math.hypot(x,y),forward=((x*Math.sin(heading)+y*Math.cos(heading))/(dist||1));return dist-forward*260;};
+    const score=tile=>{const x=(tile.tx+.5)*OSM_STREAM_TILE_SIZE-carX,y=(tile.ty+.5)*OSM_STREAM_TILE_SIZE-carY,dist=Math.hypot(x,y),forward=((x*Math.sin(heading)+y*Math.cos(heading))/(dist||1));return dist-forward*520;};
     return score(a)-score(b);
    });
    while(osmTileQueue.length){
