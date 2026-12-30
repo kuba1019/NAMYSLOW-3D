@@ -1142,7 +1142,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     add({polygon:{hierarchy:new Cesium.PolygonHierarchy([gableBaseL,gableBaseR,gableApex]),perPositionHeight:true,material:facadeTone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
     // Deska okapowa i widoczny pas podbitki pod krawędzią małego dachu.
     const dormerEave=point(alongPos,acrossPos+.39,slopeZ+.49);
-    add({position:dormerEave,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.28,.88,.075),material:roofColor.darken(.18,new Cesium.Color()),outline:true,outlineColor:Cesium.Color.fromCssColorString('#45413d')}});
+    add({position:dormerEave,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.28,.08,.075),material:roofColor.darken(.18,new Cesium.Color()),outline:true,outlineColor:Cesium.Color.fromCssColorString('#45413d')}});
     const cap=point(alongPos,acrossPos,slopeZ+.57);
     add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.84,.12),material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#45413d')}});
     const dormerRidgeA=point(alongPos-.58,acrossPos,slopeZ+.66),dormerRidgeB=point(alongPos+.58,acrossPos,slopeZ+.66);
