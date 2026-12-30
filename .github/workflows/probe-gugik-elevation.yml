@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: namyslow-gugik-elevation
+  group: namyslow-gugik-elevation-v2
   cancel-in-progress: true
 jobs:
   probe:
