@@ -1874,10 +1874,15 @@ async function loadGugikBuildingGeometry(){
   if(!files.length)throw new Error('Archiwum nie zawiera plików GML/XML.');
   // Łącz powierzchnie o tym samym materiale w trzy duże siatki.
   // Zamiast tysięcy osobnych GeometryInstance ograniczamy narzut CPU i draw calls.
-  const meshBuckets={
-   roof:{positions:[],indices:[],color:'#8a5545'},
-   wall:{positions:[],indices:[],color:'#c2b9a8'},
-   other:{positions:[],indices:[],color:'#aaa69c'}
+  // LoD2 surfaces retain separate, restrained material palettes. A stable
+  // building hash gives each real building a consistent facade/roof tone.
+  const wallPalette=['#d0c6b5','#c6c2b8','#b9c1c0','#cdb9a5','#d6cdbd','#b7b2a8','#c5b7a9','#c5c9c2'];
+  const roofPalette=['#8a5140','#686d70','#765b4a','#965b49','#555d63','#88715d','#6d706b','#9a6651'];
+  const meshBuckets={};
+  const getMeshBucket=(kind,slot)=>{
+   const key=kind+':'+slot;
+   if(!meshBuckets[key])meshBuckets[key]={positions:[],indices:[],color:kind==='wall'?wallPalette[slot%wallPalette.length]:kind==='roof'?roofPalette[slot%roofPalette.length]:'#aaa69c'};
+   return meshBuckets[key];
   };
   let buildings=0,faces=0,skipped=0,outside=0,badRings=0,processedBuildings=0,processedPolygons=0;
   const xmlSamples=[],fileSamples=files.slice(0,20).map(entry=>entry.name);window.NAMYSLOW_GUGIK_DIAGNOSTICS.fileSamples=fileSamples;
@@ -1975,6 +1980,10 @@ async function loadGugikBuildingGeometry(){
    const blds=Array.from(doc.getElementsByTagNameNS('*','Building'));
    for(const b of blds){
     processedBuildings++;
+    const buildingId=b.getAttributeNS('http://www.opengis.net/gml','id')||b.getAttribute('gml:id')||b.getAttribute('id')||String(processedBuildings);
+    let buildingHash=2166136261;
+    for(let hashIndex=0;hashIndex<buildingId.length;hashIndex++){buildingHash^=buildingId.charCodeAt(hashIndex);buildingHash=Math.imul(buildingHash,16777619);}
+    const wallSlot=(buildingHash>>>0)%wallPalette.length,roofSlot=((buildingHash>>>5)>>>0)%roofPalette.length;
     if(processedBuildings%20===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');status.textContent='Analiza CityGML '+modelLevel+': '+processedBuildings+' budynków, '+faces+' powierzchni…';reportGugikProgress({processedFiles:fi+1,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});await new Promise(resolve=>setTimeout(resolve,0));}
     let buildingAdded=false;
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
@@ -2045,7 +2054,7 @@ async function loadGugikBuildingGeometry(){
      if(indices.length<3){badRings++;continue;}
      let parent=poly.parentElement,isRoof=false,isWall=false;
      while(parent&&parent!==b){if(parent.localName==='RoofSurface')isRoof=true;if(parent.localName==='WallSurface')isWall=true;parent=parent.parentElement;}
-     const bucket=meshBuckets[isRoof?'roof':isWall?'wall':'other'];
+     const bucket=getMeshBucket(isRoof?'roof':isWall?'wall':'other',isRoof?roofSlot:isWall?wallSlot:0);
      const vertexOffset=bucket.positions.length/3;
      for(const v of verts)bucket.positions.push(v.x,v.y,v.z);
      for(const index of indices)bucket.indices.push(vertexOffset+index);
@@ -2060,8 +2069,7 @@ async function loadGugikBuildingGeometry(){
    await new Promise(resolve=>setTimeout(resolve,0));
   }
   const instances=[];
-  for(const key of ['roof','wall','other']){
-   const bucket=meshBuckets[key];
+  for(const [key,bucket] of Object.entries(meshBuckets)){
    if(!bucket.indices.length)continue;
    const values=new Float64Array(bucket.positions);
    const geometry=new Cesium.Geometry({
