@@ -481,6 +481,25 @@ async function loadOfficialCadastralBuildings(){
   const pack=await response.json();
   if(!pack||pack.type!=='FeatureCollection'||pack.sourceCrs!=='urn:ogc:def:crs:EPSG::2177'||!Array.isArray(pack.features))throw new Error('Nieprawidłowy pakiet EGiB');
   const sectors=new Map(),addedCandidates=[];
+  // Match cadastral footprints to nearby OSM metadata where possible. This
+  // supplies observed facade/roof tags without changing the official outline.
+  const osmMetadataGrid=new Map(),metadataCell=35;
+  for(const candidate of osmFacadeCandidates){
+   const key=Math.floor(candidate.centerX/metadataCell)+':'+Math.floor(candidate.centerY/metadataCell);
+   if(!osmMetadataGrid.has(key))osmMetadataGrid.set(key,[]);
+   osmMetadataGrid.get(key).push(candidate);
+  }
+  const findBuildingTags=(x,y)=>{
+   let best=null,bestDistance=12;
+   const gx=Math.floor(x/metadataCell),gy=Math.floor(y/metadataCell);
+   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+    for(const candidate of osmMetadataGrid.get((gx+dx)+':'+(gy+dy))||[]){
+     const distance=Math.hypot(candidate.centerX-x,candidate.centerY-y);
+     if(distance<bestDistance){best=candidate;bestDistance=distance;}
+    }
+   }
+   return best?{...best.tags}: {};
+  };
   const maxFeatures=Math.min(pack.features.length,2500);
   for(let index=0;index<maxFeatures;index++){
    const feature=pack.features[index],ringLL=feature&&feature.geometry&&feature.geometry.coordinates&&feature.geometry.coordinates[0];
@@ -498,16 +517,18 @@ async function loadOfficialCadastralBuildings(){
    const center=ring.reduce((sum,p)=>({x:sum.x+p.x/ring.length,y:sum.y+p.y/ring.length}),{x:0,y:0});
    const rawFloors=parseInt(feature.properties&&feature.properties.kondygnacje_nadziemne,10);
    const floors=Number.isFinite(rawFloors)&&rawFloors>0?Math.min(30,rawFloors):2;
-   const tags={building:'yes','building:levels':String(floors)};
+   const tags={...findBuildingTags(center.x,center.y),building:'yes','building:levels':String(floors)};
    const height=buildingWallHeight(tags);
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    if(!sectors.has(sectorKey))sectors.set(sectorKey,[]);
    const hierarchy=ring.map(p=>world(p.x,p.y,0));
+   const buildingColorValue=buildingColor(tags);
    sectors.get(sectorKey).push(new Cesium.GeometryInstance({
     geometry:new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}),
-    attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString('#c4c3bd').withAlpha(.98))},
+    attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColorValue)},
     id:'egib-building-'+index
    }));
+   sectors.get(sectorKey).push(roofCap(hierarchy,height,tags));
    addedCandidates.push({id:'egib-building-'+index,ring,height,tags,centerX:center.x,centerY:center.y});
    if(index%100===0){window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildingImport:index+'/'+maxFeatures};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
   }
@@ -525,6 +546,8 @@ async function loadOfficialCadastralBuildings(){
   osmFacadeCandidates.push(...addedCandidates);
   rebuildFacadeGrid();
   updateBuildingSectorVisibility(true);
+  // Add a small number of close-range facade details progressively.
+  await refreshFacadeDetails(true);
   window.NAMYSLOW_OFFICIAL_BUILDINGS_READY=true;
   window.NAMYSLOW_OFFICIAL_BUILDINGS_COUNT=addedCandidates.length;
   window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildings:addedCandidates.length,officialBuildingSource:'Powiat namysłowski EGiB / EPSG:2177'};
