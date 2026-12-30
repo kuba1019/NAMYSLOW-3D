@@ -122,6 +122,7 @@ function init(){
  viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
  viewer.scene.mode=Cesium.SceneMode.SCENE3D;viewer.clock.currentTime=Cesium.JulianDate.fromIso8601('2026-06-21T10:00:00Z');
  createCar();
+ restoreLandmarks();
  updateDrivingCamera();status.textContent='Uruchamianie sceny 3D i pobieranie danych miasta…';requestAnimationFrame(frame);loadOSM().then(()=>{ $('loading').style.display='none';status.textContent='Miasto gotowe • '+osmRoads+' ulic • '+osmBuildings+' budynków'; }).catch(e=>{console.error('Błąd ładowania OSM:',e);$('loading').style.display='none';status.textContent='Scena 3D działa, ale dane miasta nie zostały w pełni pobrane. Odśwież stronę, aby spróbować ponownie.';toast('Nie udało się pobrać pełnych danych miasta');});
 }
 function carOffset(dx,dy,dz){const cs=Math.cos(heading),sn=Math.sin(heading);return Cesium.Cartesian3.add(carPos,worldVector(dx*cs+dy*sn,-dx*sn+dy*cs,dz),new Cesium.Cartesian3())}
@@ -1781,7 +1782,7 @@ function toggleLandmarkMode(){
   toast('Wybierz miejsce na mapie, aby postawić model');
  }else if(landmarkHandler)landmarkHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_CLICK);
 }
-\nfunction toggleSatellite(){if(!satelliteLayer){satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));}if(orthoLayer){orthoLayer.show=false;orthoOn=false;$('ortho').textContent='ORTOFOTO';}satelliteOn=!satelliteOn;satelliteLayer.show=satelliteOn;streetLayer.show=!satelliteOn;$('satellite').textContent=satelliteOn?'MAPA OSM':'SATELITA';toast(satelliteOn?'Włączono zdjęcia satelitarne':'Włączono mapę ulic');}
+function toggleSatellite(){if(!satelliteLayer){satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));}if(orthoLayer){orthoLayer.show=false;orthoOn=false;$('ortho').textContent='ORTOFOTO';}satelliteOn=!satelliteOn;satelliteLayer.show=satelliteOn;streetLayer.show=!satelliteOn;$('satellite').textContent=satelliteOn?'MAPA OSM':'SATELITA';toast(satelliteOn?'Włączono zdjęcia satelitarne':'Włączono mapę ulic');}
 function updateDrivingCamera(){
  if(cameraMode==='air'){viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-38),420));}else if(cameraMode==='cockpit'){
   viewer.camera.setView({destination:carOffset(0,1.25,1.48),orientation:{heading:heading,pitch:Cesium.Math.toRadians(-1),roll:0}});
