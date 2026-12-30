@@ -772,12 +772,6 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.2,.82,.1),material:roofColor}});
    }
   }
-  if(lod<2&&['house','detached','semidetached_house'].includes(type)){
-   const chimney=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.88);
-   add({position:chimney,box:{dimensions:new Cesium.Cartesian3(.62,.62,1.35),material:Cesium.Color.fromCssColorString('#875f4e'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#55463d')}});
-   const cap=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.88+.72);
-   add({position:cap,box:{dimensions:new Cesium.Cartesian3(.78,.78,.12),material:Cesium.Color.fromCssColorString('#5c514b')}});
-  }
  }
  // Detale krawędzi dachu w bliskim planie: kalenica i rynny pod okapem.
  // Są oparte na obrysie budynku, więc nie zmieniają jego rzutu ani wysokości.
