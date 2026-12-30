@@ -2695,16 +2695,30 @@ async function inspectNmtWcs(){
        const primitive=new Cesium.Primitive({geometryInstances:instance,appearance:new Cesium.PerInstanceColorAppearance({flat:false,translucent:false,closed:false,faceForward:true}),asynchronous:false});
        const tileKey=bbox.join(',');
        const previous=nmtTerrainPrimitives.get(tileKey);
+       const maxTiles=LOW_POWER_DEVICE?4:9;
+       if(!previous&&nmtTerrainPrimitives.size>=maxTiles)throw new Error('Osiągnięto bezpieczny limit '+maxTiles+' kafli NMT dla tego urządzenia. Usuń/odśwież scenę przed dodawaniem kolejnych obszarów.');
        if(previous)viewer.scene.primitives.remove(previous);
        nmtTerrainPrimitives.set(tileKey,viewer.scene.primitives.add(primitive));
        viewer.scene.requestRender();
-       const tileRecords=Array.from(nmtTerrainPrimitives.keys()).map(key=>key.split(',').map(Number));
-       window.NAMYSLOW_NMT_DIAGNOSTICS={state:'terrain-preview-ready',width,height,meshColumns:cols,meshRows:rows,validSamples:valid,minElevation:minZ,maxElevation:maxZ,crs:'EPSG:2180',verticalDatum:'KRON86-NH',bbox:bbox.slice(),tileCount:nmtTerrainPrimitives.size,tiles:tileRecords,builtAt:new Date().toISOString()};
-       report.textContent+='\\n\\nOdczytano wysokości: '+valid+'\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m (KRON86-NH)\\nSiatka 3D: '+cols+' × '+rows+' wierzchołków\\nKafel terenu dodany do sceny. Łączna liczba kafli NMT: '+nmtTerrainPrimitives.size+'.';
+       const tileRecords=Array.from(nmtTerrainPrimitives.entries()).map(([key])=>{
+        const parts=key.split(',').map(Number);
+        return {bbox:parts,areaKm2:4,crs:'EPSG:2180'};
+       });
+       const totalVertices=tileRecords.length*cols*rows;
+       const totalTriangles=tileRecords.length*(cols-1)*(rows-1)*2;
+       const currentTile={bbox:bbox.slice(),width,height,meshColumns:cols,meshRows:rows,validSamples:valid,minElevation:minZ,maxElevation:maxZ,vertices:cols*rows,triangles:(cols-1)*(rows-1)*2};
+       const tileStats=window.NAMYSLOW_NMT_TILE_STATS||{};
+       tileStats[tileKey]=currentTile;
+       window.NAMYSLOW_NMT_TILE_STATS=tileStats;
+       const stats=tileRecords.map(tile=>tileStats[tile.bbox.join(',')]).filter(Boolean);
+       window.NAMYSLOW_NMT_DIAGNOSTICS={state:'terrain-preview-ready',crs:'EPSG:2180',verticalDatum:'KRON86-NH',tileCount:nmtTerrainPrimitives.size,totalVertices,totalTriangles,tiles:stats,builtAt:new Date().toISOString()};
+       report.textContent+='\\n\\nOdczytano wysokości: '+valid+'\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m (KRON86-NH)\\nSiatka 3D: '+cols+' × '+rows+' wierzchołków\\nKafel terenu dodany do sceny. Łączna liczba kafli NMT: '+nmtTerrainPrimitives.size+'.\\nŁącznie: '+totalVertices.toLocaleString('pl-PL')+' wierzchołków, '+totalTriangles.toLocaleString('pl-PL')+' trójkątów.';
        buildTerrain.textContent='KAFEL TERENU 3D ZAŁADOWANY';
        testButton.disabled=false;testButton.textContent='POBIERZ KOLEJNY WYBRANY KAFEL NMT';
-       status.textContent='NMT GUGiK: testowa siatka terenu 3D została dodana. Zakres wysokości '+minZ.toFixed(1)+'–'+maxZ.toFixed(1)+' m.';
-       viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(CENTER.lon,CENTER.lat,1250),duration:1.2});
+       status.textContent='NMT GUGiK: dodano kafel '+nmtTerrainPrimitives.size+'/'+maxTiles+'. Zakres wysokości '+minZ.toFixed(1)+'–'+maxZ.toFixed(1)+' m KRON86-NH.';
+       const centerX=(bbox[0]+bbox[2])/2,centerY=(bbox[1]+bbox[3])/2;
+       const centerLL=window.proj4('EPSG:2180','EPSG:4326',[centerX,centerY]);
+       viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(centerLL[0],centerLL[1],1250),duration:1.2});
       }catch(error){
        console.error('NMT terrain preview:',error);
        report.textContent+='\\n\\nBŁĄD BUDOWANIA TERENU: '+(error.message||String(error));
