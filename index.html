@@ -1638,12 +1638,12 @@ async function loadGugikBuildingGeometry(){
      for(const v of verts)bucket.positions.push(v.x,v.y,v.z);
      for(const index of indices)bucket.indices.push(vertexOffset+index);
      faces++;buildingAdded=true;
-     if(faces>=8000)break;
+     if(faces>=60000)break;
     }
     if(buildingAdded)buildings++;
-    if(faces>=8000)break;
+    if(faces>=60000)break;
    }
-   if(faces>=8000)break;
+   if(faces>=60000)break;
    await new Promise(resolve=>setTimeout(resolve,0));
   }
   const instances=[];
