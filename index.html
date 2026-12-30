@@ -2053,8 +2053,10 @@ function restoreLandmarks(){
  for(const p of list){if(p&&allowed.has(p.type)&&Number.isFinite(p.lon)&&Number.isFinite(p.lat)&&Math.abs(p.lon)<=180&&Math.abs(p.lat)<=90){makeLandmark(p.type,p.lon,p.lat,false);restored++;}}
  return restored;
 }
-function showGugikDiagnostics(){
- const panel=$('meshResult');panel.innerHTML='';
+function showGugikDiagnostics(refreshOnly=false){
+ const panel=$('meshResult');
+ if(refreshOnly&&!panel.isConnected)return;
+ panel.innerHTML='';
  const title=document.createElement('b');title.textContent='DIAGNOSTYKA MODELI BUDYNKÓW GUGiK';panel.appendChild(title);
  const data=window.NAMYSLOW_GUGIK_DIAGNOSTICS||{state:'not_started'};
  const osm=window.NAMYSLOW_LOAD_DIAGNOSTICS||{};
@@ -2080,13 +2082,15 @@ function showGugikDiagnostics(){
   ['Błędy kafli OSM',Array.isArray(osm.errors)?osm.errors.length:0],
   ['Przykładowe pliki ZIP',Array.isArray(data.fileSamples)?data.fileSamples.slice(0,12).join(' | '):'—'],
   ['Przykładowe nagłówki XML',Array.isArray(data.xmlSamples)?data.xmlSamples.map(x=>x.root+' ['+x.namespace+'] CRS '+(x.srsName||'brak')).join(' | '):'—'],
-  ['Szczegóły błędu',data.error||'brak']
+  ['Szczegóły błędu',data.error||'brak'],
+  ['Ostatnia aktualizacja',progress.updatedAt||data.updatedAt||data.finishedAt||'—']
  ];
  rows.forEach(([label,value])=>{const line=document.createElement('div');line.style.cssText='margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere';line.textContent=label+': '+value;panel.appendChild(line);});
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
- const copy=document.createElement('button');copy.textContent='KOPIUJ WYNIK';copy.onclick=()=>{const payload={gugik:data,osm};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(JSON.stringify(payload,null,2)).then(()=>toast('Skopiowano diagnostykę')).catch(()=>toast('Nie udało się skopiować'));else toast('Schowek niedostępny');};
- const close=document.createElement('button');close.textContent='ZAMKNIJ';close.onclick=()=>panel.style.display='none';
+ const copy=document.createElement('button');copy.textContent='KOPIUJ WYNIK';copy.onclick=()=>{const latest={gugik:window.NAMYSLOW_GUGIK_DIAGNOSTICS||{},osm:window.NAMYSLOW_LOAD_DIAGNOSTICS||{}};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(JSON.stringify(latest,null,2)).then(()=>toast('Skopiowano diagnostykę')).catch(()=>toast('Nie udało się skopiować'));else toast('Schowek niedostępny');};
+ const close=document.createElement('button');close.textContent='ZAMKNIJ';close.onclick=()=>{panel.style.display='none';if(window.namyslowGugikDiagTimer){clearInterval(window.namyslowGugikDiagTimer);window.namyslowGugikDiagTimer=null;}};
  actions.append(copy,close);panel.appendChild(actions);panel.style.display='block';
+ if(!refreshOnly&&!window.namyslowGugikDiagTimer)window.namyslowGugikDiagTimer=setInterval(()=>{if(panel.style.display==='none'){clearInterval(window.namyslowGugikDiagTimer);window.namyslowGugikDiagTimer=null;return;}showGugikDiagnostics(true);},1000);
 }
 function toggleLandmarkMode(){
  landmarkMode=!landmarkMode;$('landmarkMode').textContent=landmarkMode?'KLIKNIJ MIEJSCE NA MAPIE':'DODAJ ZABYTEK 3D';
