@@ -965,7 +965,8 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   const along=coords.map(p=>p.x*ux+p.y*uy),across=coords.map(p=>p.x*vx+p.y*vy);
   const amin=Math.min(...along),amax=Math.max(...along),cmin=Math.min(...across),cmax=Math.max(...across),cm=(cmin+cmax)/2;
   const point=(a,c,z)=>world(ux*a+vx*c,uy*a+vy*c,z);
-  const ridgeHeight=Math.min(5,Math.max(.8,parseFloat(tags['roof:height'])||2.2));
+  const taggedRoofHeight=parseFloat(tags['roof:height']);
+  const ridgeHeight=Number.isFinite(taggedRoofHeight)&&taggedRoofHeight>0?Cesium.Math.clamp(taggedRoofHeight,.6,20):2.2;
   const addRoofFace=positions=>{if(positions.length>=3)add({polygon:{hierarchy:positions,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638')}});};
   const ridgeInset=Math.min((amax-amin)*.42,Math.max(.25,(cmax-cmin)*.22));
   const ridgeStart=amin+ridgeInset,ridgeEnd=amax-ridgeInset;
