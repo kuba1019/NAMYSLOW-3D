@@ -1610,6 +1610,19 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     archPositions.push(world(mx+dx/len*lateral+nx*sign*archFront,my+dy/len*lateral+ny*sign*archFront,archCenterZ+vertical));
    }
    add({polyline:{positions:archPositions,width:5,material:portalStone}});
+   // Nadświetle półkoliste z promieniście rozchodzącymi się szprosami.
+   // Wąskie linie stolarki pozostają przed szkłem i mieszczą się w łuku.
+   const fanlightColor=Cesium.Color.fromCssColorString('#344b55');
+   const fanlightCenter=world(mx+nx*sign*(archFront+.035),my+ny*sign*(archFront+.035),archCenterZ);
+   for(const angle of [Math.PI*.25,Math.PI*.5,Math.PI*.75]){
+    const lateral=Math.cos(angle)*archRadius,vertical=Math.sin(angle)*.43;
+    const fanlightEnd=world(mx+dx/len*lateral+nx*sign*(archFront+.035),my+dy/len*lateral+ny*sign*(archFront+.035),archCenterZ+vertical);
+    add({polyline:{positions:[fanlightCenter,fanlightEnd],width:2,material:fanlightColor}});
+   }
+   const chordZ=archCenterZ+.19,chordHalf=archRadius*Math.sqrt(1-Math.pow(.19/.43,2));
+   const chordLeft=world(mx-dx/len*chordHalf+nx*sign*(archFront+.035),my-dy/len*chordHalf+ny*sign*(archFront+.035),chordZ);
+   const chordRight=world(mx+dx/len*chordHalf+nx*sign*(archFront+.035),my+dy/len*chordHalf+ny*sign*(archFront+.035),chordZ);
+   add({polyline:{positions:[chordLeft,chordRight],width:2,material:fanlightColor}});
    const archKey=world(mx+nx*sign*(archFront+.025),my+ny*sign*(archFront+.025),archCenterZ+.43);
    add({position:archKey,orientation:q,box:{dimensions:new Cesium.Cartesian3(.22,.2,.24),material:Cesium.Color.fromCssColorString('#d3c5ad'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#8b7b66')}});
    const threshold=world(mx+nx*sign*.42,my+ny*sign*.42,.12);
