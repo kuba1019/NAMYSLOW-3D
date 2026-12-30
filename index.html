@@ -1637,6 +1637,26 @@ function toggleLidarPick(){
 }
 
 let gugikBuildingPrimitive=null,gugikLoading=false,gugikAbortController=null,osmBuildingEntities=[],osmBuildingPrimitives=[],osmBuildingSectors=new Map(),osmBuildingSectorRecords=[];
+function ensureGlobalScript(urls,globalName){
+ if(window[globalName])return Promise.resolve(true);
+ return new Promise(resolve=>{
+  let index=0,finished=false;
+  const next=()=>{
+   if(finished)return;
+   if(window[globalName]){finished=true;resolve(true);return;}
+   if(index>=urls.length){finished=true;resolve(false);return;}
+   const url=urls[index++],script=document.createElement('script');script.src=url;script.async=true;
+   let settled=false;
+   const fail=()=>{if(settled||finished)return;settled=true;clearTimeout(timer);script.remove();next();};
+   const timer=setTimeout(fail,8000);
+   script.onload=()=>{if(settled||finished)return;settled=true;clearTimeout(timer);if(window[globalName]){finished=true;resolve(true);}else{script.remove();next();}};
+   script.onerror=fail;
+   document.head.appendChild(script);
+  };
+  next();
+ });
+}
+
 let lastBuildingCullX=NaN,lastBuildingCullY=NaN,lastBuildingCullGugik=null;
 function updateBuildingSectorVisibility(force=false){
  if(!osmBuildingSectorRecords.length)return;
@@ -1664,7 +1684,14 @@ async function loadGugikBuildingGeometry(){
   toast(gugikBuildingPrimitive.show?'Włączono geometrię GUGiK':'Przywrócono budynki OSM');
   return;
  }
- if(!window.JSZip){toast('Nie załadowała się biblioteka ZIP');return;}
+ if(!window.JSZip||!window.proj4){
+  status.textContent='Sprawdzanie bibliotek importu GUGiK…';
+  const [zipReady,projectionReady]=await Promise.all([
+   ensureGlobalScript(['https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js','https://unpkg.com/jszip@3.10.1/dist/jszip.min.js'],'JSZip'),
+   ensureGlobalScript(['https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js','https://unpkg.com/proj4@2.12.1/dist/proj4.js'],'proj4')
+  ]);
+  if(!zipReady||!projectionReady){toast('Brak bibliotek ZIP lub Proj4 — sprawdź połączenie z CDN');return;}
+ }
  gugikLoading=true;gugikAbortController=new AbortController();window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'loading',stage:'Rozpoczynanie importu GUGiK…',startedAt:new Date().toISOString(),progress:{downloadedBytes:0,totalBytes:0,files:0,processedFiles:0,processedBuildings:0,processedPolygons:0,coordinateRings:0,validBuildings:0,surfaces:0,outside:0,badRings:0}};const reportGugikProgress=values=>{const d=window.NAMYSLOW_GUGIK_DIAGNOSTICS;if(d&&d.state==='loading')d.progress={...d.progress,...values,updatedAt:new Date().toISOString()};};$('gugikLoad').disabled=false;$('gugikLoad').textContent='ANULUJ IMPORT';
  const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
  const headers={apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu'};
