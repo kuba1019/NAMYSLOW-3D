@@ -1057,13 +1057,23 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    const ridgeMaterial=Cesium.Color.fromCssColorString('#514b45');
    add({polyline:{positions:[ridgeAt(ridgeStart),ridgeAt(ridgeEnd)],width:lod===0?2.2:1.35,material:ridgeMaterial}});
   }
-  // Komin na połaci przy kalenicy; tylko dla najbliższych domów, nie dla każdego LOD.
-  if(lod===0&&['house','detached','semidetached_house','bungalow','residential'].includes(type)&&roofShape!=='skillion'&&roofShape!=='lean_to'&&roofShape!=='shed'){
-   const chimneyBase=point((amin+amax)*.57,cm,roofZ+ridgeHeight*.72);
-   const chimneyTop=world((ux*(amin+amax)*.57+vx*cm),(uy*(amin+amax)*.57+vy*cm),roofZ+ridgeHeight*.72+1.05);
-   const chimneyCenter=Cesium.Cartesian3.midpoint(chimneyBase,chimneyTop,new Cesium.Cartesian3());
-   add({position:chimneyCenter,box:{dimensions:new Cesium.Cartesian3(.58,.58,1.05),material:Cesium.Color.fromCssColorString('#875f4e'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#55463d')}});
-   add({position:world(ux*(amin+amax)*.57+vx*cm,uy*(amin+amax)*.57+vy*cm,roofZ+ridgeHeight*.72+1.08),box:{dimensions:new Cesium.Cartesian3(.72,.72,.12),material:Cesium.Color.fromCssColorString('#55483f')}});
+  // Kominy o różnej liczbie i konstrukcji: ceglane, tynkowane lub z betonową czapą.
+  if(lod===0&&['house','detached','semidetached_house','bungalow','residential','apartments'].includes(type)&&roofShape!=='skillion'&&roofShape!=='lean_to'&&roofShape!=='shed'){
+   const chimneyVariant=(facadeHash>>>11)%4,chimneyCount=chimneyVariant===0?1:chimneyVariant===3&&amax-amin>13?2:1;
+   for(let ci=0;ci<chimneyCount;ci++){
+    const ca=(amin+amax)*([.57,.34][ci]),cc=cm+(ci===0?-.08:.12)*(cmax-cmin);
+    const baseZ=roofZ+ridgeHeight*.72,chimneyHeight=[1.05,1.25,.92,1.15][chimneyVariant],side=[.58,.66,.5,.62][chimneyVariant];
+    const chimneyBase=point(ca,cc,baseZ),chimneyTop=world(ux*ca+vx*cc,uy*ca+vy*cc,baseZ+chimneyHeight);
+    const chimneyCenter=Cesium.Cartesian3.midpoint(chimneyBase,chimneyTop,new Cesium.Cartesian3());
+    const brick=chimneyVariant===1?'#a9674f':chimneyVariant===2?'#9a958b':'#875f4e';
+    add({position:chimneyCenter,box:{dimensions:new Cesium.Cartesian3(side,side,chimneyHeight),material:Cesium.Color.fromCssColorString(brick),outline:true,outlineColor:Cesium.Color.fromCssColorString('#55463d')}});
+    const capZ=baseZ+chimneyHeight+.06;
+    add({position:world(ux*ca+vx*cc,uy*ca+vy*cc,capZ),box:{dimensions:new Cesium.Cartesian3(side+.18,side+.18,.12),material:Cesium.Color.fromCssColorString('#55483f')}});
+    if(chimneyVariant===1||chimneyVariant===3){
+     const flue=world(ux*ca+vx*cc,uy*ca+vy*cc,capZ+.16);
+     add({position:flue,cylinder:{length:.2,topRadius:.09,bottomRadius:.11,material:Cesium.Color.fromCssColorString('#45494a')}});
+    }
+   }
   }
   // Lukarny tylko na prostych dachach dwuspadowych o wystarczającej długości.
   if(['house','detached','semidetached_house','residential','apartments'].includes(type)&&['gabled','half-hipped','saltbox'].includes(roofShape)&&amax-amin>8){
