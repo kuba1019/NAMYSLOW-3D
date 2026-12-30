@@ -1018,6 +1018,19 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   }else if(type==='apartments'||type==='residential'||type==='house'||type==='detached'){
    const canopy=world(mx+nx*sign*.32,my+ny*sign*.32,2.22);
    add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.45,.78,.13),material:Cesium.Color.fromCssColorString('#6b6258')}});
+   // Detale strefy wejściowej bloku: panel domofonu, skrzynka pocztowa i oprawa nad drzwiami.
+   if(type==='apartments'||type==='residential'){
+    const intercom=world(mx+nx*sign*.245-dx/len*.68,my+ny*sign*.245-dy/len*.68,1.42);
+    add({position:intercom,orientation:q,box:{dimensions:new Cesium.Cartesian3(.22,.075,.42),material:Cesium.Color.fromCssColorString('#59666a'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#c4c6bf')}});
+    const buttons=world(mx+nx*sign*.29-dx/len*.68,my+ny*sign*.29-dy/len*.68,1.43);
+    add({position:buttons,orientation:q,box:{dimensions:new Cesium.Cartesian3(.105,.025,.25),material:Cesium.Color.fromCssColorString('#b9c3c0')}});
+    const mail=world(mx+nx*sign*.245+dx/len*.72,my+ny*sign*.245+dy/len*.72,1.18);
+    add({position:mail,orientation:q,box:{dimensions:new Cesium.Cartesian3(.34,.12,.48),material:Cesium.Color.fromCssColorString('#777f80'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#303b40')}});
+    const mailSlot=world(mx+nx*sign*.315+dx/len*.72,my+ny*sign*.315+dy/len*.72,1.3);
+    add({position:mailSlot,orientation:q,box:{dimensions:new Cesium.Cartesian3(.19,.025,.035),material:Cesium.Color.fromCssColorString('#252d30')}});
+   }
+   const entryLight=world(mx+nx*sign*.42,my+ny*sign*.42,2.42);
+   add({position:entryLight,orientation:q,box:{dimensions:new Cesium.Cartesian3(.32,.16,.12),material:Cesium.Color.fromCssColorString('#e7d9a9'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#514d43')}});
   }
  }
  // Rury spustowe przy narożnikach: drobny detal widoczny z poziomu ulicy.
