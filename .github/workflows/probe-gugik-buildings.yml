@@ -1,0 +1,35 @@
+name: Probe and cache real GUGiK buildings for Namysłów
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/probe_gugik_buildings.py"
+      - ".github/workflows/probe-gugik-buildings.yml"
+permissions:
+  contents: write
+concurrency:
+  group: namyslow-gugik-buildings
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and validate official building geometry
+        run: python3 scripts/probe_gugik_buildings.py
+      - name: Commit validated data
+        run: |
+          git add data/namyslow-gugik-buildings.geojson
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "GUGiK building data unchanged."
+            exit 0
+          fi
+          git commit -m "Add official GUGiK building footprints for Namysłów"
+          git pull --rebase origin main
+          git push
