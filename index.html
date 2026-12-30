@@ -1412,11 +1412,17 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      const jambCount=Math.max(2,Math.min(5,Math.ceil((glassHeight+.2)/.48)));
      const jambSegment=(glassHeight+.2)/jambCount;
      for(const side of [-1,1]){
+      const lateral=side*(glassWidth*.5+.115);
       for(let stoneIndex=0;stoneIndex<jambCount;stoneIndex++){
-       const lateral=side*(glassWidth*.5+.115);
        const stoneZ=z-(glassHeight+.2)*.5+jambSegment*(stoneIndex+.5);
        const jamb=world(x+dx/len*lateral,y+dy/len*lateral+ny*sign*.12,stoneZ);
        add({position:jamb,orientation:q,box:{dimensions:new Cesium.Cartesian3(.14,.17,jambSegment-.025),material:Cesium.Color.fromCssColorString(stoneIndex%2?'#c2b49d':'#d0c3ad'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#8d7e68')}});
+      }
+      // Wyraźna stopa i impost spinają kamienne ościeże z parapetem oraz nadprożem.
+      for(const end of [-1,1]){
+       const endZ=z+end*(glassHeight+.2)*.5;
+       const capstone=world(x+dx/len*lateral,y+dy/len*lateral+ny*sign*.145,endZ);
+       add({position:capstone,orientation:q,box:{dimensions:new Cesium.Cartesian3(.23,.22,.16),material:Cesium.Color.fromCssColorString(end>0?'#b9aa91':'#c7b89f'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#887862')}});
       }
      }
      // Kamienny parapet i nadproże wystają poza płaszczyznę opaski okiennej.
