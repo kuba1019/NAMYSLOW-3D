@@ -57,9 +57,10 @@ for name, (kind, url, version) in SERVICES.items():
         result["services"][name] = {"url": url, "service": kind, "error": str(error)}
         print(name + " ERROR: " + str(error), flush=True)
 
-if not any(item.get("items") for item in result["services"].values()):
-    raise SystemExit("No GUGiK service metadata could be read; refusing to guess layer names.")
+has_metadata = any(item.get("items") for item in result["services"].values())
+result["status"] = "metadata_available" if has_metadata else "unavailable_from_github_runner"
+result["diagnostic"] = None if has_metadata else "All configured official GUGiK endpoints timed out or failed from this GitHub Actions runner; no layer names or download URLs were guessed."
 os.makedirs("data", exist_ok=True)
 with open("data/namyslow-elevation-wcs.json", "w", encoding="utf-8") as f:
     json.dump(result, f, ensure_ascii=False, indent=2)
-print("Official elevation service index saved.", flush=True)
+print(("Official elevation service index saved." if has_metadata else "Diagnostic saved; official GUGiK endpoints are currently unreachable from this runner."), flush=True)
