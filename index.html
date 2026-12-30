@@ -784,6 +784,21 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    }
   }
  }
+ // Panele fotowoltaiczne tylko wtedy, gdy instalacja jest oznaczona w danych OSM.
+ const solarTag=String(tags['generator:source']||tags['roof:solar']||tags.solar_panel||'').toLowerCase();
+ if(lod===0&&!pitchedRoof&&!domedRoof&&['solar','yes','photovoltaic','pv'].includes(solarTag)){
+  const minX=Math.min(...coords.map(p=>p.x)),maxX=Math.max(...coords.map(p=>p.x)),minY=Math.min(...coords.map(p=>p.y)),maxY=Math.max(...coords.map(p=>p.y));
+  const spanX=maxX-minX,spanY=maxY-minY,panelW=Math.min(1.05,spanX*.22),panelD=Math.min(1.7,spanY*.22);
+  const rows=Math.min(3,Math.max(1,Math.floor(spanY/2.2))),cols=Math.min(5,Math.max(1,Math.floor(spanX/1.5)));
+  const panelColor=Cesium.Color.fromCssColorString('#243d50');
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+   const x=minX+(col+1)/(cols+1)*spanX,y=minY+(row+1)/(rows+1)*spanY;
+   const panel=world(x,y,height+.13);
+   add({position:panel,box:{dimensions:new Cesium.Cartesian3(panelW,panelD,.12),material:panelColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#9aabb2')}});
+   const rail=world(x,y,height+.21);
+   add({position:rail,box:{dimensions:new Cesium.Cartesian3(panelW*.9,.025,.025),material:Cesium.Color.fromCssColorString('#aeb8bb')}});
+  }
+ }
  // Detale krawędzi dachu w bliskim planie: kalenica i rynny pod okapem.
  // Są oparte na obrysie budynku, więc nie zmieniają jego rzutu ani wysokości.
  if(pitchedRoof&&lod<2){
