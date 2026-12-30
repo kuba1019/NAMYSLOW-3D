@@ -2521,7 +2521,7 @@ function toggleMeshPick(){
   },Cesium.ScreenSpaceEventType.LEFT_CLICK);
  }
 }
-let nmtTerrainPrimitive=null;
+let nmtTerrainPrimitives=new Map();
 async function inspectNmtWcs(){
  const panel=$('meshResult');panel.innerHTML='';panel.style.display='block';
  const title=document.createElement('b');title.textContent='GUGiK — Numeryczny Model Terenu (WCS / GeoTIFF)';panel.appendChild(title);
@@ -2668,11 +2668,14 @@ async function inspectNmtWcs(){
        },indices,primitiveType:Cesium.PrimitiveType.TRIANGLES,boundingSphere:Cesium.BoundingSphere.fromVertices(positions)});
        const instance=new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString('#a6a18b'))}});
        const primitive=new Cesium.Primitive({geometryInstances:instance,appearance:new Cesium.PerInstanceColorAppearance({flat:false,translucent:false,closed:false,faceForward:true}),asynchronous:false});
-       if(nmtTerrainPrimitive)viewer.scene.primitives.remove(nmtTerrainPrimitive);
-       nmtTerrainPrimitive=viewer.scene.primitives.add(primitive);
+       const tileKey=bbox.join(',');
+       const previous=nmtTerrainPrimitives.get(tileKey);
+       if(previous)viewer.scene.primitives.remove(previous);
+       nmtTerrainPrimitives.set(tileKey,viewer.scene.primitives.add(primitive));
        viewer.scene.requestRender();
-       window.NAMYSLOW_NMT_DIAGNOSTICS={state:'terrain-preview-ready',width,height,meshColumns:cols,meshRows:rows,validSamples:valid,minElevation:minZ,maxElevation:maxZ,crs:'EPSG:2180',verticalDatum:'KRON86-NH',bbox:bbox.slice(),builtAt:new Date().toISOString()};
-       report.textContent+='\\n\\nOdczytano wysokości: '+valid+'\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m (KRON86-NH)\\nSiatka 3D: '+cols+' × '+rows+' wierzchołków\\nStatus: powierzchnia terenu 4 km² dodana do sceny.';
+       const tileRecords=Array.from(nmtTerrainPrimitives.keys()).map(key=>key.split(',').map(Number));
+       window.NAMYSLOW_NMT_DIAGNOSTICS={state:'terrain-preview-ready',width,height,meshColumns:cols,meshRows:rows,validSamples:valid,minElevation:minZ,maxElevation:maxZ,crs:'EPSG:2180',verticalDatum:'KRON86-NH',bbox:bbox.slice(),tileCount:nmtTerrainPrimitives.size,tiles:tileRecords,builtAt:new Date().toISOString()};
+       report.textContent+='\\n\\nOdczytano wysokości: '+valid+'\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m (KRON86-NH)\\nSiatka 3D: '+cols+' × '+rows+' wierzchołków\\nKafel terenu dodany do sceny. Łączna liczba kafli NMT: '+nmtTerrainPrimitives.size+'.';
        buildTerrain.textContent='TEREN TESTOWY 3D ZAŁADOWANY';
        status.textContent='NMT GUGiK: testowa siatka terenu 3D została dodana. Zakres wysokości '+minZ.toFixed(1)+'–'+maxZ.toFixed(1)+' m.';
        viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(CENTER.lon,CENTER.lat,1250),duration:1.2});
