@@ -570,15 +570,15 @@ async function pumpOSMTileQueue(){
      if(Math.hypot(center.x-carX,center.y-carY)<2600)newFacades.push({id:'osm-building-'+(osmBuildings-1),ring,height,tags,centerX:center.x,centerY:center.y});
     }else if(tags.highway){
      const width=roadWidth(tags.highway,tags),walkway=['footway','path','pedestrian','cycleway','steps'].includes(tags.highway);
-     if(!walkway){const road={coords,width,type:tags.highway};newRoads.push(road);driveRoads.push(road);}
-     const positions=[];
-     for(let pointIndex=0;pointIndex<coords.length;pointIndex++){
-      const point=coords[pointIndex];positions.push(world(point.x,point.y,.16));
-      if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
-     }
-     tileBatch.push(viewer.entities.add({corridor:{positions,width,height:.16,material:roadColor(tags.highway,tags),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:tags.name||'',type:tags.highway}}));
-     if(walkway)tileBatch.push(viewer.entities.add({polyline:{positions,width:2,material:Cesium.Color.fromCssColorString('#c7c1b4'),clampToGround:false}}));
-     else{
+     if(!walkway){const road={coords:compactRouteGeometry(coords,24),width,type:tags.highway};newRoads.push(road);driveRoads.push(road);}
+     // Doczytywane kafle nie mogą tworzyć setek ciężkich encji ulicznych naraz.
+     // Pełna geometria pozostaje tylko dla ograniczonej liczby najbliższych dróg.
+     const renderTileRoad=addedRoads<24;
+     const renderTileWalkway=walkway&&tileBatch.length<12;
+     const positions=(renderTileRoad||renderTileWalkway)?coords.map(point=>world(point.x,point.y,.16)):[];
+     if(renderTileRoad&&positions.length>1)tileBatch.push(viewer.entities.add({corridor:{positions,width,height:.16,material:roadColor(tags.highway,tags),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:tags.name||'',type:tags.highway}}));
+     if(renderTileWalkway&&positions.length>1)tileBatch.push(viewer.entities.add({polyline:{positions,width:2,material:Cesium.Color.fromCssColorString('#c7c1b4'),clampToGround:false}}));
+     if(!walkway&&addedRoads<12){
       const sidewalkTag=String(tags.sidewalk||'').toLowerCase(),sidewalkW=['primary','secondary','tertiary'].includes(tags.highway)?1.9:1.55;
       const left=sidewalkTag==='both'||sidewalkTag==='left'||(!sidewalkTag&&tags['sidewalk:left']!=='no'),right=sidewalkTag==='both'||sidewalkTag==='right'||(!sidewalkTag&&tags['sidewalk:right']!=='no');
       if(sidewalkTag!=='no'&&(left||right)){
