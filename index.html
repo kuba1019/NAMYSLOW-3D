@@ -902,7 +902,8 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const historicFacade=!!(tags.historic||tags['building:architecture']||tags['architectural:style']||tags['building:use']==='historic')||['yes','heritage'].includes(String(tags['heritage']||'').toLowerCase());
  const modernFacade=['glass','metal','concrete'].some(v=>material.includes(v))||['industrial','warehouse','office'].includes(type);
  const blockReference=['apartments','residential','dormitory'].includes(type)||Number.isFinite(taggedFloors)&&taggedFloors>=3;
- const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type)||reymontaReference);
+ const cadastralResidential=String(tags['egib:kind']||'').toLowerCase()==='m';
+ const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type)||cadastralResidential&&floors>=3||reymontaReference);
  const egibFacadePalette={m:'#d2c4ad',g:'#c8b7a0',t:'#aeb7bb',k:'#d8c99f',z:'#d5d9c9',b:'#b9c5c8',h:'#d6c1a0',p:'#aeb1ad',s:'#b9b9b1',i:'#c8c0b3'},rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(reymontaReference?'#c9c9c3':material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':egibFacadePalette[String(tags['egib:kind']||'').toLowerCase()]||(type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1'));
  const cssColor=(value,fallback)=>{try{return value&&Cesium.Color.fromCssColorString(String(value))||Cesium.Color.fromCssColorString(fallback)}catch(_){return Cesium.Color.fromCssColorString(fallback)}};
  const trim=material.includes('wood')?'#72583f':material.includes('metal')?'#626c70':reymontaReference?'#e1d9c9':type==='industrial'?'#777d7e':'#e0d7c7';
@@ -927,7 +928,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  // oraz małych, niskich obiektów oznaczonych ogólnie jako residential
  // przyjmujemy dach dwuspadowy. Duże bloki zachowują dach płaski.
  let footprintArea=0;for(let k=0;k<coords.length;k++){const a=coords[k],b=coords[(k+1)%coords.length];footprintArea+=a.x*b.y-b.x*a.y;}footprintArea=Math.abs(footprintArea)*.5;
- const residentialCadastralKind=String(tags['egib:kind']||'').toLowerCase()==='m';
+ const residentialCadastralKind=cadastralResidential;
  const genericResidentialFootprint=['yes','building'].includes(type)&&residentialCadastralKind;
  const smallResidentialHouse=['residential','house','detached','semidetached_house'].includes(type)&&floors<=2&&footprintArea>=24&&footprintArea<=220||genericResidentialFootprint&&floors<=2&&footprintArea>=35&&footprintArea<=220;
  const houseRoofType=['house','detached','semidetached_house','bungalow','cabin','hut','church','chapel','terrace'].includes(type)||smallResidentialHouse;
@@ -1175,7 +1176,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   for(let f=0;f<floors;f+=facadeFloorStep)for(let w=0;w<count;w++){
    const u=(w+1)/(count+1),x=a.x+dx*u+nx*sign*.105,y=a.y+dy*u+ny*sign*.105,z=f*floorHeight+floorHeight*.53;
    const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
-   const retail=type==='retail',residentialHouse=['house','detached','semidetached_house','bungalow','terrace'].includes(type),industrialFacade=['industrial','warehouse'].includes(type),windowWidth=retail?1.38:residentialHouse?1.12:industrialFacade?1.65:1.02,windowHeight=Math.min(retail?1.72:residentialHouse?1.42:industrialFacade?1.65:1.28,floorHeight*.55),glassWidth=retail?1.22:residentialHouse?.88:industrialFacade?1.42:.79,glassHeight=Math.min(retail?1.48:residentialHouse?1.16:industrialFacade?1.38:1.02,floorHeight*.44);
+   const retail=type==='retail',residentialHouse=['house','detached','semidetached_house','bungalow','terrace'].includes(type),industrialFacade=['industrial','warehouse'].includes(type),windowWidth=retail?1.38:residentialHouse?1.12:industrialFacade?1.65:blockReference?1.18:1.02,windowHeight=Math.min(retail?1.72:residentialHouse?1.42:industrialFacade?1.65:1.28,floorHeight*.55),glassWidth=retail?1.22:residentialHouse?.88:industrialFacade?1.42:blockReference?.94:.79,glassHeight=Math.min(retail?1.48:residentialHouse?1.16:industrialFacade?1.38:1.02,floorHeight*.44);
    const stairwellCell=lod===0&&reymontaReference&&i===reymontaMainEdgeIndex&&w===Math.floor(count/2);
    if(!stairwellCell){
     add({position:pos,orientation:q,box:{dimensions:new Cesium.Cartesian3(windowWidth,.13,windowHeight),material:facadeTone,outline:false}});
@@ -1240,15 +1241,15 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const balconyMaterial=String(tags['balcony:material']||'').toLowerCase();
     const balconyColor=cssColor(tags['balcony:colour'],balconyMaterial.includes('wood')?'#8a765e':balconyMaterial.includes('concrete')?'#aaa69d':reymontaReference?'#896b5b':'#aaa69d');
     const balcony=world(x,y+ny*sign*.42,z-.36);
-    add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.25,.62,.13),material:balconyColor}});
+    add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(blockReference?1.48:1.25,.72,.13),material:balconyColor}});
     // Balustrada reaguje na opis materiału i rodzaju wypełnienia w OSM.
     const railingType=String(tags['balcony:railing']||tags['balcony:railing:material']||'').toLowerCase();
     const railY=y+ny*sign*.69,railColor=cssColor(tags['balcony:railing:colour'],railingType.includes('wood')?'#72583f':reymontaReference?'#765747':'#555e62');
     const rail=world(x,railY,z+.29);
-    add({position:rail,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.24,.075,.075),material:railColor}});
+    add({position:rail,orientation:q,box:{dimensions:new Cesium.Cartesian3(blockReference?1.46:1.24,.075,.075),material:railColor}});
     // Dolna poprzeczka balustrady i boczne zakończenia balkonu poprawiają czytelność bryły.
     const midRail=world(x,railY,z+.04);
-    add({position:midRail,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.055,.055),material:railColor}});
+    add({position:midRail,orientation:q,box:{dimensions:new Cesium.Cartesian3(blockReference?1.44:1.22,.055,.055),material:railColor}});
     for(const side of [-1,1]){
      const sideX=x+dx/len*side*.61,sideY=y+dy/len*side*.61+ny*sign*.54;
      const cheek=world(sideX,sideY,z-.02);
@@ -1259,7 +1260,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      add({position:glassPanel,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.17,.045,.36),material:Cesium.Color.fromCssColorString('#8baeb7').withAlpha(.62),outline:true,outlineColor:Cesium.Color.fromCssColorString('#b9c9c8')}});
     }else{
      for(let post=0;post<5;post++){
-      const offset=(post-2)*.25,px=x+dx/len*offset,py=y+dy/len*offset+ny*sign*.69;
+      const offset=(post-2)*(blockReference?.29:.25),px=x+dx/len*offset,py=y+dy/len*offset+ny*sign*.69;
       const postCenter=world(px,py,z-.02);
       add({position:postCenter,orientation:q,box:{dimensions:new Cesium.Cartesian3(.045,.065,.62),material:railColor}});
      }
