@@ -97,7 +97,7 @@ def main() -> None:
         inline_path.unlink(missing_ok=True)
     check_js(SW)
 
-    js_refs = set(re.findall(r"\\$\\(['\"]([^'\"]+)['\"]\\)", parser.inline_scripts[0]))
+    js_refs = set(re.findall(r"\$\(['\"]([^'\"]+)['\"]\)", parser.inline_scripts[0]))
     missing_ids = sorted(js_refs - set(parser.ids))
     if missing_ids:
         fail("JavaScript references missing DOM ids: " + ", ".join(missing_ids))
@@ -122,7 +122,7 @@ def main() -> None:
     print("OK: web manifest")
 
     sw_text = SW.read_text(encoding="utf-8")
-    assets_block = re.search(r"const\\s+ASSETS\\s*=\\s*\\[(.*?)\\];", sw_text, re.S)
+    assets_block = re.search(r"const\s+ASSETS\s*=\s*\[(.*?)\];", sw_text, re.S)
     if not assets_block:
         fail("Service worker ASSETS list not found")
     sw_assets = re.findall(r"['\"]([^'\"]+)['\"]", assets_block.group(1))
