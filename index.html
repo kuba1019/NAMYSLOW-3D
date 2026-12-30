@@ -85,11 +85,16 @@ async function refreshOSMCacheTile(key,query){
 
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
+function isReymontaBlock(tags){
+ const type=String(tags.building||'').toLowerCase();
+ const street=String(tags['addr:street']||tags['addr:place']||tags.name||tags.description||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+ return /reymonta/.test(street)&&['apartments','residential','dormitory','yes','building'].includes(type);
+}
 function buildingWallHeight(tags){
  const explicitHeight=parseFloat(tags.height),levels=parseFloat(tags['building:levels']),roofHeight=parseFloat(tags['roof:height']);
  const type=String(tags.building||'').toLowerCase();
  // Najpierw używaj pomiarów i kondygnacji z OSM; szacunki typologiczne tylko przy braku danych.
- const estimatedFloors=type==='cathedral'||type==='church'||type==='mosque'||type==='temple'?4:
+ const estimatedFloors=isReymontaBlock(tags)?4:type==='cathedral'||type==='church'||type==='mosque'||type==='temple'?4:
   ['apartments','office','hotel','dormitory','university','college'].includes(type)?5:
   ['commercial','retail','school','hospital','kindergarten','civic','public','government','train_station'].includes(type)?3:
   ['industrial','warehouse','garage','garages','farm_auxiliary'].includes(type)?1:
@@ -675,9 +680,9 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:facade:material']||tags['building:material']||tags['building:cladding']||'').toLowerCase();
  const streetRef=String(tags['addr:street']||tags['addr:place']||tags['name']||'').toLowerCase();
- const reymontaReference=/reymonta/.test(streetRef)&&['apartments','residential','yes','building'].includes(type);
+ const reymontaReference=isReymontaBlock(tags);
  const blockReference=['apartments','residential','dormitory'].includes(type)||Number.isFinite(taggedFloors)&&taggedFloors>=3;
- const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type));
+ const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type)||reymontaReference);
  const rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(reymontaReference?'#c9c9c3':material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1');
  const trim=material.includes('wood')?'#72583f':material.includes('metal')?'#626c70':reymontaReference?'#e1d9c9':type==='industrial'?'#777d7e':'#e0d7c7';
  const glass=tags['window:colour']||tags['window:colour:colour']||(type==='retail'?'#385b69':'#486b7a');
@@ -1299,7 +1304,7 @@ function addCrossing(point,roads,batch){
 function buildingColor(t){
  const material=String(t['building:material']||'').toLowerCase(),type=String(t.building||'').toLowerCase();
  const fallback=material.includes('brick')?'#a8755f':material.includes('stone')?'#b7b0a2':material.includes('wood')?'#987b5c':material.includes('concrete')?'#999b98':type==='industrial'?'#9b9b91':type==='church'?'#b8a78d':type==='retail'?'#b9b3a5':type==='house'||type==='detached'?'#c9bba8':'#c6c4bd';
- const raw=t['building:colour']||t['building:colour:colour']||fallback;
+ const raw=t['building:facade:colour']||t['building:colour']||t['building:colour:colour']|| (isReymontaBlock(t)?'#c9c9c3':fallback);
  try{return Cesium.Color.fromCssColorString(String(raw)).withAlpha(.97)}catch(_){return Cesium.Color.fromCssColorString(fallback).withAlpha(.97)}
 }
 function roofCap(h,height,t){
