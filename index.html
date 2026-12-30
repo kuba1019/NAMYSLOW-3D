@@ -63,7 +63,7 @@ function rebuildFacadeGrid(){
   osmFacadeGrid.get(key).push(candidate);
  }
 }
-const CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
+// NMT GUGiK w tej scenie ma wysokości około 145–159 m KRON86-NH.\n// Do czasu próbkowania wysokości osobno dla każdego obiektu używamy lokalnej\n// wysokości bazowej 150 m, aby budynki i obiekty uliczne nie leżały pod siatką NMT.\nconst CITY_GROUND_HEIGHT=150;\nconst CENTER={lat:51.0755,lon:17.7222},BBOX='51.060,17.690,51.092,17.752';
 // Trwała pamięć danych OSM: po pierwszym pełnym pobraniu miasto otwiera się
 // z IndexedDB zamiast czekać na cztery zapytania do publicznego Overpass API.
 const OSM_CACHE_DB='namyslow-osm-cache-v1',OSM_CACHE_STORE='tiles',OSM_CACHE_MAX_AGE=30*24*60*60*1000;
@@ -123,7 +123,7 @@ function buildingWallHeight(tags){
   :(Number.isFinite(levels)&&levels>0?levels*floorMeters:estimatedFloors*floorMeters);
  return Cesium.Math.clamp(wallHeight,3,100);
 }
-function world(x,y,z=0){const p=projectLocal(CENTER.lat,CENTER.lon);return Cesium.Cartesian3.fromDegrees(CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI,CENTER.lat+y/6378137*180/Math.PI,z)}
+function world(x,y,z=0){const p=projectLocal(CENTER.lat,CENTER.lon);return Cesium.Cartesian3.fromDegrees(CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI,CENTER.lat+y/6378137*180/Math.PI,CITY_GROUND_HEIGHT+z)}
 function init(){
  if(!window.Cesium){status.textContent='Błąd: nie udało się załadować silnika CesiumJS.';$('loading').innerHTML='Nie udało się pobrać silnika CesiumJS. Sprawdź połączenie z internetem.';return}
  viewer=new Cesium.Viewer('cesiumContainer',{animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,infoBox:false,selectionIndicator:false,fullscreenButton:false,shouldAnimate:false,requestRenderMode:false,baseLayer:false});
@@ -396,7 +396,7 @@ async function loadOSM(){
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=buildingRing.map(p=>world(p.x,p.y,0));
    const polygonGeometry=new Cesium.PolygonGeometry({
-    polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:0,extrudedHeight:height,
+    polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:CITY_GROUND_HEIGHT,extrudedHeight:CITY_GROUND_HEIGHT+height,
     vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT
    });
    osmBuildingSectors.get(sectorKey).push(new Cesium.GeometryInstance({
@@ -405,7 +405,7 @@ async function loadOSM(){
     id:'osm-building-'+osmBuildings
    }));
    osmBuildings++;
-   osmBuildingSectors.get(sectorKey).push(roofCap(hierarchy,height,t));
+   osmBuildingSectors.get(sectorKey).push(roofCap(hierarchy,CITY_GROUND_HEIGHT+height,t));
    // Tworzenie PolygonGeometry jest kosztowne nawet przy późniejszym renderowaniu asynchronicznym.
    // Oddaj główny wątek co 12 budynków, aby interfejs i sterowanie pozostały responsywne.
    if(osmBuildings%6===0){status.textContent='Budowanie brył budynków: '+osmBuildings+'/'+INITIAL_BUILDING_BUDGET+'…';window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'processing',stage:status.textContent,roads:osmRoads,buildings:osmBuildings,loadedTiles:finishedTiles,totalTiles:tiles.length,processed:elementIndex};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,12));}
@@ -572,11 +572,11 @@ async function loadOfficialCadastralBuildings(){
    const hierarchy=ring.map(p=>world(p.x,p.y,0));
    const buildingColorValue=buildingColor(tags);
    sectors.get(sectorKey).push(new Cesium.GeometryInstance({
-    geometry:new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}),
+    geometry:new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:CITY_GROUND_HEIGHT,extrudedHeight:CITY_GROUND_HEIGHT+height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}),
     attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColorValue)},
     id:'egib-building-'+index
    }));
-   sectors.get(sectorKey).push(roofCap(hierarchy,height,tags));
+   sectors.get(sectorKey).push(roofCap(hierarchy,CITY_GROUND_HEIGHT+height,tags));
    addedCandidates.push({id:'egib-building-'+index,ring,height,tags,centerX:center.x,centerY:center.y});
    if(index%100===0){window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildingImport:index+'/'+maxFeatures};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
   }
@@ -701,8 +701,8 @@ async function pumpOSMTileQueue(){
      if(addedBuildings>0&&addedBuildings%12===0)await new Promise(resolve=>setTimeout(resolve,0));
      const height=buildingWallHeight(tags);
      const center=ring.reduce((a,p)=>({x:a.x+p.x/ring.length,y:a.y+p.y/ring.length}),{x:0,y:0}),sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
-     const geometry=new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(ring.map(p=>world(p.x,p.y,0))),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT});
-     if(!sectorInstances.has(sectorKey))sectorInstances.set(sectorKey,[]);sectorInstances.get(sectorKey).push(new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(tags))},id:'osm-building-'+osmBuildings}));osmBuildings++;addedBuildings++;sectorInstances.get(sectorKey).push(roofCap(ring.map(p=>world(p.x,p.y,0)),height,tags));
+     const geometry=new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(ring.map(p=>world(p.x,p.y,0))),height:CITY_GROUND_HEIGHT,extrudedHeight:CITY_GROUND_HEIGHT+height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT});
+     if(!sectorInstances.has(sectorKey))sectorInstances.set(sectorKey,[]);sectorInstances.get(sectorKey).push(new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(tags))},id:'osm-building-'+osmBuildings}));osmBuildings++;addedBuildings++;sectorInstances.get(sectorKey).push(roofCap(ring.map(p=>world(p.x,p.y,0)),CITY_GROUND_HEIGHT+height,tags));
      if(Math.hypot(center.x-carX,center.y-carY)<2600)newFacades.push({id:'osm-building-'+(osmBuildings-1),ring,height,tags,centerX:center.x,centerY:center.y});
     }else if(tags.highway){
      const width=roadWidth(tags.highway,tags),walkway=['footway','path','pedestrian','cycleway','steps'].includes(tags.highway);
