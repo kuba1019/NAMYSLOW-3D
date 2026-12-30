@@ -64,6 +64,7 @@ def fail(message: str) -> None:
 
 
 def check_js(path: Path) -> None:
+    label = path.relative_to(ROOT) if ROOT in path.parents else path.name
     result = subprocess.run(
         ["node", "--check", str(path)],
         text=True,
@@ -71,8 +72,8 @@ def check_js(path: Path) -> None:
         stderr=subprocess.STDOUT,
     )
     if result.returncode:
-        fail(f"JavaScript syntax error in {path.relative_to(ROOT)}:\\n{result.stdout}")
-    print(f"OK: JavaScript syntax — {path.relative_to(ROOT)}")
+        fail(f"JavaScript syntax error in {label}:\\n{result.stdout}")
+    print(f"OK: JavaScript syntax — {label}")
 
 
 def main() -> None:
@@ -128,7 +129,10 @@ def main() -> None:
     sw_assets = re.findall(r"['\"]([^'\"]+)['\"]", assets_block.group(1))
     for asset in sw_assets:
         target = (ROOT / asset.removeprefix("./")).resolve()
-        if not target.is_file():
+        if asset.removeprefix("./") in ("", "."):
+            if not (ROOT / "index.html").is_file():
+                fail("Service worker root document is missing")
+        elif not target.is_file():
             fail(f"Service worker precache asset missing: {asset}")
     print(f"OK: service worker precache — {len(sw_assets)} assets")
 
