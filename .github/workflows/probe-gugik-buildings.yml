@@ -20,7 +20,7 @@ jobs:
         with:
           ref: main
       - name: Install coordinate transformation dependency
-        run: python3 -m pip install pyproj
+        run: python3 -m pip install --user pyproj
       - name: Fetch and validate official building geometry
         run: python3 scripts/probe_gugik_buildings.py
       - name: Commit validated data
