@@ -931,8 +931,11 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const genericResidentialFootprint=['yes','building'].includes(type)&&residentialCadastralKind;
  const smallResidentialHouse=['residential','house','detached','semidetached_house'].includes(type)&&floors<=2&&footprintArea>=24&&footprintArea<=220||genericResidentialFootprint&&floors<=2&&footprintArea>=35&&footprintArea<=220;
  const houseRoofType=['house','detached','semidetached_house','bungalow','cabin','hut','church','chapel','terrace'].includes(type)||smallResidentialHouse;
- const footprintBounds={minX:Math.min(...coords.map(p=>p.x)),maxX:Math.max(...coords.map(p=>p.x)),minY:Math.min(...coords.map(p=>p.y)),maxY:Math.max(...coords.map(p=>p.y))};
- const footprintAspect=Math.max(footprintBounds.maxX-footprintBounds.minX,footprintBounds.maxY-footprintBounds.minY)/Math.max(.1,Math.min(footprintBounds.maxX-footprintBounds.minX,footprintBounds.maxY-footprintBounds.minY));
+ let footprintPerimeter=0;for(let k=0;k<coords.length;k++){const a=coords[k],b=coords[(k+1)%coords.length];footprintPerimeter+=Math.hypot(b.x-a.x,b.y-a.y);}
+ const shapeQ=footprintArea>0?footprintPerimeter*footprintPerimeter/(4*footprintArea):4;
+ const shapeT=Math.max(2,shapeQ-2);
+ // Stosunek boków wyliczony z pola i obwodu jest niezależny od obrotu obrysu.
+ const footprintAspect=(shapeT+Math.sqrt(Math.max(0,shapeT*shapeT-4)))/2;
  // Dla małych, zwartych domów przyjmij dach czterospadowy; wydłużone rzuty
  // dostają dwuspadowy. Jawny roof:shape z OSM zawsze ma pierwszeństwo.
  const inferredHouseRoof=footprintAspect<=1.38?'hipped':'gabled';
