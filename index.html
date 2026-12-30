@@ -1413,6 +1413,17 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      add({position:sillPos,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth+.38,.24,.14),material:Cesium.Color.fromCssColorString('#b9ad99')}});
      const lintelPos=world(x,y+ny*sign*.145,z+glassHeight*.5+.105);
      add({position:lintelPos,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth+.32,.19,.13),material:Cesium.Color.fromCssColorString('#d0c3ad')}});
+     // Podział kamiennego nadproża na osobne ciosy, z czytelnymi spoinami.
+     if(glassWidth>=.85){
+      const stoneCount=glassWidth>1.45?5:3,stoneWidth=(glassWidth+.32)/stoneCount;
+      for(let stoneIndex=1;stoneIndex<stoneCount;stoneIndex++){
+       const lateral=(stoneIndex-stoneCount/2)*stoneWidth;
+       const joint=world(x+dx/len*lateral,y+dy/len*lateral+ny*sign*.151,z+glassHeight*.5+.105);
+       add({position:joint,orientation:q,box:{dimensions:new Cesium.Cartesian3(.018,.198,.135),material:Cesium.Color.fromCssColorString('#958875')}});
+      }
+      const centerStone=world(x+nx*sign*.018,y+ny*sign*.018,z+glassHeight*.5+.12);
+      add({position:centerStone,orientation:q,box:{dimensions:new Cesium.Cartesian3(.2,.22,.19),material:Cesium.Color.fromCssColorString('#c0b198'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#887862')}});
+     }
      if(glassWidth>=.72){
       const keystone=world(x,y+ny*sign*.17,z+glassHeight*.5+.18);
       add({position:keystone,orientation:q,box:{dimensions:new Cesium.Cartesian3(.16,.23,.22),material:Cesium.Color.fromCssColorString('#b4a58e')}});
