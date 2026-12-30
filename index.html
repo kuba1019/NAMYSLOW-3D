@@ -894,7 +894,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  // gęstość okien, a nie wysokość pięter ani liczbę kondygnacji budynku.
  const floors=Cesium.Math.clamp(Math.round(Number.isFinite(taggedFloors)&&taggedFloors>0?taggedFloors:Math.max(1,height/2.9)),1,40);
  const floorHeight=Cesium.Math.clamp(height/Math.max(1,floors),2.2,4.2);
- const facadeFloorStep=lod>=2?2:1;
+ const facadeFloorStep=1;
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:facade:material']||tags['building:material']||tags['building:cladding']||'').toLowerCase();
  const streetRef=String(tags['addr:street']||tags['addr:place']||tags['name']||'').toLowerCase();
