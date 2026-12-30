@@ -2574,7 +2574,7 @@ async function inspectNmtWcs(){
    const report=document.createElement('pre');
    report.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;margin-top:8px;font-size:11px';
    report.textContent='Start żądania GetCoverage…';
-   row.appendChild(report);
+   panel.appendChild(report);
    const controller=new AbortController();
    const timeout=setTimeout(()=>controller.abort(),60000);
    try{
@@ -2604,7 +2604,7 @@ async function inspectNmtWcs(){
     if(isTiff){
      const download=document.createElement('button');download.textContent='POBIERZ RASTER NMT';download.style.marginTop='6px';
      download.onclick=()=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='namyslow-nmt-test-256.tif';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
-     row.appendChild(download);testButton.textContent='GEOTIFF POBRANY';
+     panel.appendChild(download);testButton.textContent='GEOTIFF POBRANY';
     }else{
      report.textContent+='\\n\\nPoczątek odpowiedzi: '+(await blob.slice(0,500).text().catch(()=>'nie można odczytać'));
      testButton.textContent='ODPOWIEDŹ NIE JEST TIFF';
