@@ -1283,6 +1283,28 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   const mid=world(mx+nx*sign*.04,my+ny*sign*.04,height+.34);
   if(lod<2)add({position:mid,orientation:Cesium.Transforms.headingPitchRollQuaternion(mid,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.22,.62),material:Cesium.Color.fromCssColorString(trim)}});
   if(len<5)continue;
+  // Subtelne podziały elewacji dla rozpoznanych kamienic i zwartej zabudowy miejskiej.
+  // Nie nadajemy im pełnego historycznego ornamentu bez potwierdzonych tagów.
+  if(lod===0&&townhouseReference&&!historicFacade&&height>=6&&len>=7){
+   const urbanTrim=Cesium.Color.fromCssColorString('#c2b7a5');
+   for(const u of [.035,.965]){
+    const px=a.x+dx*u+nx*sign*.12,py=a.y+dy*u+ny*sign*.12;
+    const shaft=world(px,py,height*.5);
+    add({position:shaft,orientation:q,box:{dimensions:new Cesium.Cartesian3(.14,.16,Math.max(2,height-.38)),material:urbanTrim.withAlpha(.82)}});
+    for(const zCap of [.28,height-.24]){
+     const cap=world(px,py,zCap);
+     add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(.24,.2,.12),material:urbanTrim}});
+    }
+   }
+   // Gzymsy między kondygnacjami porządkują proporcje całej fasady.
+   const courseCount=Math.min(4,Math.max(1,floors-1));
+   for(let level=1;level<=courseCount;level++){
+    const z=level*floorHeight;
+    if(z>=height-.45)continue;
+    const course=world(mx+nx*sign*.14,my+ny*sign*.14,z);
+    add({position:course,orientation:q,box:{dimensions:new Cesium.Cartesian3(len,.19,.085),material:urbanTrim}});
+   }
+  }
   // Kamienice oznaczone jako zabytkowe dostają pionowe lizeny i głowice
   // przy elewacji – detal jest ograniczony do najbliższego poziomu LOD.
   if(lod===0&&historicFacade&&height>=5){
