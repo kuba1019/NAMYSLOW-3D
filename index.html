@@ -15,7 +15,7 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 @media(min-width:800px){#controls{left:24px;right:24px;bottom:22px}.drive{min-width:72px;min-height:62px}#help{bottom:105px;left:24px}}
 </style></head><body>
 <div id="cesiumContainer"></div>
-<div id="top"><div class="brand">NAMYSŁÓW 3D<small>ŚWIAT MIEJSKI • SILNIK GEOGRAFICZNY</small></div><div class="actions"><button id="follow">KAMERA: AUTO</button><button id="viewMode">WIDOK: ZA AUTEM</button><button id="map">ULICE</button><button id="satellite">SATELITA</button><button id="ortho">ORTOFOTO</button><button id="mesh">MESH: INFORMACJE</button><button id="meshPick">WYBIERZ ARKUSZ</button><button id="nmptPick">NMPT</button><button id="lidarPick">LIDAR</button><button id="buildingPick">BUDYNKI 3D</button><button id="gugikLoad" title="Pobierz i wczytaj oficjalne modele budynków GUGiK: najpierw LoD2, awaryjnie LoD1">GOTOWE MODELE 3D</button><button id="gugikDiag">DIAGNOSTYKA GUGiK</button><button id="landmarkMode">DODAJ ZABYTEK 3D</button><select id="landmarkType" class="pill" style="pointer-events:auto;max-width:145px"><option value="ratusz">Ratusz</option><option value="brama">Brama Krakowska</option><option value="kosciol">Kościół</option><option value="kamienica">Kamienica</option><option value="fontanna">Fontanna</option></select><button id="locate">START</button></div></div>
+<div id="top"><div class="brand">NAMYSŁÓW 3D<small>ŚWIAT MIEJSKI • SILNIK GEOGRAFICZNY</small></div><div class="actions"><button id="follow">KAMERA: AUTO</button><button id="viewMode">WIDOK: ZA AUTEM</button><button id="map">ULICE</button><button id="satellite">SATELITA</button><button id="ortho">ORTOFOTO</button><button id="mesh">MESH: INFORMACJE</button><button id="meshPick">WYBIERZ ARKUSZ</button><button id="nmptPick">NMPT</button><button id="nmtWcs">NMT WCS</button><button id="lidarPick">LIDAR</button><button id="buildingPick">BUDYNKI 3D</button><button id="gugikLoad" title="Pobierz i wczytaj oficjalne modele budynków GUGiK: najpierw LoD2, awaryjnie LoD1">GOTOWE MODELE 3D</button><button id="gugikDiag">DIAGNOSTYKA GUGiK</button><button id="landmarkMode">DODAJ ZABYTEK 3D</button><select id="landmarkType" class="pill" style="pointer-events:auto;max-width:145px"><option value="ratusz">Ratusz</option><option value="brama">Brama Krakowska</option><option value="kosciol">Kościół</option><option value="kamienica">Kamienica</option><option value="fontanna">Fontanna</option></select><button id="locate">START</button></div></div>
 <div id="status" class="panel">Uruchamianie mapy…</div><div id="meshResult" style="position:absolute;z-index:8;top:104px;left:10px;right:10px;display:none;background:#101820ed;color:#fff;padding:10px;border:1px solid #ffffff30;border-radius:10px;font-size:12px;overflow-wrap:anywhere"></div>
 <div id="search"><input id="streetSearch" placeholder="Wpisz nazwę ulicy…"><button id="searchBtn">Szukaj ulicy</button></div>
 <div id="hud"><span style="display:block;margin:0 auto 4px;width:23px;height:23px;border:3px solid #e34b4b;border-radius:50%;background:#fff;color:#202020;font-size:10px;font-weight:900;line-height:17px">30</span><strong id="speedValue">0</strong><small>km/h</small><div id="gearValue" style="font-size:10px;color:#9fc9e3;margin-top:4px">N • POSTÓJ</div></div><div id="help">WASD / strzałki — jazda • mysz / dotyk — obrót i zoom</div>
@@ -2521,6 +2521,29 @@ function toggleMeshPick(){
   },Cesium.ScreenSpaceEventType.LEFT_CLICK);
  }
 }
+async function inspectNmtWcs(){
+ const panel=$('meshResult');panel.innerHTML='';panel.style.display='block';
+ const title=document.createElement('b');title.textContent='GUGiK — Numeryczny Model Terenu (WCS / GeoTIFF)';panel.appendChild(title);
+ const note=document.createElement('div');note.style.marginTop='7px';note.textContent='Sprawdzanie oficjalnej usługi pobierania wysokości NMT…';panel.appendChild(note);
+ status.textContent='Łączenie z usługą WCS NMT GUGiK…';
+ try{
+  const url='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=NMT_WCS&SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCapabilities';
+  const response=await fetch(url,{headers:{apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu',Accept:'text/xml'}});
+  if(!response.ok)throw new Error('WCS HTTP '+response.status+': '+(await response.text()).slice(0,240));
+  const xml=await response.text(),doc=new DOMParser().parseFromString(xml,'text/xml');
+  if(doc.querySelector('parsererror'))throw new Error('Usługa zwróciła nieprawidłowy XML.');
+  const coverages=Array.from(doc.getElementsByTagName('*')).filter(el=>/CoverageOfferingBrief|CoverageSummary/i.test(el.localName));
+  const rows=coverages.map(el=>{
+   const name=Array.from(el.children).find(x=>/name|identifier/i.test(x.localName))?.textContent?.trim()||el.getElementsByTagName('name')[0]?.textContent?.trim()||el.getElementsByTagName('Identifier')[0]?.textContent?.trim();
+   const label=Array.from(el.children).find(x=>/label|title/i.test(x.localName))?.textContent?.trim()||'';
+   return {name,label};
+  }).filter(x=>x.name);
+  note.textContent='Usługa WCS odpowiedziała poprawnym XML. Wykryte identyfikatory pokrycia: '+rows.length+'.';
+  rows.slice(0,20).forEach(item=>{const row=document.createElement('div');row.style.cssText='margin-top:6px;padding:6px 0;border-top:1px solid #ffffff25;overflow-wrap:anywhere';row.textContent=item.name+(item.label?' — '+item.label:'');panel.appendChild(row);});
+  if(!rows.length){const sample=document.createElement('pre');sample.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto';sample.textContent=xml.slice(0,1800);panel.appendChild(sample);}
+  status.textContent='WCS NMT: odpowiedź odebrana. To przygotowanie do pobierania rastra wysokościowego, nie render terenu 3D.';
+ }catch(error){note.textContent='Nie udało się odczytać WCS: '+(error.message||String(error));status.textContent='Błąd usługi WCS NMT.';}
+}
 function toggleNmptPick(){
  status.textContent='Tryb NMPT: kliknij obszar Namysłowa, aby wyszukać arkusz danych wysokościowych GUGiK.';
  $('meshResult').style.display='none';
@@ -3138,7 +3161,7 @@ function toggleViewMode(){
 }
 function start(){driving=true;follow=true;speed=0;updateDrivingCamera();toast('Jazda rozpoczęta • użyj przycisków lub WASD')}
 function setFollow(){follow=!follow;if(!follow)viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);$('follow').textContent='KAMERA: '+(follow?'AUTO':'WOLNA');toast(follow?'Kamera za pojazdem':'Swobodna kamera')}
-$('follow').onclick=setFollow;$('viewMode').onclick=toggleViewMode;$('locate').onclick=start;$('map').onclick=()=>{$('search').style.display=$('search').style.display==='block'?'none':'block'};$('satellite').onclick=toggleSatellite;$('ortho').onclick=toggleOrtho;$('mesh').onclick=toggleMeshCoverage;$('meshPick').onclick=toggleMeshPick;$('nmptPick').onclick=toggleNmptPick;$('lidarPick').onclick=toggleLidarPick;$('buildingPick').onclick=toggleBuildingPick;$('gugikLoad').onclick=loadGugikBuildingGeometry;$('gugikDiag').onclick=showGugikDiagnostics;$('landmarkMode').onclick=toggleLandmarkMode;
+$('follow').onclick=setFollow;$('viewMode').onclick=toggleViewMode;$('locate').onclick=start;$('map').onclick=()=>{$('search').style.display=$('search').style.display==='block'?'none':'block'};$('satellite').onclick=toggleSatellite;$('ortho').onclick=toggleOrtho;$('mesh').onclick=toggleMeshCoverage;$('meshPick').onclick=toggleMeshPick;$('nmptPick').onclick=toggleNmptPick;$('nmtWcs').onclick=inspectNmtWcs;$('lidarPick').onclick=toggleLidarPick;$('buildingPick').onclick=toggleBuildingPick;$('gugikLoad').onclick=loadGugikBuildingGeometry;$('gugikDiag').onclick=showGugikDiagnostics;$('landmarkMode').onclick=toggleLandmarkMode;
 $('searchBtn').onclick=()=>{const q=$('streetSearch').value.trim().toLocaleLowerCase('pl');const found=streetNames.find(n=>n.toLocaleLowerCase('pl').includes(q));if(found){const e=viewer.entities.values.find(x=>x.properties&&x.properties.street&&x.properties.street.getValue()===found);if(e){const pos=e.corridor?e.corridor.positions.getValue():e.polyline.positions.getValue();viewer.camera.flyTo({destination:Cesium.BoundingSphere.fromPoints(pos),duration:1.4});toast('Znaleziono: '+found)}}else toast('Nie znaleziono ulicy w pobranych danych')};
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();touch[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>touch[k]=false))});
 addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
