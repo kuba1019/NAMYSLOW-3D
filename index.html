@@ -139,6 +139,11 @@ function init(){
  addEventListener('resize',updateRenderResolution,{passive:true});
  viewer.scene.globe.depthTestAgainstTerrain=false;viewer.scene.globe.enableLighting=true;viewer.scene.fog.enabled=true;viewer.scene.skyAtmosphere.show=true;viewer.scene.screenSpaceCameraController.minimumZoomDistance=3;viewer.scene.screenSpaceCameraController.maximumZoomDistance=8000;
  viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
+ // Start with real aerial imagery instead of a flat street-map texture.
+ satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));
+ satelliteOn=true;satelliteLayer.show=true;streetLayer.show=false;
+ $('satellite').textContent='MAPA OSM';
+ satelliteLayer.imageryProvider.errorEvent.addEventListener(()=>{if(satelliteOn){satelliteOn=false;satelliteLayer.show=false;streetLayer.show=true;$('satellite').textContent='SATELITA';status.textContent='Zdjęcia lotnicze chwilowo niedostępne — przywrócono mapę ulic.';}});
  viewer.scene.mode=Cesium.SceneMode.SCENE3D;viewer.clock.currentTime=Cesium.JulianDate.fromIso8601('2026-06-21T10:00:00Z');
  createCar();
  restoreLandmarks();
