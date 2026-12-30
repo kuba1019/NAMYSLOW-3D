@@ -1268,6 +1268,18 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const sill=world(x,y+ny*sign*.11,z-.61);
     add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.12,.16,.12),material:Cesium.Color.fromCssColorString(trim)}});
    }
+   // Kamienne obramienia okien kamienic: boczne opaski i nadproże.
+   // Wykonujemy je tylko w bliskim LOD, aby nie mnożyć geometrii na dalszych ulicach.
+   if(lod===0&&historicFacade&&f>0&&!stairwellCell){
+    const stoneTrim=Cesium.Color.fromCssColorString(material.includes('stone')?'#b8ad99':'#c8bba5');
+    const jambX=facadeWindowWidth*.5+.055;
+    for(const side of [-1,1]){
+     const jamb=world(x+dx/len*side*jambX,y+dy/len*side*jambX+ny*sign*.115,z);
+     add({position:jamb,orientation:q,box:{dimensions:new Cesium.Cartesian3(.105,.13,facadeWindowHeight+.16),material:stoneTrim}});
+    }
+    const lintel=world(x,y+ny*sign*.115,z+facadeWindowHeight*.5+.075);
+    add({position:lintel,orientation:q,box:{dimensions:new Cesium.Cartesian3(facadeWindowWidth+.2,.15,.13),material:stoneTrim}});
+   }
    // Balkony na wybranych kondygnacjach budynków mieszkalnych. Na blokach Reymonta układ tworzy jedną pionową kolumnę przy końcu głównej elewacji, jak na dostępnych fotografiach.
    if(lod===0&&hasBalconies&&f>0&&(!reymontaReference?(w+facadePattern)%3===1:(i===reymontaMainEdgeIndex&&w===count-1))){
     const balconyMaterial=String(tags['balcony:material']||'').toLowerCase();
