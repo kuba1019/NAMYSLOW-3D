@@ -489,7 +489,7 @@ function updateOSMStreamTileVisibility(now=performance.now()){
  }
 }
 function scheduleNearbyOSMTiles(now=performance.now()){
- if(!viewer||!osmInitialLoadComplete||osmTileWorkerBusy||now-lastOSMTileSchedule<1800)return;
+ if(!viewer||!osmInitialLoadComplete||now-lastOSMTileSchedule<1800)return;
  if(Math.hypot(carX-lastOSMTileScheduleX,carY-lastOSMTileScheduleY)<130&&lastOSMTileSchedule!==0)return;
  lastOSMTileSchedule=now;lastOSMTileScheduleX=carX;lastOSMTileScheduleY=carY;
  const cx=Math.floor(carX/OSM_STREAM_TILE_SIZE),cy=Math.floor(carY/OSM_STREAM_TILE_SIZE),candidates=[];
