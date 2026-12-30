@@ -880,9 +880,11 @@ function addTree(p,tags,batch){
 function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
  const taggedFloors=parseFloat(tags['building:levels']);
- const floorLimit=lod>=2?8:lod===1?14:22;
- const floors=Math.min(floorLimit,Math.max(1,Number.isFinite(taggedFloors)&&taggedFloors>0?Math.round(taggedFloors):Math.floor(height/2.9)));
- const floorHeight=Cesium.Math.clamp(height/Math.max(1,floors),2.35,4.2);
+ // Zachowaj rzeczywistą liczbę kondygnacji z EGiB/OSM. LOD ogranicza
+ // gęstość okien, a nie wysokość pięter ani liczbę kondygnacji budynku.
+ const floors=Cesium.Math.clamp(Math.round(Number.isFinite(taggedFloors)&&taggedFloors>0?taggedFloors:Math.max(1,height/2.9)),1,40);
+ const floorHeight=Cesium.Math.clamp(height/Math.max(1,floors),2.2,4.2);
+ const facadeFloorStep=lod>=2?2:1;
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:facade:material']||tags['building:material']||tags['building:cladding']||'').toLowerCase();
  const streetRef=String(tags['addr:street']||tags['addr:place']||tags['name']||'').toLowerCase();
@@ -1072,7 +1074,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   if(lod<2)add({position:mid,orientation:Cesium.Transforms.headingPitchRollQuaternion(mid,new Cesium.HeadingPitchRoll(heading,0,0)),box:{dimensions:new Cesium.Cartesian3(len,.22,.62),material:Cesium.Color.fromCssColorString(trim)}});
   if(len<5)continue;
   const count=Math.min(lod>=2?3:lod===1?8:10,Math.max(1,Math.floor(len/(lod>=2?7:lod===1?3:2.2))));
-  for(let f=0;f<floors;f++)for(let w=0;w<count;w++){
+  for(let f=0;f<floors;f+=facadeFloorStep)for(let w=0;w<count;w++){
    const u=(w+1)/(count+1),x=a.x+dx*u+nx*sign*.105,y=a.y+dy*u+ny*sign*.105,z=f*floorHeight+floorHeight*.53;
    const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
    const retail=type==='retail',windowWidth=retail?1.38:1.02,windowHeight=Math.min(retail?1.72:1.28,floorHeight*.55),glassWidth=retail?1.22:.79,glassHeight=Math.min(retail?1.48:1.02,floorHeight*.44);
