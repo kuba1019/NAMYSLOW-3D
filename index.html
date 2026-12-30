@@ -151,23 +151,15 @@ function init(){
  createCar();
  restoreLandmarks();
  updateDrivingCamera();status.textContent='';$('loading').style.display='none';requestAnimationFrame(frame);
- // Import GUGiK jest ręczny — nie uruchamiaj ciężkiego pobierania archiwum przy starcie.
+ // Po załadowaniu lekkiej sceny automatycznie uruchom gotowe modele GUGiK.
+// Krótkie opóźnienie pozwala najpierw ustabilizować renderowanie mapy.
  loadOSM().then(async()=>{
-  $('loading').style.display='none';toast('Namysłów 3D gotowy do jazdy');
+  $('loading').style.display='none';toast('Namysłów 3D: uruchamiam gotowe modele budynków');
   await loadOfficialCadastralBuildings();
-  // After the user has downloaded the official CityGML archive once, restore
-  // its detailed LoD2/LoD1 mesh automatically on later visits from local cache.
-  try{
-   if('caches' in window){
-    const archiveUrl='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=BUILDINGS_GML';
-    const cache=await caches.open('namyslow-gugik-buildings-v1');
-    const saved=await cache.match(archiveUrl);
-    if(saved){
-     status.textContent='Przywracanie zapisanych modeli 3D GUGiK…';
-     setTimeout(()=>{if(!gugikLoading&&!gugikBuildingPrimitive)loadGugikBuildingGeometry();},900);
-    }
-   }
-  }catch(cacheError){console.warn('Nie udało się sprawdzić lokalnej kopii modeli GUGiK:',cacheError);}
+  status.textContent='Przygotowanie szczegółowych modeli 3D GUGiK…';
+  setTimeout(()=>{
+   if(!gugikLoading&&!gugikBuildingPrimitive)loadGugikBuildingGeometry();
+  },3500);
  }).catch(e=>{console.error('Błąd ładowania OSM:',e);$('loading').style.display='none';toast('Nie udało się pobrać wszystkich danych miasta');});
 }
 function carOffset(dx,dy,dz){const cs=Math.cos(heading),sn=Math.sin(heading);return Cesium.Cartesian3.add(carPos,worldVector(dx*cs+dy*sn,-dx*sn+dy*cs,dz),new Cesium.Cartesian3())}
