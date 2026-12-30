@@ -1331,9 +1331,10 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  if(edge&&maxLen>5&&lod<2){
   const [a,b]=edge,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1,heading=Math.atan2(dx,dy);
   const door=world(mx+nx*sign*.13,my+ny*sign*.13,1.05),q=Cesium.Transforms.headingPitchRollQuaternion(door,new Cesium.HeadingPitchRoll(heading,0,0));
-  const doorMaterial=String(tags['door:material']||tags['entrance:material']||'').toLowerCase(),doorColor=tags['door:colour']||tags['entrance:colour']||(doorMaterial.includes('metal')?'#59666a':doorMaterial.includes('glass')?'#527986':doorMaterial.includes('wood')?'#76583f':type==='retail'?'#385b69':'#594638');
+  const doorMaterial=String(tags['door:material']||tags['entrance:material']||'').toLowerCase(),doorColor=tags['door:colour']||tags['entrance:colour']||(doorMaterial.includes('metal')?'#59666a':doorMaterial.includes('glass')?'#527986':doorMaterial.includes('wood')?'#76583f':type==='retail'?'#385b69':blockReference?'#53636a':'#594638');
   const doorGlass=doorMaterial.includes('glass')||String(tags['door:glass']||'').toLowerCase()==='yes';
-  add({position:door,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.5:.95,.12,2.05),material:Cesium.Color.fromCssColorString(doorColor),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c5b2')}});
+  const entranceWidth=type==='retail'?1.5:blockReference?1.3:.95;
+  add({position:door,orientation:q,box:{dimensions:new Cesium.Cartesian3(entranceWidth,.12,2.05),material:Cesium.Color.fromCssColorString(doorColor),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c5b2')}});
   if(doorGlass){
    const glassDoor=world(mx+nx*sign*.205,my+ny*sign*.205,1.17);
    add({position:glassDoor,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.18:.68,.035,1.48),material:Cesium.Color.fromCssColorString('#86aab5').withAlpha(.82),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d5ddd9')}});
@@ -1357,6 +1358,19 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   }
   const lintel=world(mx+nx*sign*.15,my+ny*sign*.15,2.18);
   add({position:lintel,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.22,.2,.13),material:Cesium.Color.fromCssColorString('#d7cbb8')}});
+  // Typowe wejście do klatki schodowej bloku: daszek, boczne przeszklenia i szeroki podest.
+  if(lod===0&&blockReference&&height>=8){
+   const canopy=world(mx+nx*sign*.58,my+ny*sign*.58,2.62);
+   add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(entranceWidth+1.15,.92,.16),material:Cesium.Color.fromCssColorString('#858d8d'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#4c5558')}});
+   for(const side of [-1,1]){
+    const sx=mx+nx*sign*.24+dx/len*side*(entranceWidth*.5+.34);
+    const sy=my+ny*sign*.24+dy/len*side*(entranceWidth*.5+.34);
+    const sidelight=world(sx,sy,1.28);
+    add({position:sidelight,orientation:q,box:{dimensions:new Cesium.Cartesian3(.42,.075,1.62),material:Cesium.Color.fromCssColorString('#78949a').withAlpha(.82),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1d2c9')}});
+   }
+   const landing=world(mx+nx*sign*.48,my+ny*sign*.48,.18);
+   add({position:landing,orientation:q,box:{dimensions:new Cesium.Cartesian3(entranceWidth+1.25,.78,.22),material:Cesium.Color.fromCssColorString('#aaa69b')}});
+  }
   // Portal wejściowy dla oznaczonych historycznych kamienic: kamienne opaski,
   // pionowe pilastry i gzyms nad drzwiami, zamiast zwykłej płaskiej ramy.
   if(lod===0&&historicFacade&&height>=5){
