@@ -2619,17 +2619,17 @@ async function inspectNmtWcs(){
       if(part.done)break;
       chunks.push(part.value);received+=part.value.byteLength;
       testButton.textContent='POBIERANIE '+(received/1024).toFixed(0)+' KB'+(total?' / '+(total/1024).toFixed(0)+' KB':'');
-      report.textContent='Odpowiedź HTTP '+res.status+'\\nOdebrano: '+(received/1048576).toFixed(2)+' MB'+(total?' / '+(total/1048576).toFixed(2)+' MB':'')+'\\nTyp: '+(res.headers.get('content-type')||'nieznany')+'\\nCzekam na zakończenie strumienia…';
+      report.textContent='Odpowiedź HTTP '+res.status+'\nOdebrano: '+(received/1048576).toFixed(2)+' MB'+(total?' / '+(total/1048576).toFixed(2)+' MB':'')+'\nTyp: '+(res.headers.get('content-type')||'nieznany')+'\nCzekam na zakończenie strumienia…';
       if(received>30*1024*1024)throw new Error('Raster przekroczył limit diagnostyczny 30 MB.');
      }
      blob=new Blob(chunks,{type:res.headers.get('content-type')||'image/tiff'});
-     try{await saveNamyslowNmtRaster(cacheKey,blob,{bbox,width:rasterSize,height:rasterSize});cacheNote='\\nKopia zapisana w pamięci urządzenia.';}
-     catch(cacheError){console.warn('Nie udało się zapisać cache NMT:',cacheError);cacheNote='\\nNie udało się zapisać kopii offline: '+(cacheError.message||cacheError);}
+     try{await saveNamyslowNmtRaster(cacheKey,blob,{bbox,width:rasterSize,height:rasterSize});cacheNote='\nKopia zapisana w pamięci urządzenia.';}
+     catch(cacheError){console.warn('Nie udało się zapisać cache NMT:',cacheError);cacheNote='\nNie udało się zapisać kopii offline: '+(cacheError.message||cacheError);}
     }
     const bytes=new Uint8Array(await blob.slice(0,16).arrayBuffer());
     const signature=Array.from(bytes).map(v=>v.toString(16).padStart(2,'0')).join(' ');
     const isTiff=(bytes[0]===0x49&&bytes[1]===0x49&&bytes[2]===0x2a&&bytes[3]===0x00)||(bytes[0]===0x4d&&bytes[1]===0x4d&&bytes[2]===0x00&&bytes[3]===0x2a);
-    report.textContent=(res?'WCS GetCoverage: HTTP '+res.status:'Raster z pamięci urządzenia')+'\\nTyp: '+(res?.headers.get('content-type')||blob.type||'nieznany')+'\\nRozmiar: '+(blob.size/1048576).toFixed(3)+' MB\\nSygnatura TIFF: '+(isTiff?'PRAWIDŁOWA':'niepotwierdzona')+'\\nPierwsze 16 bajtów: '+signature+'\\nZakres EPSG:2180: '+bbox.join(', ')+'\\nObszar: '+((bbox[2]-bbox[0])*(bbox[3]-bbox[1])/1000000).toFixed(2)+' km²\\nRozdzielczość: ok. '+((bbox[2]-bbox[0])/rasterSize).toFixed(1)+' m/piksel ('+rasterSize+' × '+rasterSize+')';
+    report.textContent=(res?'WCS GetCoverage: HTTP '+res.status:'Raster z pamięci urządzenia')+'\nTyp: '+(res?.headers.get('content-type')||blob.type||'nieznany')+'\nRozmiar: '+(blob.size/1048576).toFixed(3)+' MB\nSygnatura TIFF: '+(isTiff?'PRAWIDŁOWA':'niepotwierdzona')+'\nPierwsze 16 bajtów: '+signature+'\nZakres EPSG:2180: '+bbox.join(', ')+'\nObszar: '+((bbox[2]-bbox[0])*(bbox[3]-bbox[1])/1000000).toFixed(2)+' km²\nRozdzielczość: ok. '+((bbox[2]-bbox[0])/rasterSize).toFixed(1)+' m/piksel ('+rasterSize+' × '+rasterSize+')'+cacheNote;
     if(isTiff){
      const download=document.createElement('button');download.textContent='POBIERZ RASTER NMT';download.style.marginTop='6px';
      download.onclick=()=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='namyslow-nmt-4km2-2m.tif';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
@@ -2715,7 +2715,7 @@ async function inspectNmtWcs(){
        window.NAMYSLOW_NMT_TILE_STATS=tileStats;
        const stats=tileRecords.map(tile=>tileStats[tile.bbox.join(',')]).filter(Boolean);
        window.NAMYSLOW_NMT_DIAGNOSTICS={state:'terrain-preview-ready',crs:'EPSG:2180',verticalDatum:'KRON86-NH',tileCount:nmtTerrainPrimitives.size,totalVertices,totalTriangles,tiles:stats,builtAt:new Date().toISOString()};
-       report.textContent+='\\n\\nOdczytano wysokości: '+valid+'\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m (KRON86-NH)\\nSiatka 3D: '+cols+' × '+rows+' wierzchołków\\nKafel terenu dodany do sceny. Łączna liczba kafli NMT: '+nmtTerrainPrimitives.size+'.\\nŁącznie: '+totalVertices.toLocaleString('pl-PL')+' wierzchołków, '+totalTriangles.toLocaleString('pl-PL')+' trójkątów.';
+       report.textContent+='\n\nOdczytano wysokości: '+valid+'\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m (KRON86-NH)\nSiatka 3D: '+cols+' × '+rows+' wierzchołków\nKafel terenu dodany do sceny. Łączna liczba kafli NMT: '+nmtTerrainPrimitives.size+'.\nŁącznie: '+totalVertices.toLocaleString('pl-PL')+' wierzchołków, '+totalTriangles.toLocaleString('pl-PL')+' trójkątów.';
        buildTerrain.textContent='KAFEL TERENU 3D ZAŁADOWANY';
        testButton.disabled=false;testButton.textContent='POBIERZ KOLEJNY WYBRANY KAFEL NMT';
        status.textContent='NMT GUGiK: dodano obszar '+currentTile.areaKm2.toFixed(1)+' km². Zakres wysokości '+minZ.toFixed(1)+'–'+maxZ.toFixed(1)+' m KRON86-NH.';
@@ -2724,19 +2724,19 @@ async function inspectNmtWcs(){
        viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(centerLL[0],centerLL[1],1250),duration:1.2});
       }catch(error){
        console.error('NMT terrain preview:',error);
-       report.textContent+='\\n\\nBŁĄD BUDOWANIA TERENU: '+(error.message||String(error));
+       report.textContent+='\n\nBŁĄD BUDOWANIA TERENU: '+(error.message||String(error));
        buildTerrain.disabled=false;buildTerrain.textContent='PONÓW BUDOWANIE TERENU 3D';
       }
      };
      panel.appendChild(buildTerrain);
      testButton.textContent='GEOTIFF POBRANY';
     }else{
-     report.textContent+='\\n\\nPoczątek odpowiedzi: '+(await blob.slice(0,500).text().catch(()=>'nie można odczytać'));
+     report.textContent+='\n\nPoczątek odpowiedzi: '+(await blob.slice(0,500).text().catch(()=>'nie można odczytać'));
      testButton.textContent='ODPOWIEDŹ NIE JEST TIFF';
     }
    }catch(error){
     const message=error.name==='AbortError'?'Przekroczono limit 60 s. GetCoverage nie zakończyło odpowiedzi — problem jest po stronie pobierania/strumienia, nie listy pokryć.':(error.message||String(error));
-    report.textContent+='\\n\\nBŁĄD: '+message;
+    report.textContent+='\n\nBŁĄD: '+message;
     testButton.disabled=false;testButton.textContent='PONÓW TEST RASTRA';
    }finally{clearTimeout(timeout);}
   };
