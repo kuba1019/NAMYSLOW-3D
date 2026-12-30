@@ -2602,8 +2602,10 @@ async function inspectNmtWcs(){
     try{
      const saved=await getNamyslowNmtRaster(cacheKey);
      if(saved&&saved.blob instanceof Blob&&saved.blob.size>1000){
-      blob=saved.blob;cacheNote='\nŹródło: pamięć urządzenia (IndexedDB), zapisano '+new Date(saved.savedAt).toLocaleString('pl-PL');
-      testButton.textContent='WCZYTYWANIE Z PAMIĘCI…';
+      const cachedHead=new Uint8Array(await saved.blob.slice(0,4).arrayBuffer());
+      const cachedTiff=(cachedHead[0]===0x49&&cachedHead[1]===0x49&&cachedHead[2]===0x2a&&cachedHead[3]===0x00)||(cachedHead[0]===0x4d&&cachedHead[1]===0x4d&&cachedHead[2]===0x00&&cachedHead[3]===0x2a);
+      if(cachedTiff){blob=saved.blob;cacheNote='\nŹródło: pamięć urządzenia (IndexedDB), zapisano '+new Date(saved.savedAt).toLocaleString('pl-PL');testButton.textContent='WCZYTYWANIE Z PAMIĘCI…';}
+      else console.warn('Pominięto uszkodzony lub nieprawidłowy zapis NMT:',cacheKey);
      }
     }catch(cacheError){console.warn('Odczyt cache NMT:',cacheError);}
     if(!blob){
@@ -2623,12 +2625,15 @@ async function inspectNmtWcs(){
       if(received>30*1024*1024)throw new Error('Raster przekroczył limit diagnostyczny 30 MB.');
      }
      blob=new Blob(chunks,{type:res.headers.get('content-type')||'image/tiff'});
-     try{await saveNamyslowNmtRaster(cacheKey,blob,{bbox,width:rasterSize,height:rasterSize});cacheNote='\nKopia zapisana w pamięci urządzenia.';}
-     catch(cacheError){console.warn('Nie udało się zapisać cache NMT:',cacheError);cacheNote='\nNie udało się zapisać kopii offline: '+(cacheError.message||cacheError);}
+
     }
     const bytes=new Uint8Array(await blob.slice(0,16).arrayBuffer());
     const signature=Array.from(bytes).map(v=>v.toString(16).padStart(2,'0')).join(' ');
     const isTiff=(bytes[0]===0x49&&bytes[1]===0x49&&bytes[2]===0x2a&&bytes[3]===0x00)||(bytes[0]===0x4d&&bytes[1]===0x4d&&bytes[2]===0x00&&bytes[3]===0x2a);
+    if(isTiff&&res){
+     try{await saveNamyslowNmtRaster(cacheKey,blob,{bbox,width:rasterSize,height:rasterSize});cacheNote='\nKopia zapisana w pamięci urządzenia.';}
+     catch(cacheError){console.warn('Nie udało się zapisać cache NMT:',cacheError);cacheNote='\nNie udało się zapisać kopii offline: '+(cacheError.message||cacheError);}
+    }
     report.textContent=(res?'WCS GetCoverage: HTTP '+res.status:'Raster z pamięci urządzenia')+'\nTyp: '+(res?.headers.get('content-type')||blob.type||'nieznany')+'\nRozmiar: '+(blob.size/1048576).toFixed(3)+' MB\nSygnatura TIFF: '+(isTiff?'PRAWIDŁOWA':'niepotwierdzona')+'\nPierwsze 16 bajtów: '+signature+'\nZakres EPSG:2180: '+bbox.join(', ')+'\nObszar: '+((bbox[2]-bbox[0])*(bbox[3]-bbox[1])/1000000).toFixed(2)+' km²\nRozdzielczość: ok. '+((bbox[2]-bbox[0])/rasterSize).toFixed(1)+' m/piksel ('+rasterSize+' × '+rasterSize+')'+cacheNote;
     if(isTiff){
      const download=document.createElement('button');download.textContent='POBIERZ RASTER NMT';download.style.marginTop='6px';
@@ -2742,10 +2747,10 @@ async function inspectNmtWcs(){
   };
   const cityTerrainButton=document.createElement('button');
   cityTerrainButton.type='button';
-  cityTerrainButton.textContent='POBIERZ I ZBUDUJ TEREN CAŁEGO MIASTA';
+  cityTerrainButton.textContent='WCZYTAJ LUB POBIERZ TEREN MIASTA';
   cityTerrainButton.style.cssText='display:block;width:100%;margin-top:12px;padding:13px 10px;background:linear-gradient(135deg,#167b62,#145b8b);border:1px solid #6cc9bb;border-radius:11px;font-size:13px;font-weight:900;white-space:normal;line-height:1.35';
   const cityTerrainInfo=document.createElement('div');
-  cityTerrainInfo.textContent='Jeden raster 6,144 × 6,144 m • ok. 4 m/piksel • automatyczne budowanie siatki 3D';
+  cityTerrainInfo.textContent='Najpierw sprawdza pamięć urządzenia. Jeśli raster jest zapisany, wczyta go bez pobierania; w przeciwnym razie pobierze z GUGiK. Obszar 37,75 km².';
   cityTerrainInfo.style.cssText='margin-top:6px;color:#a9c5d8;font-size:11px;line-height:1.4';
   cityTerrainButton.onclick=async()=>{
    cityTerrainButton.disabled=true;
