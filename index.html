@@ -50,9 +50,10 @@ const FACADE_GRID_SIZE=300;
 // Zachowujemy najbliższe budynki; ograniczamy tylko liczbę dalszych fasad.
 const LOW_POWER_DEVICE=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4));
 // Pierwsze uruchomienie ma być lekkie także na telefonach z ograniczoną pamięcią.
-const INITIAL_BUILDING_BUDGET=LOW_POWER_DEVICE?900:1800;
-const INITIAL_BUILDING_RADIUS=LOW_POWER_DEVICE?1550:2450;
-const FACADE_DETAIL_BUDGET=LOW_POWER_DEVICE?65:120;
+const INITIAL_BUILDING_BUDGET=LOW_POWER_DEVICE?180:360;
+const INITIAL_BUILDING_RADIUS=LOW_POWER_DEVICE?850:1400;
+const FACADE_DETAIL_BUDGET=LOW_POWER_DEVICE?18:40;
+const MAX_FACADE_CANDIDATES=LOW_POWER_DEVICE?450:900;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
  osmFacadeGrid.clear();
@@ -293,6 +294,7 @@ async function loadOSM(){
  if(!totalTileElements){osmInitialLoadComplete=true;status.textContent='Scena działa. Dane ulic i budynków chwilowo niedostępne — odśwież za chwilę.';return}
  if(tileErrors.length)status.textContent='Częściowe dane miasta: '+tileErrors.join('; ');
  const batch=[],roads=[],crossings=[],streetObjects=[],trees=[],greenAreas=[],facadeCandidates=[];
+ window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'processing',stage:'Przygotowanie danych OSM',roads:0,buildings:0,loadedTiles:finishedTiles,totalTiles:tiles.length,processed:0};
  // Przetwarzaj odpowiedzi kafel po kaflu, bez tworzenia dodatkowej kopii wszystkich rekordów OSM.
  const seenOSMElements=loadedOSMElementIds;
  let elementIndex=0;
@@ -305,7 +307,7 @@ async function loadOSM(){
    seenOSMElements.add(elementKey);
    // Rzadsze oddawanie sterowania ogranicza narzut timerów przy dużym imporcie.
    // Porcja 16 rekordów nadal pozwala przeglądarce obsługiwać dotyk i renderowanie.
-   if(elementIndex%16===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
+   if(elementIndex%64===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'processing',stage:status.textContent,roads:osmRoads,buildings:osmBuildings,loadedTiles:finishedTiles,totalTiles:tiles.length,processed:elementIndex};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,8));}
    elementIndex++;
   const t=el.tags||{};
   if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else{const objectType=streetObjectType(t);if(objectType)streetObjects.push({point:p,type:objectType,tags:t});}continue}
@@ -338,7 +340,7 @@ async function loadOSM(){
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    // Zbieraj kandydatów; wybór najbliższych fasad wykonaj po odczytaniu całego OSM.
    const facadeDistance=Math.hypot(center.x-carX,center.y-carY);
-   if(facadeDistance<5000)facadeCandidates.push({ring:buildingRing,height,tags:t,centerX:center.x,centerY:center.y});
+   if(facadeDistance<3000&&facadeCandidates.length<MAX_FACADE_CANDIDATES)facadeCandidates.push({id:'osm-building-'+el.id,ring:buildingRing,height,tags:t,centerX:center.x,centerY:center.y});
    // Nie twórz tysięcy ciężkich geometrii jednocześnie. Dalsze obrysy pozostają
    // w indeksie fasad, a pełne bryły startowe ograniczamy do najbliższego obszaru.
    if(facadeDistance>INITIAL_BUILDING_RADIUS||osmBuildings>=INITIAL_BUILDING_BUDGET)continue;
@@ -357,7 +359,7 @@ async function loadOSM(){
    osmBuildingSectors.get(sectorKey).push(roofCap(hierarchy,height,t));
    // Tworzenie PolygonGeometry jest kosztowne nawet przy późniejszym renderowaniu asynchronicznym.
    // Oddaj główny wątek co 12 budynków, aby interfejs i sterowanie pozostały responsywne.
-   if(osmBuildings%12===0){status.textContent='Budowanie brył budynków: '+osmBuildings+'…';viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
+   if(osmBuildings%6===0){status.textContent='Budowanie brył budynków: '+osmBuildings+'/'+INITIAL_BUILDING_BUDGET+'…';window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'processing',stage:status.textContent,roads:osmRoads,buildings:osmBuildings,loadedTiles:finishedTiles,totalTiles:tiles.length,processed:elementIndex};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,12));}
   }else if(t.highway){
    const width=roadWidth(t.highway,t),walkway=['footway','path','pedestrian','cycleway','steps'].includes(t.highway);
    if(!walkway)roads.push({coords,width,type:t.highway});
@@ -428,25 +430,23 @@ async function loadOSM(){
  // że geometria jest już gotowa do pierwszego renderowania.
  const failedBuildingSectors=[];
  if(osmBuildingPrimitives.length){
-  status.textContent='Przygotowywanie geometrii budynków 3D…';
-  await Promise.all(osmBuildingPrimitives.map(async(primitive,index)=>{
-   try{if(primitive.readyPromise)await primitive.readyPromise;}
-   catch(error){failedBuildingSectors.push(index+1);console.warn('Nie udało się przygotować sektora budynków '+(index+1),error);}
-   if(index%8===0){status.textContent='Sprawdzanie sektorów budynków 3D: '+Math.min(index+1,osmBuildingPrimitives.length)+'/'+osmBuildingPrimitives.length;await new Promise(resolve=>setTimeout(resolve,0));}
-  }));
+  // Cesium przygotowuje sektory asynchronicznie. Nie czekaj na wszystkie GPU
+  // naraz — równoległe oczekiwanie na kilkanaście sektorów powodowało skoki RAM.
+  status.textContent='Uruchamianie sektorów budynków 3D…';
+  viewer.scene.requestRender();
+  await new Promise(resolve=>setTimeout(resolve,40));
  }
  osmBuildingSectors.clear();
  updateBuildingSectorVisibility(true);
  // Dodawaj szczegóły w porcjach z zawieszonymi zdarzeniami EntityCollection.
  // Cesium dostaje jedną zbiorczą aktualizację zamiast powiadomienia dla każdego elementu.
  const addInitialChunks=async(items,create)=>{
-  // Większe, ale nadal krótkie porcje ograniczają liczbę przebudzeń pętli zdarzeń.
-  for(let i=0;i<items.length;i+=16){
+  for(let i=0;i<items.length;i+=8){
    viewer.entities.suspendEvents();
-   try{for(let j=i;j<Math.min(items.length,i+16);j++)create(items[j]);}
+   try{for(let j=i;j<Math.min(items.length,i+8);j++)create(items[j]);}
    finally{viewer.entities.resumeEvents();}
    viewer.scene.requestRender();
-   await new Promise(resolve=>setTimeout(resolve,0));
+   await new Promise(resolve=>setTimeout(resolve,12));
   }
  };
  await addInitialChunks(greenAreas,area=>addGreenArea(area,batch));
@@ -456,7 +456,7 @@ async function loadOSM(){
  viewer.scene.requestRender();
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
- const loadSummary={roads:osmRoads,buildings:osmBuildings,crossings:crossings.length,streetObjects:streetObjects.length,loadedTiles:finishedTiles-tileErrors.length,totalTiles:tiles.length,errors:tileErrors.slice(),failedBuildingSectors:failedBuildingSectors.slice()};
+ const loadSummary={state:'ready',roads:osmRoads,buildings:osmBuildings,crossings:crossings.length,streetObjects:streetObjects.length,loadedTiles:finishedTiles-tileErrors.length,totalTiles:tiles.length,errors:tileErrors.slice(),failedBuildingSectors:failedBuildingSectors.slice(),facadeCandidates:facadeCandidates.length,deviceClass:LOW_POWER_DEVICE?'low-memory':'standard'};
  window.NAMYSLOW_LOAD_DIAGNOSTICS=loadSummary;
  status.textContent='Namysłów 3D • '+osmRoads+' ulic • '+osmBuildings+' budynków • '+crossings.length+' przejść'+(tileErrors.length?' • błędy danych: '+tileErrors.join(' | '):' • wszystkie obszary pobrane')+(failedBuildingSectors.length?' • niegotowe sektory 3D: '+failedBuildingSectors.length:' • geometria sektorów gotowa');
  osmInitialLoadComplete=true;
