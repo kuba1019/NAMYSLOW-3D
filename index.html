@@ -931,7 +931,12 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const genericResidentialFootprint=['yes','building'].includes(type)&&residentialCadastralKind;
  const smallResidentialHouse=['residential','house','detached','semidetached_house'].includes(type)&&floors<=2&&footprintArea>=24&&footprintArea<=220||genericResidentialFootprint&&floors<=2&&footprintArea>=35&&footprintArea<=220;
  const houseRoofType=['house','detached','semidetached_house','bungalow','cabin','hut','church','chapel','terrace'].includes(type)||smallResidentialHouse;
- const roofShape=taggedRoofShape||(coords.length>=4&&houseRoofType?'gabled':'');
+ const footprintBounds={minX:Math.min(...coords.map(p=>p.x)),maxX:Math.max(...coords.map(p=>p.x)),minY:Math.min(...coords.map(p=>p.y)),maxY:Math.max(...coords.map(p=>p.y))};
+ const footprintAspect=Math.max(footprintBounds.maxX-footprintBounds.minX,footprintBounds.maxY-footprintBounds.minY)/Math.max(.1,Math.min(footprintBounds.maxX-footprintBounds.minX,footprintBounds.maxY-footprintBounds.minY));
+ // Dla małych, zwartych domów przyjmij dach czterospadowy; wydłużone rzuty
+ // dostają dwuspadowy. Jawny roof:shape z OSM zawsze ma pierwszeństwo.
+ const inferredHouseRoof=footprintAspect<=1.38?'hipped':'gabled';
+ const roofShape=taggedRoofShape||(coords.length>=4&&houseRoofType?inferredHouseRoof:'');
  const domedRoof=['dome','onion'].includes(roofShape)&&coords.length>=4;
  const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal','skillion','lean_to','shed','mansard'].includes(roofShape)&&coords.length>=4;
  if(!pitchedRoof&&!domedRoof)add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
