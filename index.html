@@ -891,6 +891,8 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:facade:material']||tags['building:material']||tags['building:cladding']||'').toLowerCase();
  const streetRef=String(tags['addr:street']||tags['addr:place']||tags['name']||'').toLowerCase();
  const reymontaReference=isReymontaBlock(tags);
+ const historicFacade=!!(tags.historic||tags['building:architecture']||tags['architectural:style']||tags['building:use']==='historic')||['yes','heritage'].includes(String(tags['heritage']||'').toLowerCase());
+ const modernFacade=['glass','metal','concrete'].some(v=>material.includes(v))||['industrial','warehouse','office'].includes(type);
  const blockReference=['apartments','residential','dormitory'].includes(type)||Number.isFinite(taggedFloors)&&taggedFloors>=3;
  const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type)||reymontaReference);
  const egibFacadePalette={m:'#d2c4ad',g:'#c8b7a0',t:'#aeb7bb',k:'#d8c99f',z:'#d5d9c9',b:'#b9c5c8',h:'#d6c1a0',p:'#aeb1ad',s:'#b9b9b1',i:'#c8c0b3'},rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(reymontaReference?'#c9c9c3':material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':egibFacadePalette[String(tags['egib:kind']||'').toLowerCase()]||(type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1'));
@@ -1136,7 +1138,13 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    }
    // Realistyczne podziały szyb: pionowy słupek i pozioma poprzeczka w najbliższym LOD.
    if(lod===0&&!stairwellCell){
-    const frameColor=Cesium.Color.fromCssColorString(material.includes('wood')?'#715f4b':'#303c43');
+    // Historyczne elewacje otrzymują wyraźniejszą, kamienną opaskę okienną;
+    // nowoczesne i przemysłowe zachowują prostsze, metalowe podziały.
+    if(historicFacade){
+     const surround=world(x,y+ny*sign*.085,z+.025);
+     add({position:surround,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth+.22,.035,glassHeight+.2),material:Cesium.Color.fromCssColorString('#c8bba5'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#81715f')}});
+    }
+    const frameColor=Cesium.Color.fromCssColorString(material.includes('wood')?'#715f4b':historicFacade?'#6c5545':modernFacade?'#65747a':'#303c43');
     const mullion=world(x,y+ny*sign*.12,z+.025);
     add({position:mullion,orientation:q,box:{dimensions:new Cesium.Cartesian3(.045,.065,glassHeight),material:frameColor}});
     const transom=world(x,y+ny*sign*.12,z+.025);
