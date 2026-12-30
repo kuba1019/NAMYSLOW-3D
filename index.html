@@ -2566,6 +2566,36 @@ async function inspectNmtWcs(){
    };
    row.appendChild(describe);panel.appendChild(row);
   });
+  const testButton=document.createElement('button');
+  testButton.textContent='POBIERZ TESTOWY GEOTIFF 1 KM²';
+  testButton.style.cssText='display:block;margin-top:12px;background:#145b47';
+  testButton.onclick=async()=>{
+   testButton.disabled=true;testButton.textContent='POBIERANIE RASTRA…';
+   try{
+    // EPSG:2180 — środek Namysłowa; wycinek 1024 × 1024 m z natywnej siatki 1 m.
+    const bbox=[409916,356844,410940,357868];
+    const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'GetCoverage',COVERAGE:'DTM_PL-KRON86-NH_TIFF',CRS:'EPSG:2180',BBOX:bbox.join(','),WIDTH:'1024',HEIGHT:'1024',FORMAT:'image/tiff'});
+    const res=await fetch('https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?'+q.toString(),{headers:{...headers,Accept:'image/tiff,application/octet-stream'}});
+    if(!res.ok)throw new Error('GetCoverage HTTP '+res.status+': '+(await res.text()).slice(0,350));
+    const blob=await res.blob(),bytes=new Uint8Array(await blob.slice(0,16).arrayBuffer());
+    const signature=Array.from(bytes).map(v=>v.toString(16).padStart(2,'0')).join(' ');
+    const isTiff=(bytes[0]===0x49&&bytes[1]===0x49&&bytes[2]===0x2a&&bytes[3]===0x00)||(bytes[0]===0x4d&&bytes[1]===0x4d&&bytes[2]===0x00&&bytes[3]===0x2a);
+    const report=document.createElement('pre');report.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;margin-top:8px;font-size:11px';
+    report.textContent='WCS GetCoverage: HTTP '+res.status+'\\nTyp: '+(res.headers.get('content-type')||blob.type||'nieznany')+'\\nRozmiar: '+(blob.size/1048576).toFixed(2)+' MB\\nSygnatura TIFF: '+(isTiff?'PRAWIDŁOWA':'niepotwierdzona')+'\\nPierwsze 16 bajtów: '+signature+'\\nZakres EPSG:2180: '+bbox.join(', ')+'\\nRozdzielczość żądana: 1 m/piksel (1024 × 1024)';
+    row.appendChild(report);
+    if(isTiff){
+     const download=document.createElement('button');download.textContent='POBIERZ RASTER NMT';download.style.marginTop='6px';
+     download.onclick=()=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='namyslow-nmt-test-1km.tif';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
+     row.appendChild(download);
+     testButton.textContent='GEOTIFF POBRANY';
+    }else{
+     const sample=await blob.slice(0,500).text().catch(()=>'');
+     report.textContent+='\\n\\nOdpowiedź nie wygląda na TIFF. Początek odpowiedzi: '+sample;
+     testButton.textContent='ODPOWIEDŹ NIE JEST TIFF';
+    }
+   }catch(error){const err=document.createElement('div');err.style.cssText='margin-top:7px;color:#ffb5a8';err.textContent='Błąd pobierania: '+(error.message||String(error));row.appendChild(err);testButton.disabled=false;testButton.textContent='PONÓW POBIERANIE GEOTIFF';}
+  };
+  panel.appendChild(testButton);
   status.textContent='WCS NMT: lista pokryć odebrana. Wybierz „SPRAWDŹ PARAMETRY” przy pokryciu.';
  }catch(error){note.textContent='Nie udało się odczytać WCS: '+(error.message||String(error));status.textContent='Błąd usługi WCS NMT.';}
 }
