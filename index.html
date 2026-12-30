@@ -2571,6 +2571,8 @@ async function inspectNmtWcs(){
   testButton.style.cssText='display:block;margin-top:12px;background:#145b47';
   testButton.onclick=async()=>{
    testButton.disabled=true;
+   testButton.textContent='START ŻĄDANIA…';
+   status.textContent='Rozpoczynam pobieranie małego rastra NMT z GUGiK…';
    const report=document.createElement('pre');
    report.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;margin-top:8px;font-size:11px';
    report.textContent='Start żądania GetCoverage…';
@@ -2582,7 +2584,7 @@ async function inspectNmtWcs(){
     const bbox=[409916,357228,410172,357484];
     const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'GetCoverage',COVERAGE:'DTM_PL-KRON86-NH_TIFF',CRS:'EPSG:2180',BBOX:bbox.join(','),WIDTH:'256',HEIGHT:'256',FORMAT:'image/tiff'});
     testButton.textContent='ŁĄCZENIE Z GUGiK…';
-    const res=await fetch('https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?'+q.toString(),{headers:{...headers,Accept:'image/tiff,application/octet-stream'},signal:controller.signal});
+    const res=await fetch('https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?'+q.toString(),{headers:{apikey:headers.apikey},signal:controller.signal});
     if(!res.ok)throw new Error('GetCoverage HTTP '+res.status+': '+(await res.text()).slice(0,500));
     const total=Number(res.headers.get('content-length'))||0;
     const reader=res.body?.getReader();
