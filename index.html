@@ -1313,6 +1313,21 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     }
    }
   }
+  // Kamienice otrzymują delikatne poziome pasy między kondygnacjami,
+  // które porządkują rytm elewacji bez zamieniania ściany w jednolitą dekorację.
+  if(lod===0&&historicFacade&&height>=6&&height<=30&&floors>=2&&len>=4.5){
+   const bandColor=Cesium.Color.fromCssColorString('#c8bba6');
+   const bandQ=Cesium.Transforms.headingPitchRollQuaternion(world(mx+nx*sign*.12,my+ny*sign*.12,floorHeight),new Cesium.HeadingPitchRoll(heading,0,0));
+   for(let level=1;level<floors;level++){
+    const bandZ=level*floorHeight;
+    const bandPos=world(mx+nx*sign*.12,my+ny*sign*.12,bandZ);
+    add({position:bandPos,orientation:bandQ,box:{dimensions:new Cesium.Cartesian3(len,.19,.105),material:bandColor}});
+    if(len>=8){
+     const belt=world(mx+nx*sign*.19,my+ny*sign*.19,bandZ-.105);
+     add({position:belt,orientation:bandQ,box:{dimensions:new Cesium.Cartesian3(len,.27,.055),material:Cesium.Color.fromCssColorString('#a99b85')}});
+    }
+   }
+  }
   // Bloki o długich elewacjach dostają subtelne pionowe podziały segmentów.
   // To wizualnie rozbija monotonną ścianę na klatki/biegi, bez zmiany footprintu.
   if(lod===0&&blockReference&&height>=9&&len>=18){
