@@ -2763,8 +2763,41 @@ async function inspectNmtWcs(){
     testButton.disabled=false;testButton.textContent='PONÓW TEST RASTRA';
    }finally{clearTimeout(timeout);}
   };
+  const cityTerrainButton=document.createElement('button');
+  cityTerrainButton.type='button';
+  cityTerrainButton.textContent='POBIERZ I ZBUDUJ TEREN CAŁEGO MIASTA';
+  cityTerrainButton.style.cssText='display:block;width:100%;margin-top:12px;padding:13px 10px;background:linear-gradient(135deg,#167b62,#145b8b);border:1px solid #6cc9bb;border-radius:11px;font-size:13px;font-weight:900;white-space:normal;line-height:1.35';
+  const cityTerrainInfo=document.createElement('div');
+  cityTerrainInfo.textContent='Jeden raster 6,144 × 6,144 m • ok. 4 m/piksel • automatyczne budowanie siatki 3D';
+  cityTerrainInfo.style.cssText='margin-top:6px;color:#a9c5d8;font-size:11px;line-height:1.4';
+  cityTerrainButton.onclick=async()=>{
+   cityTerrainButton.disabled=true;
+   cityTerrainButton.textContent='POBIERANIE I BUDOWANIE…';
+   cityTerrainInfo.textContent='Pobieranie jednego większego rastra. Nie zamykaj strony podczas pracy.';
+   nmtWideAreaMode=true;
+   nmtTileOffset={x:0,y:0};
+   try{
+    await testButton.onclick();
+    if(testButton.textContent!=='GEOTIFF POBRANY')throw new Error('Nie udało się pobrać rastra. Szczegóły znajdują się w raporcie poniżej.');
+    const buildButton=Array.from(panel.querySelectorAll('button')).reverse().find(button=>button.textContent.includes('ZBUDUJ TEREN 3D'));
+    if(!buildButton)throw new Error('Raster pobrano, ale nie znaleziono przycisku budowania terenu.');
+    await buildButton.onclick();
+    const key='406972,354284,413116,360428';
+    if(!window.NAMYSLOW_NMT_HEIGHT_TILES[key])throw new Error('Budowanie siatki nie zostało zakończone. Sprawdź raport rastra.');
+    cityTerrainButton.textContent='TEREN MIASTA ZAŁADOWANY';
+    cityTerrainInfo.textContent='Gotowe: jeden obszar 37,75 km², raster 4 m/piksel. Możesz teraz uruchomić import budynków GUGiK.';
+    status.textContent='NMT GUGiK: teren miasta został pobrany i dodany do sceny.';
+   }catch(error){
+    cityTerrainButton.disabled=false;
+    cityTerrainButton.textContent='PONÓW POBIERANIE TERENU MIASTA';
+    cityTerrainInfo.textContent=error.message||String(error);
+   }finally{nmtWideAreaMode=false;}
+  };
+  panel.appendChild(cityTerrainButton);
+  panel.appendChild(cityTerrainInfo);
   panel.appendChild(testButton);
-  status.textContent='WCS NMT: lista pokryć odebrana. Wybierz „SPRAWDŹ PARAMETRY” przy pokryciu.';
+  status.textContent='WCS NMT: usługa gotowa. Możesz pobrać cały obszar miasta jednym przyciskiem albo wybrać pojedynczy kafel.';
+
  }catch(error){note.textContent='Nie udało się odczytać WCS: '+(error.message||String(error));status.textContent='Błąd usługi WCS NMT.';}
 }
 function toggleNmptPick(){
