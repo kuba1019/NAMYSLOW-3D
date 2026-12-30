@@ -934,6 +934,14 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const railY=y+ny*sign*.69,railColor=cssColor(tags['balcony:railing:colour'],railingType.includes('wood')?'#72583f':reymontaReference?'#765747':'#555e62');
     const rail=world(x,railY,z+.29);
     add({position:rail,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.24,.075,.075),material:railColor}});
+    // Dolna poprzeczka balustrady i boczne zakończenia balkonu poprawiają czytelność bryły.
+    const midRail=world(x,railY,z+.04);
+    add({position:midRail,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.055,.055),material:railColor}});
+    for(const side of [-1,1]){
+     const sideX=x+dx/len*side*.61,sideY=y+dy/len*side*.61+ny*sign*.54;
+     const cheek=world(sideX,sideY,z-.02);
+     add({position:cheek,orientation:q,box:{dimensions:new Cesium.Cartesian3(.07,.38,.48),material:balconyColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#65584e')}});
+    }
     if(railingType.includes('glass')){
      const glassPanel=world(x,railY,z+.12);
      add({position:glassPanel,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.17,.045,.36),material:Cesium.Color.fromCssColorString('#8baeb7').withAlpha(.62),outline:true,outlineColor:Cesium.Color.fromCssColorString('#b9c9c8')}});
