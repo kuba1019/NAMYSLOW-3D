@@ -1130,6 +1130,30 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    add({position:window,box:{dimensions:new Cesium.Cartesian3(.72,.055,.92),material:Cesium.Color.fromCssColorString('#536f7a').withAlpha(.94),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d3d0c6')}});
   }
  }
+ // Niskie urządzenia wentylacyjne na płaskich dachach bloków.
+ // Nie są kopiowane na każdy budynek: liczba, przekrój i rozmieszczenie zależą od jego hasha.
+ if(lod===0&&blockReference&&height>=9&&!pitchedRoof&&!domedRoof&&coords.length>=4){
+  const minX=Math.min(...coords.map(p=>p.x)),maxX=Math.max(...coords.map(p=>p.x));
+  const minY=Math.min(...coords.map(p=>p.y)),maxY=Math.max(...coords.map(p=>p.y));
+  const spanX=maxX-minX,spanY=maxY-minY,roofServiceVariant=(facadeHash>>>8)%5;
+  if(spanX>=10&&spanY>=8&&roofServiceVariant!==0){
+   const ventCount=roofServiceVariant===1?2:roofServiceVariant===2?3:4;
+   const ventColor=Cesium.Color.fromCssColorString('#8b908d');
+   for(let vent=0;vent<ventCount;vent++){
+    const u=[.22,.72,.38,.82][vent],v=[.28,.68,.78,.34][vent];
+    const vx=minX+spanX*u,vy=minY+spanY*v;
+    const ventW=vent%2===0?.72:.58,ventD=vent%2===0?.62:.84,ventH=vent%2===0?.72:.52;
+    const shaft=world(vx,vy,height+ventH*.5);
+    add({position:shaft,box:{dimensions:new Cesium.Cartesian3(ventW,ventD,ventH),material:ventColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#5e6664')}});
+    const cap=world(vx,vy,height+ventH+.055);
+    add({position:cap,box:{dimensions:new Cesium.Cartesian3(ventW+.16,ventD+.16,.11),material:Cesium.Color.fromCssColorString('#555e60')}});
+    if(ventCount>=3&&vent===0){
+     const grille=world(vx,vy-ventD*.51,height+ventH*.52);
+     add({position:grille,box:{dimensions:new Cesium.Cartesian3(ventW*.64,.035,ventH*.48),material:Cesium.Color.fromCssColorString('#414b4d')}});
+    }
+   }
+  }
+ }
  // Panele fotowoltaiczne tylko wtedy, gdy instalacja jest oznaczona w danych OSM.
  const solarTag=String(tags['generator:source']||tags['roof:solar']||tags.solar_panel||'').toLowerCase();
  if(lod===0&&!pitchedRoof&&!domedRoof&&['solar','yes','photovoltaic','pv'].includes(solarTag)){
