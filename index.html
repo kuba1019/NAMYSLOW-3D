@@ -527,7 +527,7 @@ async function pumpOSMTileQueue(){
      const center=ring.reduce((a,p)=>({x:a.x+p.x/ring.length,y:a.y+p.y/ring.length}),{x:0,y:0}),sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
      const geometry=new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(ring.map(p=>world(p.x,p.y,0))),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT});
      if(!sectorInstances.has(sectorKey))sectorInstances.set(sectorKey,[]);sectorInstances.get(sectorKey).push(new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(buildingColor(tags))},id:'osm-building-'+osmBuildings}));osmBuildings++;addedBuildings++;sectorInstances.get(sectorKey).push(roofCap(ring.map(p=>world(p.x,p.y,0)),height,tags));
-     if(Math.hypot(center.x-carX,center.y-carY)<2600)newFacades.push({ring,height,tags,centerX:center.x,centerY:center.y});
+     if(Math.hypot(center.x-carX,center.y-carY)<2600)newFacades.push({id:'osm-building-'+(osmBuildings-1),ring,height,tags,centerX:center.x,centerY:center.y});
     }else if(tags.highway){
      const width=roadWidth(tags.highway,tags),walkway=['footway','path','pedestrian','cycleway','steps'].includes(tags.highway);
      if(!walkway){const road={coords,width,type:tags.highway};newRoads.push(road);driveRoads.push(road);}
@@ -935,7 +935,7 @@ async function refreshFacadeDetails(force=false){
  const desired=new Map();
  for(const item of selected){
   const c=item.candidate,lod=item.distance<420?0:item.distance<800?1:2;
-  const key=Math.round(c.centerX)+':'+Math.round(c.centerY)+':'+c.ring.length;
+  const key=c.id||('geom:'+c.ring.map(p=>Math.round(p.x*10)+','+Math.round(p.y*10)).join(';'));
   desired.set(key,{candidate:c,lod});
  }
  const signature=[...desired].map(([key,v])=>key+':'+v.lod).join('|');
