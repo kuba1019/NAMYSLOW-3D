@@ -1109,6 +1109,27 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    }
   }
  }
+ // Nadbudówka wyjścia klatki schodowej na płaskich dachach bloków.
+ // Wymiary i położenie są deterministyczne dla budynku, aby sąsiednie bloki
+ // nie otrzymywały identycznej, seryjnej kopii.
+ if(lod===0&&blockReference&&height>=9&&!pitchedRoof&&!domedRoof&&coords.length>=4){
+  const minX=Math.min(...coords.map(p=>p.x)),maxX=Math.max(...coords.map(p=>p.x));
+  const minY=Math.min(...coords.map(p=>p.y)),maxY=Math.max(...coords.map(p=>p.y));
+  const spanX=maxX-minX,spanY=maxY-minY;
+  if(spanX>=7&&spanY>=6){
+   const variant=(facadeHash>>>5)%4;
+   const width=[2.8,3.3,2.6,3.6][variant],depth=[2.5,2.8,3.1,2.4][variant],rise=[1.55,1.8,1.65,1.45][variant];
+   const offsetX=[-.12,.13,-.18,.08][variant],offsetY=[.12,-.16,.08,-.1][variant];
+   const px=center.x+(maxX-minX)*offsetX,py=center.y+(maxY-minY)*offsetY;
+   const base=world(px,py,height+rise*.5);
+   const wallColor=facadeTone.withAlpha(1);
+   add({position:base,box:{dimensions:new Cesium.Cartesian3(width,depth,rise),material:wallColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#77756e')}});
+   const roof=world(px,py,height+rise+.08);
+   add({position:roof,box:{dimensions:new Cesium.Cartesian3(width+.18,depth+.18,.16),material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#44494b')}});
+   const window=world(px,py-depth*.505,height+rise*.53);
+   add({position:window,box:{dimensions:new Cesium.Cartesian3(.72,.055,.92),material:Cesium.Color.fromCssColorString('#536f7a').withAlpha(.94),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d3d0c6')}});
+  }
+ }
  // Panele fotowoltaiczne tylko wtedy, gdy instalacja jest oznaczona w danych OSM.
  const solarTag=String(tags['generator:source']||tags['roof:solar']||tags.solar_panel||'').toLowerCase();
  if(lod===0&&!pitchedRoof&&!domedRoof&&['solar','yes','photovoltaic','pv'].includes(solarTag)){
