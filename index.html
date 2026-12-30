@@ -1916,6 +1916,7 @@ async function loadGugikBuildingGeometry(){
     if(buildingAdded)buildings++;
     if(faces>=60000)break;
    }
+   reportGugikProgress({processedFiles:fi+1,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings,skippedXML:skipped,limitReached:faces>=60000});
    if(faces>=60000)break;
    await new Promise(resolve=>setTimeout(resolve,0));
   }
@@ -1941,7 +1942,7 @@ async function loadGugikBuildingGeometry(){
   updateBuildingSectorVisibility(true);
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
   status.textContent='GUGiK '+modelLevel+' załadowany: '+buildings+' budynków / '+faces+' powierzchni. Pliki XML pominięte: '+skipped+'; poza Namysłowem: '+outside+'; nieudane triangulacje: '+badRings+'.';
-  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,fileSamples,xmlSamples,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,crs:[...encounteredCRS],progress:window.NAMYSLOW_GUGIK_DIAGNOSTICS?.progress||{},finishedAt:new Date().toISOString()};
+  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,fileSamples,xmlSamples,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,crs:[...encounteredCRS],limitReached:faces>=60000,progress:window.NAMYSLOW_GUGIK_DIAGNOSTICS?.progress||{},finishedAt:new Date().toISOString()};
   toast('Załadowano modele budynków GUGiK');
  }catch(e){
   console.error(e);
@@ -2067,6 +2068,8 @@ function showGugikDiagnostics(refreshOnly=false){
   ['Źródło archiwum',progress.source||'—'],
   ['Pobrano / odczytano ZIP',progress.downloadedBytes!=null?(progress.downloadedBytes/1048576).toFixed(1)+' MB / '+(progress.totalBytes?((progress.totalBytes/1048576).toFixed(1)+' MB'):'rozmiar nieznany'):'—'],
   ['Pliki zakończone / wszystkie',progress.processedFiles!=null?(progress.processedFiles+' / '+(progress.files||'?')):'—'],
+  ['Pominięte pliki XML',data.skippedXML??progress.skippedXML??'—'],
+  ['Limit 60 000 powierzchni',data.limitReached===true||progress.limitReached===true?'osiągnięty':'nieosiągnięty'],
   ['Aktualny plik CityGML',progress.currentFile||'—'],
   ['Budynki przeanalizowane',progress.processedBuildings??'—'],
   ['Poligony przeanalizowane',progress.processedPolygons??'—'],
