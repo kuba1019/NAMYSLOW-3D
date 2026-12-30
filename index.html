@@ -1408,6 +1408,17 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     if(historicFacade){
      const surround=world(x,y+ny*sign*.085,z+.025);
      add({position:surround,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth+.22,.035,glassHeight+.2),material:Cesium.Color.fromCssColorString('#c8bba5'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#81715f')}});
+     // Ościeża z oddzielnych ciosów kamiennych, zamiast jednolitej gładkiej ramy.
+     const jambCount=Math.max(2,Math.min(5,Math.ceil((glassHeight+.2)/.48)));
+     const jambSegment=(glassHeight+.2)/jambCount;
+     for(const side of [-1,1]){
+      for(let stoneIndex=0;stoneIndex<jambCount;stoneIndex++){
+       const lateral=side*(glassWidth*.5+.115);
+       const stoneZ=z-(glassHeight+.2)*.5+jambSegment*(stoneIndex+.5);
+       const jamb=world(x+dx/len*lateral,y+dy/len*lateral+ny*sign*.12,stoneZ);
+       add({position:jamb,orientation:q,box:{dimensions:new Cesium.Cartesian3(.14,.17,jambSegment-.025),material:Cesium.Color.fromCssColorString(stoneIndex%2?'#c2b49d':'#d0c3ad'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#8d7e68')}});
+      }
+     }
      // Kamienny parapet i nadproże wystają poza płaszczyznę opaski okiennej.
      const sillPos=world(x,y+ny*sign*.145,z-glassHeight*.5-.105);
      add({position:sillPos,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth+.38,.24,.14),material:Cesium.Color.fromCssColorString('#b9ad99')}});
