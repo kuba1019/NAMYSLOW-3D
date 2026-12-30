@@ -508,6 +508,7 @@ function scheduleNearbyOSMTiles(now=performance.now()){
 async function pumpOSMTileQueue(){
  if(osmTileWorkerBusy)return;
  osmTileWorkerBusy=true;
+ let activeTileKey=null;
  try{
   while(osmTileQueue.length){
    osmTileQueue.sort((a,b)=>{
@@ -520,7 +521,7 @@ async function pumpOSMTileQueue(){
     osmTileQueue.shift();osmTilePending.delete(stale.key);
    }
    if(!osmTileQueue.length)break;
-   const tile=osmTileQueue.shift(),key=tile.key;
+   const tile=osmTileQueue.shift(),key=tile.key;activeTileKey=key;
    if(osmTileLoaded.has(key)){osmTilePending.delete(key);continue;}
    const size=OSM_STREAM_TILE_SIZE,x0=tile.tx*size,y0=tile.ty*size,corners=[localToGeo(x0,y0),localToGeo(x0+size,y0+size)];
    const south=Math.min(corners[0].lat,corners[1].lat),north=Math.max(corners[0].lat,corners[1].lat),west=Math.min(corners[0].lon,corners[1].lon),east=Math.max(corners[0].lon,corners[1].lon);
@@ -624,13 +625,16 @@ async function pumpOSMTileQueue(){
    await addTileChunks(tileTrees.slice(0,100),tree=>addTree(tree.point,tree.tags,tileBatch));
    await addTileChunks(tileCrossings.slice(0,80),point=>addCrossing(point,driveRoads,tileBatch));
    await addTileChunks(tileStreetObjects.slice(0,100),item=>addStreetObject(item.point,item.type,tileBatch,driveRoads));
-   updateBuildingSectorVisibility(true);osmStreamTileEntityRecords.set(key,{x:(tile.tx+.5)*size,y:(tile.ty+.5)*size,entities:tileBatch,visible:true});osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);
+   updateBuildingSectorVisibility(true);osmStreamTileEntityRecords.set(key,{x:(tile.tx+.5)*size,y:(tile.ty+.5)*size,entities:tileBatch,visible:true});osmTileLoaded.add(key);osmTilePending.delete(key);osmTileRetryAfter.delete(key);activeTileKey=null;
    status.textContent='Doczytano otoczenie • '+addedRoads+' dróg • '+addedBuildings+' budynków • kafel '+key;viewer.scene.requestRender();
    // Jeden kafel na cykl: przeglądarka odzyskuje czas na render i obsługę sterowania.
    if(osmTileQueue.length)setTimeout(()=>pumpOSMTileQueue(),45);
    break;
   }
- }catch(error){console.error('OSM streaming error',error);}finally{osmTileWorkerBusy=false;}
+ }catch(error){
+  console.error('OSM streaming error',error);
+  if(activeTileKey){osmTilePending.delete(activeTileKey);osmTileRetryAfter.set(activeTileKey,performance.now()+15000);status.textContent='Błąd kafelka '+activeTileKey+' — ponowię pobieranie.';}
+ }finally{osmTileWorkerBusy=false;if(osmTileQueue.length)setTimeout(()=>pumpOSMTileQueue(),80);}
 }
 
 function constrainCarToRoad(){
