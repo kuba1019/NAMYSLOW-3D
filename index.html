@@ -247,8 +247,9 @@ async function loadOSM(){
    if(cached){
     result={elements:cached.elements};
     tileResults[tileIndex]=cached.elements||[];
-    // Odświeżaj zapis w tle, nie blokując wejścia do miasta.
-    refreshOSMCacheTile(cacheKey,q);
+    // Świeże kafle wykorzystuj bez dodatkowego ruchu sieciowego.
+    // Odświeżaj dopiero po 7 dniach; maksymalny wiek cache pozostaje 30 dni.
+    if(!cached.savedAt||Date.now()-cached.savedAt>7*24*60*60*1000)refreshOSMCacheTile(cacheKey,q);
    }else{
     const sharedPack=await getSharedPack();
     const sharedElements=sharedPack&&sharedPack.tiles&&sharedPack.tiles[box];
