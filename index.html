@@ -1737,6 +1737,29 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    }
    const fascia=world(mx+nx*sign*.68,my+ny*sign*.68,2.29);
    add({position:fascia,orientation:q,box:{dimensions:new Cesium.Cartesian3(canopyWidth,.055,.12),material:Cesium.Color.fromCssColorString('#e2d9c8')}});
+   // Dwie niezależne witryny po bokach wejścia: szkło, podziały, cokół
+   // ochronny i płytkie półki ekspozycyjne. Tylko bliski LOD i szerokie lokale.
+   if(lod===0&&len>7.5){
+    const displayWidth=Math.min(2.35,Math.max(1.35,(len-2.8)*.36));
+    const displayOffset=doorWidth*.5+displayWidth*.5+.2;
+    if(displayOffset+displayWidth*.5<len*.47){
+     for(const side of [-1,1]){
+      const along=displayOffset*side,px=mx+dx/len*along,py=my+dy/len*along;
+      const pane=world(px+nx*sign*.19,py+ny*sign*.19,1.28);
+      add({position:pane,orientation:q,box:{dimensions:new Cesium.Cartesian3(displayWidth,.045,1.28),material:Cesium.Color.fromCssColorString('#71929a').withAlpha(.72),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d8d4c8')}});
+      const kick=world(px+nx*sign*.235,py+ny*sign*.235,.55);
+      add({position:kick,orientation:q,box:{dimensions:new Cesium.Cartesian3(displayWidth,.055,.22),material:Cesium.Color.fromCssColorString('#555b5a'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#c4b9a7')}});
+      const sill=world(px+nx*sign*.25,py+ny*sign*.25,.62);
+      add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(displayWidth+.12,.12,.09),material:Cesium.Color.fromCssColorString('#c6bba8')}});
+      for(const mullion of [-.32,.32]){
+       const bar=world(px+dx/len*(displayWidth*mullion)+nx*sign*.235,py+dy/len*(displayWidth*mullion)+ny*sign*.235,1.28);
+       add({position:bar,orientation:q,box:{dimensions:new Cesium.Cartesian3(.055,.055,1.25),material:Cesium.Color.fromCssColorString('#d1c8b7')}});
+      }
+      const shelf=world(px+nx*sign*.29,py+ny*sign*.29,.94);
+      add({position:shelf,orientation:q,box:{dimensions:new Cesium.Cartesian3(displayWidth*.82,.24,.055),material:Cesium.Color.fromCssColorString('#8b8170')}});
+     }
+    }
+   }
   }else if(type==='apartments'||type==='residential'||type==='house'||type==='detached'){
    const canopy=world(mx+nx*sign*.32,my+ny*sign*.32,2.22);
    add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.45,.78,.13),material:Cesium.Color.fromCssColorString('#6b6258')}});
