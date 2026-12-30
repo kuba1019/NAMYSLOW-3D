@@ -1602,6 +1602,16 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    }
    const hood=world(mx+nx*sign*.19,my+ny*sign*.19,2.39);
    add({position:hood,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.66,.32,.2),material:portalStone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#8b7b66')}});
+   // Łuk archiwolty nad wejściem, dopasowany do szerokości drzwi.
+   const archPositions=[],archRadius=(doorWidth+.28)*.5,archCenterZ=2.28,archFront=.235;
+   for(let segment=0;segment<=12;segment++){
+    const angle=Math.PI-(segment/12)*Math.PI;
+    const lateral=Math.cos(angle)*archRadius,vertical=Math.sin(angle)*.43;
+    archPositions.push(world(mx+dx/len*lateral+nx*sign*archFront,my+dy/len*lateral+ny*sign*archFront,archCenterZ+vertical));
+   }
+   add({polyline:{positions:archPositions,width:5,material:portalStone}});
+   const archKey=world(mx+nx*sign*(archFront+.025),my+ny*sign*(archFront+.025),archCenterZ+.43);
+   add({position:archKey,orientation:q,box:{dimensions:new Cesium.Cartesian3(.22,.2,.24),material:Cesium.Color.fromCssColorString('#d3c5ad'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#8b7b66')}});
    const threshold=world(mx+nx*sign*.42,my+ny*sign*.42,.12);
    add({position:threshold,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.34,.72,.2),material:Cesium.Color.fromCssColorString('#a69d8e')}});
   }
