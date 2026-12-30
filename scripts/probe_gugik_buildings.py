@@ -17,7 +17,7 @@ def get(params, timeout=150):
         raise RuntimeError("WFS HTTP "+str(error.code)+" for "+url+"\\n"+detail) from error
 def local(tag): return tag.rsplit("}",1)[-1].split(":")[-1].lower()
 def text_nums(s):
-    return [float(v) for v in re.split(r"[\\s,]+",s.strip()) if v]
+    return [float(v) for v in re.split(r"[\s,]+",s.strip()) if v]
 def rings_from_feature(feature):
     result=[]
     for node in feature.iter():
