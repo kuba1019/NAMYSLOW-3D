@@ -1684,8 +1684,10 @@ function buildingColor(t){
 function roofCap(h,height,t){
  const type=String(t.building||'').toLowerCase(),kind=String(t['egib:kind']||'').toLowerCase();
  const roofPalette={m:'#985b45',g:'#777a78',t:'#626e73',k:'#8b5545',z:'#777d73',b:'#596b73',h:'#986c4c',p:'#686d6e',s:'#747a79',i:'#8b6653'};
- const fallback=roofPalette[kind]||(/house|detached|terrace|church|residential|yes/.test(type)?'#a4523d':'#6f7478');
- let col;try{col=Cesium.Color.fromCssColorString(String(t['roof:colour']||fallback));}catch(e){}
+ const roofMaterial=String(t['roof:material']||t['roof:surface']||'').toLowerCase();
+ const materialFallback=roofMaterial.includes('slate')?'#555c64':roofMaterial.includes('metal')?'#69777b':roofMaterial.includes('concrete')?'#858783':roofMaterial.includes('thatch')?'#a18a55':roofMaterial.includes('clay')||roofMaterial.includes('tile')?'#874f3e':roofMaterial.includes('bitumen')||roofMaterial.includes('asphalt')||roofMaterial.includes('felt')?'#45494c':roofMaterial.includes('gravel')?'#aaa69b':roofMaterial.includes('green')||roofMaterial.includes('grass')?'#65775b':null;
+ const fallback=roofPalette[kind]||materialFallback||(/house|detached|terrace|church|residential|yes/.test(type)?'#a4523d':'#6f7478');
+ let col;try{col=Cesium.Color.fromCssColorString(String(t['roof:colour']||t['roof:colour:colour']||fallback));}catch(e){}
  return new Cesium.GeometryInstance({geometry:new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(h),height:height+.03,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}),attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(col||Cesium.Color.GRAY)}});
 }
 function roadWidth(t,tags={}){
