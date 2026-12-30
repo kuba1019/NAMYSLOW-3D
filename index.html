@@ -538,9 +538,9 @@ async function pumpOSMTileQueue(){
     const tags=el.tags||{};
     if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){
      const point=projectLocal(el.lat,el.lon);
-     if(tags.natural==='tree')tileTrees.push({point,tags});
-     else if(tags.highway==='crossing')tileCrossings.push(point);
-     else{const objectType=streetObjectType(tags);if(objectType)tileStreetObjects.push({point,type:objectType});}
+     if(tags.natural==='tree'){if(tileTrees.length<100)tileTrees.push({point,tags});}
+     else if(tags.highway==='crossing'){if(tileCrossings.length<80)tileCrossings.push(point);}
+     else{const objectType=streetObjectType(tags);if(objectType&&tileStreetObjects.length<100)tileStreetObjects.push({point,type:objectType});}
      continue;
     }
     if(!el.geometry||el.geometry.length<2)continue;
@@ -551,7 +551,7 @@ async function pumpOSMTileQueue(){
      if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(tags.natural==='tree_row'&&coords.length>1){
-     for(let j=1;j<coords.length;j++){const a=coords[j-1],b=coords[j],len=Math.hypot(b.x-a.x,b.y-a.y),count=Math.min(24,Math.floor(len/7));for(let k=0;k<=count;k++){const f=count?k/count:0;tileTrees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags});}}
+     for(let j=1;j<coords.length&&tileTrees.length<100;j++){const a=coords[j-1],b=coords[j],len=Math.hypot(b.x-a.x,b.y-a.y),count=Math.min(12,Math.floor(len/12));for(let k=0;k<=count&&tileTrees.length<100;k++){const f=count?k/count:0;tileTrees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags});}}
      continue;
     }
     if((tags.leisure||tags.landuse)&&coords.length>=3){if(tileGreenAreas.length<18)tileGreenAreas.push({coords,kind:tags.leisure||tags.landuse});continue;}
