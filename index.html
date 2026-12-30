@@ -1651,7 +1651,8 @@ async function loadGugikBuildingGeometry(){
   // jako strumień, bez tworzenia dodatkowej kopii całego archiwum w pamięci JS.
   try{if('caches' in window){archiveCache=await caches.open('namyslow-gugik-buildings-v1');file=await archiveCache.match(archiveUrl);}}catch(cacheError){console.warn('Lokalny cache GUGiK niedostępny:',cacheError);}
   if(file){status.textContent='Wczytywanie lokalnej kopii modeli GUGiK…';}
-  else{
+  const fromLocalCache=!!file;
+  if(!file){
    const timeout=AbortSignal.timeout(95000);
    file=await fetch(archiveUrl,{headers,signal:AbortSignal.any([timeout,gugikAbortController.signal])});
    if(file.ok&&archiveCache)cacheCandidate=file.clone();
@@ -1684,7 +1685,23 @@ async function loadGugikBuildingGeometry(){
   if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
   // Zapisuj tylko zweryfikowany ZIP; nie utrwalaj przypadkowej strony błędu HTTP.
   if(cacheCandidate){cacheWrite=archiveCache.put(archiveUrl,cacheCandidate).catch(cacheError=>console.warn('Nie udało się zapisać lokalnego archiwum GUGiK:',cacheError));}
-  const zip=await JSZip.loadAsync(buffer);
+  let zip;
+  try{zip=await JSZip.loadAsync(buffer);}
+  catch(zipError){
+   if(!fromLocalCache||!archiveCache)throw zipError;
+   // Uszkodzona lub niepełna kopia lokalna nie może blokować wszystkich kolejnych wejść.
+   console.warn('Lokalne archiwum GUGiK jest nieczytelne; pobieram świeżą kopię.',zipError);
+   await archiveCache.delete(archiveUrl);
+   status.textContent='Odświeżanie uszkodzonej kopii GUGiK z serwera…';
+   const retry=await fetch(archiveUrl,{headers,signal:AbortSignal.any([AbortSignal.timeout(95000),gugikAbortController.signal])});
+   if(!retry.ok)throw new Error('Ponowne pobranie GUGiK: HTTP '+retry.status);
+   const retryClone=retry.clone();
+   const retryBuffer=await retry.arrayBuffer();
+   const retryBytes=new Uint8Array(retryBuffer);
+   if(retryBytes.length<1000||retryBytes[0]!==0x50||retryBytes[1]!==0x4b)throw new Error('Ponownie pobrana paczka GUGiK nie jest poprawnym ZIP.');
+   zip=await JSZip.loadAsync(retryBytes);
+   cacheWrite=archiveCache.put(archiveUrl,retryClone).catch(cacheError=>console.warn('Nie udało się odświeżyć cache GUGiK:',cacheError));
+  }
   buffer=null;
   await cacheWrite;
   const files=Object.values(zip.files).filter(f=>!f.dir&&/\.(gml|xml)$/i.test(f.name));
