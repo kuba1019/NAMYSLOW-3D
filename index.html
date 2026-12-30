@@ -1803,7 +1803,8 @@ async function loadGugikBuildingGeometry(){
      const inherited=(node,names)=>{for(let el=node;el&&el!==doc;el=el.parentElement){for(const name of names){const value=el.getAttribute&&el.getAttribute(name);if(value)return value;}}return '';};
      const dimAttr=inherited(coordNode,['srsDimension','dimension']);
      const srs=inherited(coordNode,['srsName'])||'EPSG:2180';
-     let dim=Math.max(2,Math.min(3,parseInt(dimAttr,10)||detectedDim||0));
+     const declaredDim=parseInt(dimAttr,10)||detectedDim||0;
+     let dim=(declaredDim===2||declaredDim===3)?declaredDim:0;
      if(pos&&pos.getAttribute('count')){const count=Number(pos.getAttribute('count'));if(Number.isInteger(count)&&count>=3&&raw.length%count===0){const inferred=raw.length/count;if(inferred===2||inferred===3)dim=inferred;}}
      if(!pos&&posNodes.length){const count=posNodes[0].textContent.trim().split(/\s+/).length;if(count>=2&&count<=3)dim=count;}
      // GML posList często nie ma srsDimension ani count. Nie zakładaj wtedy 3D:
