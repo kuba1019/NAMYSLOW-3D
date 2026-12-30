@@ -1292,6 +1292,31 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      }
     }
    }
+   // Kamienny cokół parteru z podziałem na większe płyty i wysuniętą listwą kapinosową.
+   if(len>=5){
+    const plinthHeight=.62,plinthZ=.34,plinthColor=Cesium.Color.fromCssColorString('#b9ad99');
+    const plinthCount=Math.max(2,Math.min(10,Math.floor(len/2.1)));
+    const plinthSegment=len/plinthCount;
+    for(let blockIndex=0;blockIndex<plinthCount;blockIndex++){
+     const along=(blockIndex+.5)*plinthSegment;
+     const block=world(a.x+dx/len*along+nx*sign*.13,a.y+dy/len*along+ny*sign*.13,plinthZ);
+     add({position:block,orientation:q,box:{dimensions:new Cesium.Cartesian3(plinthSegment-.035,.2,plinthHeight),material:plinthColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#8d806d')}});
+    }
+    const drip=world(mx+nx*sign*.19,my+ny*sign*.19,plinthZ+plinthHeight*.5);
+    add({position:drip,orientation:q,box:{dimensions:new Cesium.Cartesian3(len,.3,.075),material:Cesium.Color.fromCssColorString('#d0c3ad')}});
+   }
+   // Rury spustowe przy zakończeniach elewacji – z obejmami mocującymi.
+   if(height>=5&&len>=7){
+    for(const u of [.035,.965]){
+     const px=a.x+dx*u+nx*sign*.17,py=a.y+dy*u+ny*sign*.17;
+     const pipe=world(px,py,height*.5);
+     add({position:pipe,cylinder:{length:Math.max(2,height-.25),topRadius:.045,bottomRadius:.055,material:Cesium.Color.fromCssColorString('#696b68')}});
+     for(const zBand of [.8,height*.48,height-.45]){
+      const clamp=world(px+nx*sign*.035,py+ny*sign*.035,zBand);
+      add({position:clamp,orientation:q,box:{dimensions:new Cesium.Cartesian3(.16,.12,.055),material:Cesium.Color.fromCssColorString('#77766f')}});
+     }
+    }
+   }
   }
   // Zróżnicowane zwieńczenia kamienic: gzyms nie jest jedną płaską listwą.
   // Wariant pozostaje stały dla budynku, a detale są ograniczone do najbliższego LOD.
