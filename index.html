@@ -517,7 +517,10 @@ async function loadOfficialCadastralBuildings(){
    const center=ring.reduce((sum,p)=>({x:sum.x+p.x/ring.length,y:sum.y+p.y/ring.length}),{x:0,y:0});
    const rawFloors=parseInt(feature.properties&&feature.properties.kondygnacje_nadziemne,10);
    const floors=Number.isFinite(rawFloors)&&rawFloors>0?Math.min(30,rawFloors):2;
-   const tags={...findBuildingTags(center.x,center.y),building:'yes','building:levels':String(floors)};
+   const matchedTags=findBuildingTags(center.x,center.y);
+   // Preserve the real OSM building category (apartments, house, industrial, etc.).
+   // Overwriting it with generic "yes" erased facade and roof styling for cadastral footprints.
+   const tags={...matchedTags,building:matchedTags.building||'yes','building:levels':String(floors)};
    const height=buildingWallHeight(tags);
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    if(!sectors.has(sectorKey))sectors.set(sectorKey,[]);
