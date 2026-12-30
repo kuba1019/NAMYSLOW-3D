@@ -986,6 +986,30 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     addRoofFace([world(a.x,a.y,roofZ),world(b.x,b.y,roofZ),rb,ra]);
    }
   }
+  // Zamknięcie ścian szczytowych: bez tych trójkątów dach dwuspadowy
+  // może wyglądać jak pusta skorupa oglądana od strony krótszej elewacji.
+  if(['gabled','half-hipped','saltbox'].includes(roofShape)&&amax-amin>2){
+   const crossSectionAt=a=>{
+    const values=[];
+    for(let k=0;k<coords.length;k++){
+     const p=coords[k],q=coords[(k+1)%coords.length];
+     const ap=p.x*ux+p.y*uy,aq=q.x*ux+q.y*uy;
+     if((ap<=a&&aq>a)||(aq<=a&&ap>a)){
+      const t=(a-ap)/(aq-ap);
+      values.push(p.x*vx+p.y*vy+((q.x*vx+q.y*vy)-(p.x*vx+p.y*vy))*t);
+     }
+    }
+    values.sort((x,y)=>x-y);
+    return values;
+   };
+   for(const endA of [amin,amax]){
+    const section=crossSectionAt(endA);
+    if(section.length>=2){
+     const low=section[0],high=section[section.length-1],ridge=point(endA,cm,roofZ+ridgeHeight);
+     addRoofFace([point(endA,low,roofZ),point(endA,high,roofZ),ridge]);
+    }
+   }
+  }
   // Obróbka okapu i rynny przy najbliższych budynkach. Prowadzona po
   // rzeczywistym obrysie dachu, bez prostokątnego obrysu zastępczego.
   if(lod===0&&coords.length>=4&&coords.length<=12&&height>=3.2){
