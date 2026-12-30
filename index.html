@@ -1753,7 +1753,7 @@ function landmarkCone(id,origin,east,north,up,bottom,top,height,color,heading=0)
  const pos=landmarkPos(origin,east,north,up+height/2);
  return landmarkEntity(id,{position:pos,orientation:Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0)),cylinder:{length:height,bottomRadius:bottom,topRadius:top,material:Cesium.Color.fromCssColorString(color),outline:true,outlineColor:Cesium.Color.fromCssColorString('#49382e')}});
 }
-function makeLandmark(type,lon,lat){
+function makeLandmark(type,lon,lat,persist=true){
  const id='lm-'+Date.now()+'-'+Math.floor(Math.random()*1e6),origin=Cesium.Cartesian3.fromDegrees(lon,lat,0);
  const b=(...a)=>landmarkBox(id,origin,...a),c=(...a)=>landmarkCone(id,origin,...a);
  if(type==='ratusz'){
@@ -1769,7 +1769,7 @@ function makeLandmark(type,lon,lat){
  }else{
   c(0,0,0,4.2,3.2,.7,'#a99d8b');c(0,0,.7,3.3,2.8,1.2,'#d5c2a0');c(0,0,1.9,2.3,2.1,.12,'#5794a8');c(0,0,2, .28,.18,3.5,'#8e806b');
  }
- const saved={id,type,lon,lat};let list=[];try{list=JSON.parse(localStorage.getItem('namyslow-landmarks-v1')||'[]')}catch(_){}list.push(saved);try{localStorage.setItem('namyslow-landmarks-v1',JSON.stringify(list))}catch(_){}
+ if(persist){const saved={id,type,lon,lat};let list=[];try{list=JSON.parse(localStorage.getItem('namyslow-landmarks-v1')||'[]')}catch(_){}list.push(saved);try{localStorage.setItem('namyslow-landmarks-v1',JSON.stringify(list))}catch(_){}}
  toast('Dodano model 3D: '+$('landmarkType').selectedOptions[0].textContent);
 }
 function restoreLandmarks(){let list=[];try{list=JSON.parse(localStorage.getItem('namyslow-landmarks-v1')||'[]')}catch(_){}for(const p of list){if(p&&Number.isFinite(p.lon)&&Number.isFinite(p.lat))makeLandmark(p.type,p.lon,p.lat,false);}}
