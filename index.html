@@ -2903,6 +2903,9 @@ function updateBuildingSectorVisibility(force=false){
   if(force||sector.primitive.show!==visible)sector.primitive.show=visible;
  }
 }
+// Większy budżet pozwala odczytać więcej pełnych powierzchni CityGML.
+// Na telefonach nadal obowiązuje niższy próg, aby ograniczyć szczytowe zużycie pamięci.
+const GUGIK_SURFACE_LIMIT=LOW_POWER_DEVICE?80000:120000;
 async function loadGugikBuildingGeometry(){
  if(gugikLoading){if(gugikAbortController)gugikAbortController.abort();return;}
  if(gugikBuildingPrimitive){
@@ -3175,7 +3178,7 @@ async function loadGugikBuildingGeometry(){
      const bucket=getMeshBucket(isRoof?'roof':isWall?'wall':'other',isRoof?roofSlot:isWall?wallSlot:0);
      for(let ti=0;ti+2<indices.length;ti+=3)buildingTriangles.push({bucket,points:[lls[indices[ti]],lls[indices[ti+1]],lls[indices[ti+2]]]});
      faces++;buildingAdded=true;
-     if(faces>=60000)break;
+     if(faces>=GUGIK_SURFACE_LIMIT)break;
     }
     if(buildingAdded){
      const centerLon=buildingPointCount?buildingLonSum/buildingPointCount:NaN,centerLat=buildingPointCount?buildingLatSum/buildingPointCount:NaN;
@@ -3210,10 +3213,10 @@ async function loadGugikBuildingGeometry(){
      if(buildingHadSlope)nmtBuildingsWithSlope++;
      buildings++;
     }
-    if(faces>=60000)break;
+    if(faces>=GUGIK_SURFACE_LIMIT)break;
    }
-   reportGugikProgress({processedFiles:fi+1,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings,skippedXML:skipped,nmtMatchedBuildings,nmtFallbackBuildings,nmtBaseVertexSamples,nmtBaseVertexMisses,nmtBuildingsWithSlope,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,limitReached:faces>=60000});
-   if(faces>=60000)break;
+   reportGugikProgress({processedFiles:fi+1,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings,skippedXML:skipped,nmtMatchedBuildings,nmtFallbackBuildings,nmtBaseVertexSamples,nmtBaseVertexMisses,nmtBuildingsWithSlope,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,limitReached:faces>=GUGIK_SURFACE_LIMIT,surfaceLimit:GUGIK_SURFACE_LIMIT});
+   if(faces>=GUGIK_SURFACE_LIMIT)break;
    await new Promise(resolve=>setTimeout(resolve,0));
   }
   const instances=[];
@@ -3237,7 +3240,7 @@ async function loadGugikBuildingGeometry(){
   updateBuildingSectorVisibility(true);
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
   status.textContent='GUGiK '+modelLevel+' załadowany: '+buildings+' budynków / '+faces+' powierzchni. Pliki XML pominięte: '+skipped+'; poza Namysłowem: '+outside+'; nieudane triangulacje: '+badRings+'.';
-  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,fileSamples,xmlSamples,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,nmtMatchedBuildings,nmtFallbackBuildings,nmtBaseVertexSamples,nmtBaseVertexMisses,nmtBuildingsWithSlope,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,nmtAlignmentRate:buildings?Math.round(nmtMatchedBuildings/buildings*1000)/10:0,crs:[...encounteredCRS],limitReached:faces>=60000,progress:window.NAMYSLOW_GUGIK_DIAGNOSTICS?.progress||{},finishedAt:new Date().toISOString()};
+  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,fileSamples,xmlSamples,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,nmtMatchedBuildings,nmtFallbackBuildings,nmtBaseVertexSamples,nmtBaseVertexMisses,nmtBuildingsWithSlope,nmtTileCount:Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length,nmtAlignmentRate:buildings?Math.round(nmtMatchedBuildings/buildings*1000)/10:0,crs:[...encounteredCRS],limitReached:faces>=GUGIK_SURFACE_LIMIT,surfaceLimit:GUGIK_SURFACE_LIMIT,progress:window.NAMYSLOW_GUGIK_DIAGNOSTICS?.progress||{},finishedAt:new Date().toISOString()};
   toast('Załadowano modele budynków GUGiK');
  }catch(e){
   console.error(e);
@@ -3364,7 +3367,7 @@ function showGugikDiagnostics(refreshOnly=false){
   ['Pobrano / odczytano ZIP',progress.downloadedBytes!=null?(progress.downloadedBytes/1048576).toFixed(1)+' MB / '+(progress.totalBytes?((progress.totalBytes/1048576).toFixed(1)+' MB'):'rozmiar nieznany'):'—'],
   ['Pliki zakończone / wszystkie',progress.processedFiles!=null?(progress.processedFiles+' / '+(progress.files||'?')):'—'],
   ['Pominięte pliki XML',data.skippedXML??progress.skippedXML??'—'],
-  ['Limit 60 000 powierzchni',data.limitReached===true||progress.limitReached===true?'osiągnięty':'nieosiągnięty'],
+  ['Limit powierzchni (adaptacyjny)',data.limitReached===true||progress.limitReached===true?'osiągnięty ('+(data.surfaceLimit||progress.surfaceLimit||'—')+')':'nieosiągnięty ('+(data.surfaceLimit||progress.surfaceLimit||'—')+')'],
   ['Aktualny plik CityGML',progress.currentFile||'—'],
   ['Budynki przeanalizowane',progress.processedBuildings??'—'],
   ['Poligony przeanalizowane',progress.processedPolygons??'—'],
