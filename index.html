@@ -900,16 +900,24 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    }
    // Balkony na wybranych kondygnacjach budynków mieszkalnych.
    if(lod===0&&hasBalconies&&f>0&&w%3===1){
+    const balconyMaterial=String(tags['balcony:material']||'').toLowerCase();
+    const balconyColor=cssColor(tags['balcony:colour'],balconyMaterial.includes('wood')?'#8a765e':balconyMaterial.includes('concrete')?'#aaa69d':'#aaa69d');
     const balcony=world(x,y+ny*sign*.42,z-.36);
-    add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.25,.62,.13),material:Cesium.Color.fromCssColorString('#aaa69d')}});
-    // Balustrada balkonu: osobna poręcz i pionowe słupki bez ukośnych połączeń.
-    const railY=y+ny*sign*.69,railColor=Cesium.Color.fromCssColorString('#555e62');
+    add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.25,.62,.13),material:balconyColor}});
+    // Balustrada reaguje na opis materiału i rodzaju wypełnienia w OSM.
+    const railingType=String(tags['balcony:railing']||tags['balcony:railing:material']||'').toLowerCase();
+    const railY=y+ny*sign*.69,railColor=cssColor(tags['balcony:railing:colour'],railingType.includes('wood')?'#72583f':'#555e62');
     const rail=world(x,railY,z+.29);
     add({position:rail,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.24,.075,.075),material:railColor}});
-    for(let post=0;post<5;post++){
-     const offset=(post-2)*.25,px=x+dx/len*offset,py=y+dy/len*offset+ny*sign*.69;
-     const postCenter=world(px,py,z-.02);
-     add({position:postCenter,orientation:q,box:{dimensions:new Cesium.Cartesian3(.045,.065,.62),material:railColor}});
+    if(railingType.includes('glass')){
+     const glassPanel=world(x,railY,z+.12);
+     add({position:glassPanel,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.17,.045,.36),material:Cesium.Color.fromCssColorString('#8baeb7').withAlpha(.62),outline:true,outlineColor:Cesium.Color.fromCssColorString('#b9c9c8')}});
+    }else{
+     for(let post=0;post<5;post++){
+      const offset=(post-2)*.25,px=x+dx/len*offset,py=y+dy/len*offset+ny*sign*.69;
+      const postCenter=world(px,py,z-.02);
+      add({position:postCenter,orientation:q,box:{dimensions:new Cesium.Cartesian3(.045,.065,.62),material:railColor}});
+     }
     }
    }
   }
