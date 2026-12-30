@@ -144,8 +144,10 @@ function init(){
  viewer.imageryLayers.removeAll();streetLayer=viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({url:'https://tile.openstreetmap.org/'}));
  // Start with real aerial imagery instead of a flat street-map texture.
  satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));
- satelliteOn=true;satelliteLayer.show=true;streetLayer.show=false;
- $('satellite').textContent='MAPA OSM';
+ // Startuj na czytelnej mapie ulic. Zdjęcia satelitarne pozostają dostępne
+ // przełącznikiem, ale nie powinny maskować geometrii budynków podczas pierwszego uruchomienia.
+ satelliteOn=false;satelliteLayer.show=false;streetLayer.show=true;
+ $('satellite').textContent='SATELITA';
  satelliteLayer.imageryProvider.errorEvent.addEventListener(()=>{if(satelliteOn){satelliteOn=false;satelliteLayer.show=false;streetLayer.show=true;$('satellite').textContent='SATELITA';status.textContent='Zdjęcia lotnicze chwilowo niedostępne — przywrócono mapę ulic.';}});
  viewer.scene.mode=Cesium.SceneMode.SCENE3D;viewer.clock.currentTime=Cesium.JulianDate.fromIso8601('2026-06-21T10:00:00Z');
  createCar();
@@ -445,7 +447,7 @@ async function loadOSM(){
   if(!instances.length)continue;
   const primitive=viewer.scene.primitives.add(new Cesium.Primitive({
    geometryInstances:instances,
-   appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),
+   appearance:new Cesium.PerInstanceColorAppearance({flat:false,translucent:false,closed:false,faceForward:true}),
    asynchronous:true,releaseGeometryInstances:true
   }));
   osmBuildingPrimitives.push(primitive);
