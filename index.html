@@ -1412,6 +1412,20 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const transom=world(x,y+ny*sign*.12,z+.025);
     add({position:transom,orientation:q,box:{dimensions:new Cesium.Cartesian3(glassWidth,.065,.045),material:frameColor}});
    }
+   // Wybrane okna kamienic dostają skromne trójkątne naczółki.
+   // Wzór zależy od budynku i pozycji okna, aby nie powielać identycznej dekoracji wszędzie.
+   if(lod===0&&historicFacade&&floors>=2&&((w+(facadeHash>>>5))%3!==1)){
+    const pedimentWidth=glassWidth+.42,front=sign*.205;
+    const leftX=x-dx/len*pedimentWidth*.5,rightX=x+dx/len*pedimentWidth*.5;
+    const leftY=y-dy/len*pedimentWidth*.5+ny*front,rightY=y+dy/len*pedimentWidth*.5+ny*front;
+    const baseZ=z+glassHeight*.5+.29,peakZ=baseZ+.34;
+    const left=world(leftX,leftY,baseZ),right=world(rightX,rightY,baseZ);
+    const peak=world(x,y+ny*front,peakZ);
+    const pedimentColor=Cesium.Color.fromCssColorString('#c7b89f');
+    add({polyline:{positions:[left,peak,right,left],width:2.1,material:pedimentColor}});
+    const cap=world(x,y+ny*(front+.025),peakZ-.025);
+    add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(.14,.12,.12),material:Cesium.Color.fromCssColorString('#a99a82')}});
+   }
    const barsTag=String(tags['window:bars']||'').toLowerCase();
    if(lod===0&&['yes','true','1','2','3','4'].includes(barsTag)){
     const barCount=Math.min(3,Math.max(1,parseInt(barsTag,10)||1));
