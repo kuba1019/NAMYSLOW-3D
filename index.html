@@ -374,7 +374,10 @@ async function loadOSM(){
     const curbMaterial=Cesium.Color.fromCssColorString('#d0c9b9').withAlpha(.95);
     for(const edge of [leftEdge,rightEdge])if(edge.length>1)batch.push(viewer.entities.add({polyline:{positions:edge,width:1.35,material:curbMaterial,clampToGround:false}}));
    }
-   if(walkway)batch.push(viewer.entities.add({polyline:{positions:roadPositions,width:2,material:Cesium.Color.fromCssColorString('#c7c1b4'),clampToGround:false}}));
+   if(walkway&&coords.length>1){
+    const pathTone=t.highway==='cycleway'?'#d6c6a0':t.highway==='steps'?'#a69e8f':'#d0cabc';
+    batch.push(viewer.entities.add({polyline:{positions:roadPositions,width:t.highway==='steps'?2.4:1.35,material:Cesium.Color.fromCssColorString(pathTone).withAlpha(.72),clampToGround:false}}));
+   }
    if(['motorway','trunk','primary','secondary','tertiary'].includes(t.highway)&&coords.length>1&&osmRoads<110)addLaneDashes(coords,batch,t,width);
    if(t.name)streetNames.push(t.name);osmRoads++;
   }
@@ -1391,12 +1394,14 @@ function roadWidth(t,tags={}){
  if(Number.isFinite(explicit)&&explicit>=1.2&&explicit<=35)return explicit;
  const forward=parseInt(tags['lanes:forward'],10)||0,backward=parseInt(tags['lanes:backward'],10)||0,total=parseInt(tags.lanes,10)||forward+backward;
  const lanes=Cesium.Math.clamp(total||0,0,8);
- const base=({motorway:9,trunk:8,primary:7,secondary:6,tertiary:5,residential:4.6,unclassified:4.2,living_street:4.2,service:2.8,track:2.6,footway:1.55,path:1.35,cycleway:1.8,pedestrian:3,steps:1.4})[t]||3;
+ const walkwayBase=({footway:2.05,path:1.8,cycleway:2.15,pedestrian:3.6,steps:1.65})[t];
+ const base=Number.isFinite(walkwayBase)?walkwayBase:(({motorway:9,trunk:8,primary:7,secondary:6,tertiary:5,residential:4.6,unclassified:4.2,living_street:4.2,service:2.8,track:2.6})[t]||3);
  return lanes>=2?Math.max(base,lanes*2.9):base;
 }
 function roadColor(t,tags={}){
  const surface=String(tags.surface||'').toLowerCase();
- const color=surface.includes('asphalt')||surface.includes('chipseal')?'#343b42':surface.includes('concrete')?'#777a78':surface.includes('paving_stones')||surface.includes('sett')?'#77736d':surface.includes('cobblestone')?'#68645e':surface.includes('gravel')||surface.includes('fine_gravel')?'#8b8170':surface.includes('dirt')||surface.includes('ground')?'#8a765c':surface.includes('grass')?'#657b55':['footway','path','pedestrian'].includes(t)?'#aaa69c':'#343b42';
+ const walkway=['footway','path','pedestrian','steps','cycleway'].includes(t);
+ const color=surface.includes('asphalt')||surface.includes('chipseal')?(walkway?'#777873':'#343b42'):surface.includes('concrete')?'#85847d':surface.includes('paving_stones')||surface.includes('sett')?'#918b80':surface.includes('cobblestone')?'#777168':surface.includes('gravel')||surface.includes('fine_gravel')?'#9a907d':surface.includes('dirt')||surface.includes('ground')?'#8a765c':surface.includes('grass')?'#657b55':walkway?'#b8b2a5':'#343b42';
  return Cesium.Color.fromCssColorString(color).withAlpha(.98);
 }
 function toggleOrtho(){
