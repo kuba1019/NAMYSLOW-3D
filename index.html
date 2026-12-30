@@ -933,7 +933,13 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  if(edge&&maxLen>5&&lod<2){
   const [a,b]=edge,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sign=((mx-center.x)*nx+(my-center.y)*ny)>=0?1:-1,heading=Math.atan2(dx,dy);
   const door=world(mx+nx*sign*.13,my+ny*sign*.13,1.05),q=Cesium.Transforms.headingPitchRollQuaternion(door,new Cesium.HeadingPitchRoll(heading,0,0));
-  add({position:door,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.5:.95,.12,2.05),material:Cesium.Color.fromCssColorString(type==='retail'?'#385b69':'#594638'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c5b2')}});
+  const doorMaterial=String(tags['door:material']||tags['entrance:material']||'').toLowerCase(),doorColor=tags['door:colour']||tags['entrance:colour']||(doorMaterial.includes('metal')?'#59666a':doorMaterial.includes('glass')?'#527986':doorMaterial.includes('wood')?'#76583f':type==='retail'?'#385b69':'#594638');
+  const doorGlass=doorMaterial.includes('glass')||String(tags['door:glass']||'').toLowerCase()==='yes';
+  add({position:door,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.5:.95,.12,2.05),material:Cesium.Color.fromCssColorString(doorColor),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d1c5b2')}});
+  if(doorGlass){
+   const glassDoor=world(mx+nx*sign*.205,my+ny*sign*.205,1.17);
+   add({position:glassDoor,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?1.18:.68,.035,1.48),material:Cesium.Color.fromCssColorString('#86aab5').withAlpha(.82),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d5ddd9')}});
+  }
   // Witryna usługowa: daszek i szyld nad wejściem, tylko w bliskim LOD.
   if(lod===0&&(type==='retail'||type==='commercial'||tags.shop)){
    const awning=world(mx+nx*sign*.48,my+ny*sign*.48,2.55);
