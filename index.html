@@ -1443,12 +1443,13 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    const stairwellCell=lod===0&&blockReference&&i===reymontaMainEdgeIndex&&w===(reymontaReference?count-1:Math.floor(count/2));
    const houseEntranceCell=lod===0&&f===0&&residentialHouse&&i===reymontaMainEdgeIndex&&w===Math.floor(count/2);
    const townhouseEntranceCell=lod===0&&f===0&&townhouseReference&&i===reymontaMainEdgeIndex&&w===Math.floor(count/2);
+   const blockEntranceCell=lod===0&&f===0&&blockReference&&i===reymontaMainEdgeIndex&&count>=3&&w===Math.max(0,Math.floor(count/2)-1);
    const groundShopfront=retail&&f===0&&(type==='retail'||type==='commercial'||!!tags.shop);
    const facadeWindowWidth=groundShopfront?Math.min(2.5,Math.max(1.7,windowWidth*1.65)):windowWidth;
    const facadeGlassWidth=groundShopfront?Math.min(2.28,Math.max(1.48,glassWidth*1.7)):glassWidth;
    const facadeWindowHeight=groundShopfront?Math.min(2.35,floorHeight*.78):windowHeight;
    const facadeGlassHeight=groundShopfront?Math.min(2.08,floorHeight*.68):glassHeight;
-   if(!stairwellCell&&!houseEntranceCell&&!townhouseEntranceCell){
+   if(!stairwellCell&&!houseEntranceCell&&!townhouseEntranceCell&&!blockEntranceCell){
     add({position:pos,orientation:q,box:{dimensions:new Cesium.Cartesian3(facadeWindowWidth,.13,facadeWindowHeight),material:facadeTone,outline:false}});
     const glassPos=world(x,y+ny*sign*.075,z+.025);
     add({position:glassPos,orientation:q,box:{dimensions:new Cesium.Cartesian3(facadeGlassWidth,.055,facadeGlassHeight),material:Cesium.Color.fromCssColorString(glass).withAlpha(.96),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
@@ -1501,6 +1502,37 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      const sill=world(x,y+ny*sign*.14,z-facadeGlassHeight*.5);
      add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(facadeGlassWidth+.18,.22,.13),material:Cesium.Color.fromCssColorString('#777a77')}});
     }
+   }
+   // Wejście do klatki schodowej bloku: przeszklone drzwi, boczne
+   // naświetla, zadaszenie, podest i panel domofonu na parterze.
+   if(blockEntranceCell){
+    const frame=Cesium.Color.fromCssColorString('#c8c7c0');
+    const door=Cesium.Color.fromCssColorString((facadeHash>>>11)%2?'#53666d':'#465b63');
+    const doorWidth=1.42,doorHeight=2.12,doorY=y+ny*sign*.14,doorZ=doorHeight*.5+.035;
+    const leaves=world(x,doorY,doorZ);
+    add({position:leaves,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth,.09,doorHeight),material:door,outline:true,outlineColor:Cesium.Color.fromCssColorString('#28383d')}});
+    const split=world(x,doorY+ny*sign*.055,doorZ);
+    add({position:split,orientation:q,box:{dimensions:new Cesium.Cartesian3(.045,.045,doorHeight*.88),material:frame}});
+    const glazing=world(x,doorY+ny*sign*.085,doorZ+.34);
+    add({position:glazing,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth*.78,.035,.78),material:Cesium.Color.fromCssColorString('#9bb1b5').withAlpha(.78),outline:true,outlineColor:frame}});
+    for(const side of [-1,1]){
+     const sidelight=world(x+dx/len*side*(doorWidth*.5+.19),doorY+ny*sign*.06,1.18);
+     add({position:sidelight,orientation:q,box:{dimensions:new Cesium.Cartesian3(.24,.055,1.72),material:Cesium.Color.fromCssColorString('#8da5aa').withAlpha(.78),outline:true,outlineColor:frame}});
+     const jamb=world(x+dx/len*side*(doorWidth*.5+.34),doorY+ny*sign*.025,doorZ);
+     add({position:jamb,orientation:q,box:{dimensions:new Cesium.Cartesian3(.12,.14,doorHeight+.12),material:frame}});
+    }
+    const header=world(x,doorY+ny*sign*.035,doorHeight+.13);
+    add({position:header,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.72,.16,.14),material:frame}});
+    const landing=world(x,y+ny*sign*.34,.13);
+    add({position:landing,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+1.02,.58,.26),material:Cesium.Color.fromCssColorString('#aaa9a2')}});
+    const canopy=world(x,y+ny*sign*.42,doorHeight+.43);
+    add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+1.02,.72,.15),material:Cesium.Color.fromCssColorString('#777f80'),outline:true,outlineColor:frame}});
+    const canopyEdge=world(x,y+ny*sign*.79,doorHeight+.39);
+    add({position:canopyEdge,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+1.04,.065,.09),material:Cesium.Color.fromCssColorString('#424e52')}});
+    const intercom=world(x+dx/len*.98,y+ny*sign*.22,1.48);
+    add({position:intercom,orientation:q,box:{dimensions:new Cesium.Cartesian3(.2,.07,.38),material:Cesium.Color.fromCssColorString('#39464a'),outline:true,outlineColor:frame}});
+    const lamp=world(x,y+ny*sign*.31,doorHeight+.28);
+    add({position:lamp,orientation:q,ellipsoid:{radii:new Cesium.Cartesian3(.09,.065,.055),material:Cesium.Color.fromCssColorString('#e5d6b3')}});
    }
    // Reprezentacyjne wejście kamienicy: portal, drzwi dwuskrzydłowe,
    // naświetle, stopień i niewielki gzyms nad wejściem.
