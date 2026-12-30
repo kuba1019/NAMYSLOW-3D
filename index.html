@@ -551,7 +551,12 @@ async function loadOfficialCadastralBuildings(){
    // Preserve the real OSM building category (apartments, house, industrial, etc.).
    // Overwriting it with generic "yes" erased facade and roof styling for cadastral footprints.
    const egibKind=String(feature.properties&&feature.properties.rodzaj||'').trim().toLowerCase();
-   const tags={...matchedTags,building:matchedTags.building||egibBuildingType(egibKind),'egib:kind':egibKind,'building:levels':String(floors)};
+   const footprintArea=Math.abs(area)*.5;
+   // Małe, niskie budynki mieszkalne bez dokładniejszego tagu OSM
+   // traktuj jako domy, aby dostały typowe dachy spadziste i detale domów.
+   // Większe rzuty lub obiekty wielokondygnacyjne pozostają zabudową mieszkaniową.
+   const inferredType=egibKind==='m'&&floors<=2&&footprintArea>24&&footprintArea<220?'house':egibBuildingType(egibKind);
+   const tags={...matchedTags,building:matchedTags.building||inferredType,'egib:kind':egibKind,'building:levels':String(floors)};
    const height=buildingWallHeight(tags);
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    if(!sectors.has(sectorKey))sectors.set(sectorKey,[]);
