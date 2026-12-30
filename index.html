@@ -674,9 +674,12 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const floorHeight=Cesium.Math.clamp(height/Math.max(1,floors),2.35,4.2);
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:facade:material']||tags['building:material']||tags['building:cladding']||'').toLowerCase();
+ const streetRef=String(tags['addr:street']||tags['addr:place']||tags['name']||'').toLowerCase();
+ const reymontaReference=/reymonta/.test(streetRef)&&['apartments','residential','yes','building'].includes(type);
+ const blockReference=['apartments','residential','dormitory'].includes(type)||Number.isFinite(taggedFloors)&&taggedFloors>=3;
  const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type));
- const rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1');
- const trim=material.includes('wood')?'#72583f':material.includes('metal')?'#626c70':type==='industrial'?'#777d7e':'#e0d7c7';
+ const rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(reymontaReference?'#c9c9c3':material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1');
+ const trim=material.includes('wood')?'#72583f':material.includes('metal')?'#626c70':reymontaReference?'#e1d9c9':type==='industrial'?'#777d7e':'#e0d7c7';
  const glass=tags['window:colour']||tags['window:colour:colour']||(type==='retail'?'#385b69':'#486b7a');
  const roofZ=height+.06,roof=coords.map(p=>world(p.x,p.y,roofZ));
  const cssColor=(value,fallback)=>{try{return value&&Cesium.Color.fromCssColorString(String(value))||Cesium.Color.fromCssColorString(fallback)}catch(_){return Cesium.Color.fromCssColorString(fallback)}};
