@@ -93,6 +93,12 @@ async function refreshOSMCacheTile(key,query){
 
 function toast(s){const e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 function projectLocal(lat,lon){const R=6378137;return {x:(lon-CENTER.lon)*Math.PI/180*R*Math.cos(CENTER.lat*Math.PI/180),y:(lat-CENTER.lat)*Math.PI/180*R}}
+function egibBuildingType(kind){
+ const code=String(kind||'').trim().toLowerCase();
+ // EGiB EGB_RodzajWgKST official categories. These are broad visual classes,
+ // not claims about the precise architectural use of an individual building.
+ return ({m:'residential',g:'commercial',t:'transportation',k:'civic',z:'hospital',b:'office',h:'retail',p:'industrial',s:'warehouse',i:'yes'})[code]||'yes';
+}
 function isReymontaBlock(tags){
  const type=String(tags.building||'').toLowerCase();
  const street=String(tags['addr:street']||tags['addr:place']||tags.name||tags.description||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
@@ -520,7 +526,8 @@ async function loadOfficialCadastralBuildings(){
    const matchedTags=findBuildingTags(center.x,center.y);
    // Preserve the real OSM building category (apartments, house, industrial, etc.).
    // Overwriting it with generic "yes" erased facade and roof styling for cadastral footprints.
-   const tags={...matchedTags,building:matchedTags.building||'yes','building:levels':String(floors)};
+   const egibKind=String(feature.properties&&feature.properties.rodzaj||'').trim().toLowerCase();
+   const tags={...matchedTags,building:matchedTags.building||egibBuildingType(egibKind),'egib:kind':egibKind,'building:levels':String(floors)};
    const height=buildingWallHeight(tags);
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    if(!sectors.has(sectorKey))sectors.set(sectorKey,[]);
