@@ -310,7 +310,7 @@ async function loadOSM(){
    if(elementIndex%64===0){status.textContent='Budowanie miasta: '+elementIndex+'/'+totalTileElements+' obiektów…';window.NAMYSLOW_LOAD_DIAGNOSTICS={state:'processing',stage:status.textContent,roads:osmRoads,buildings:osmBuildings,loadedTiles:finishedTiles,totalTiles:tiles.length,processed:elementIndex};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,8));}
    elementIndex++;
   const t=el.tags||{};
-  if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree')trees.push({point:p,tags:t});else if(t.highway==='crossing')crossings.push(p);else{const objectType=streetObjectType(t);if(objectType)streetObjects.push({point:p,type:objectType,tags:t});}continue}
+  if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon)){const p=projectLocal(el.lat,el.lon);if(t.natural==='tree'){if(trees.length<180)trees.push({point:p,tags:t});}else if(t.highway==='crossing'){if(crossings.length<70)crossings.push(p);}else{const objectType=streetObjectType(t);if(objectType&&streetObjects.length<90)streetObjects.push({point:p,type:objectType,tags:t});}continue}
   if(!el.geometry||el.geometry.length<2)continue;
   const coords=[];
   // Także początkowy import OSM przelicza długie ulice etapami.
@@ -321,11 +321,11 @@ async function loadOSM(){
   if(t.natural==='tree_row'&&coords.length>1){
    for(let j=1;j<coords.length;j++){
     const a=coords[j-1],b=coords[j],len=Math.hypot(b.x-a.x,b.y-a.y),count=Math.min(35,Math.floor(len/7));
-    for(let k=0;k<=count;k++){const f=count?k/count:0;trees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags:t});if(k>0&&k%100===0){viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}}
+    for(let k=0;k<=count&&trees.length<180;k++){const f=count?k/count:0;trees.push({point:{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f},tags:t});if(k>0&&k%100===0){viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}}
    }
    continue;
   }
-  if(t.leisure||t.landuse||t.amenity==='parking'){if(coords.length>=3&&greenAreas.length<90)greenAreas.push({coords,kind:t.amenity==='parking'?'parking':t.leisure||t.landuse});continue;}
+  if(t.leisure||t.landuse||t.amenity==='parking'){if(coords.length>=3&&greenAreas.length<24)greenAreas.push({coords,kind:t.amenity==='parking'?'parking':t.leisure||t.landuse});continue;}
   if(t.building){
    // Normalizacja pierścienia: usuń powtórzony punkt zamykający i kolejne niemal identyczne wierzchołki.
    const buildingCoords=[];
@@ -368,7 +368,7 @@ async function loadOSM(){
     const point=coords[pointIndex];roadPositions.push(world(point.x,point.y,.16));
     if(pointIndex>0&&pointIndex%250===0)await new Promise(resolve=>setTimeout(resolve,0));
    }
-   batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway,t),outline:true,outlineColor:Cesium.Color.fromCssColorString('#596168').withAlpha(.45),cornerType:Cesium.CornerType.MITERED},properties:{street:t.name||'',type:t.highway}}));
+   if(osmRoads<220&&['primary','secondary','tertiary','residential','unclassified','living_street'].includes(t.highway))batch.push(viewer.entities.add({corridor:{positions:roadPositions,width,height:.16,material:roadColor(t.highway,t),outline:false,cornerType:Cesium.CornerType.MITERED},properties:{street:t.name||'',type:t.highway}}));
    if(!walkway&&coords.length>1&&osmRoads<=90&&['primary','secondary','tertiary','residential'].includes(t.highway)){
     const sidewalkWidth=['primary','secondary','tertiary'].includes(t.highway)?1.9:(['service','track','living_street'].includes(t.highway)?1.25:1.65);
     const sidewalkTag=String(t.sidewalk||'').toLowerCase();
@@ -450,9 +450,9 @@ async function loadOSM(){
   }
  };
  await addInitialChunks(greenAreas,area=>addGreenArea(area,batch));
- await addInitialChunks(trees.slice(0,900),tree=>addTree(tree.point,tree.tags,batch));
- await addInitialChunks(crossings.slice(0,100),point=>addCrossing(point,roads,batch));
- await addInitialChunks(streetObjects.slice(0,180),item=>addStreetObject(item.point,item.type,batch,roads));
+ await addInitialChunks(trees.slice(0,180),tree=>addTree(tree.point,tree.tags,batch));
+ await addInitialChunks(crossings.slice(0,70),point=>addCrossing(point,roads,batch));
+ await addInitialChunks(streetObjects.slice(0,90),item=>addStreetObject(item.point,item.type,batch,roads));
  viewer.scene.requestRender();
  // Jeżeli modele GUGiK wczytały się wcześniej, nie pokazuj pod nimi uproszczonych brył OSM.
  if(gugikBuildingPrimitive&&gugikBuildingPrimitive.show)osmBuildingPrimitives.forEach(primitive=>{primitive.show=false;});
