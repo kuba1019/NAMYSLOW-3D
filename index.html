@@ -1345,6 +1345,25 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   }
   const lintel=world(mx+nx*sign*.15,my+ny*sign*.15,2.18);
   add({position:lintel,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.22,.2,.13),material:Cesium.Color.fromCssColorString('#d7cbb8')}});
+  // Portal wejściowy dla oznaczonych historycznych kamienic: kamienne opaski,
+  // pionowe pilastry i gzyms nad drzwiami, zamiast zwykłej płaskiej ramy.
+  if(lod===0&&historicFacade&&height>=5){
+   const portalStone=Cesium.Color.fromCssColorString('#c5b69d');
+   for(const side of [-1,1]){
+    const px=mx+nx*sign*.17+dx/len*side*(doorWidth/2+.19);
+    const py=my+ny*sign*.17+dy/len*side*(doorWidth/2+.19);
+    const pilaster=world(px,py,1.14);
+    add({position:pilaster,orientation:q,box:{dimensions:new Cesium.Cartesian3(.19,.24,2.28),material:portalStone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#8b7b66')}});
+    const base=world(px,py,.16);
+    add({position:base,orientation:q,box:{dimensions:new Cesium.Cartesian3(.34,.31,.22),material:portalStone}});
+    const capital=world(px,py,2.27);
+    add({position:capital,orientation:q,box:{dimensions:new Cesium.Cartesian3(.34,.29,.2),material:portalStone}});
+   }
+   const hood=world(mx+nx*sign*.19,my+ny*sign*.19,2.39);
+   add({position:hood,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.66,.32,.2),material:portalStone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#8b7b66')}});
+   const threshold=world(mx+nx*sign*.42,my+ny*sign*.42,.12);
+   add({position:threshold,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.34,.72,.2),material:Cesium.Color.fromCssColorString('#a69d8e')}});
+  }
   const handle=world(mx+nx*sign*.235+dx/len*(doorWidth*.32),my+ny*sign*.235+dy/len*(doorWidth*.32),1.02);
   add({position:handle,box:{dimensions:new Cesium.Cartesian3(.055,.055,.22),material:Cesium.Color.fromCssColorString('#c4a66a')}});
   if(type==='retail'){
