@@ -2625,7 +2625,7 @@ async function inspectNmtWcs(){
    report.textContent='Start żądania GetCoverage…';
    panel.appendChild(report);
    const controller=new AbortController();
-   const timeout=setTimeout(()=>controller.abort(),60000);
+   const timeout=setTimeout(()=>controller.abort(),nmtWideAreaMode?100000:60000);
    try{
     // Rozszerzony raster 1 km² wokół wcześniej sprawdzonego fragmentu; 1 m/piksel.
     const baseBbox=[409020,356332,411068,358380];
@@ -2719,6 +2719,7 @@ async function inspectNmtWcs(){
        const instance=new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString('#a6a18b'))}});
        const primitive=new Cesium.Primitive({geometryInstances:instance,appearance:new Cesium.PerInstanceColorAppearance({flat:false,translucent:false,closed:false,faceForward:true}),asynchronous:false});
        const tileKey=bbox.join(',');
+       if(nmtWideAreaMode){for(const [oldKey,oldPrimitive] of nmtTerrainPrimitives){if(oldKey!==tileKey){viewer.scene.primitives.remove(oldPrimitive);nmtTerrainPrimitives.delete(oldKey);delete window.NAMYSLOW_NMT_HEIGHT_TILES[oldKey];}}}
        window.NAMYSLOW_NMT_HEIGHT_TILES[tileKey]={bbox:bbox.slice(),width,height,raster,noData};
        const previous=nmtTerrainPrimitives.get(tileKey);
        const maxTiles=LOW_POWER_DEVICE?4:9;
