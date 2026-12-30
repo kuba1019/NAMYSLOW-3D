@@ -1133,6 +1133,16 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     for(const side of [-1,1]){
      add({position:point(alongPos+side*.49,acrossPos,slopeZ+.22),orientation:q,box:{dimensions:new Cesium.Cartesian3(.12,.72,.68),material:facadeTone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
     }
+    // Trójkątny szczyt lukarny wypełnia przestrzeń nad oknem,
+    // dzięki czemu lukarna ma czytelny front domu, a nie samą skrzynkę.
+    const gableY=acrossPos+.375;
+    const gableBaseL=point(alongPos-.49,gableY,slopeZ+.48);
+    const gableBaseR=point(alongPos+.49,gableY,slopeZ+.48);
+    const gableApex=point(alongPos,gableY,slopeZ+.86);
+    add({polygon:{hierarchy:new Cesium.PolygonHierarchy([gableBaseL,gableBaseR,gableApex]),perPositionHeight:true,material:facadeTone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
+    // Deska okapowa i widoczny pas podbitki pod krawędzią małego dachu.
+    const dormerEave=point(alongPos,acrossPos+.39,slopeZ+.49);
+    add({position:dormerEave,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.28,.88,.075),material:roofColor.darken(.18,new Cesium.Color()),outline:true,outlineColor:Cesium.Color.fromCssColorString('#45413d')}});
     const cap=point(alongPos,acrossPos,slopeZ+.57);
     add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.84,.12),material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#45413d')}});
     const dormerRidgeA=point(alongPos-.58,acrossPos,slopeZ+.66),dormerRidgeB=point(alongPos+.58,acrossPos,slopeZ+.66);
