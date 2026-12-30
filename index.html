@@ -1416,7 +1416,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    // Wspólny pion klatki schodowej na głównej elewacji każdego rozpoznanego bloku.
    // W Reymonta zachowujemy dotychczasowe położenie kolumny przy końcu elewacji.
    const stairwellCell=lod===0&&blockReference&&i===reymontaMainEdgeIndex&&w===(reymontaReference?count-1:Math.floor(count/2));
-   const houseEntranceCell=lod===0&&f===0&&residentialHouse&&w===Math.floor(count/2);
+   const houseEntranceCell=lod===0&&f===0&&residentialHouse&&i===reymontaMainEdgeIndex&&w===Math.floor(count/2);
    const groundShopfront=retail&&f===0&&(type==='retail'||type==='commercial'||!!tags.shop);
    const facadeWindowWidth=groundShopfront?Math.min(2.5,Math.max(1.7,windowWidth*1.65)):windowWidth;
    const facadeGlassWidth=groundShopfront?Math.min(2.28,Math.max(1.48,glassWidth*1.7)):glassWidth;
@@ -1458,6 +1458,19 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     add({position:handle,orientation:q,box:{dimensions:new Cesium.Cartesian3(.045,.045,.2),material:Cesium.Color.fromCssColorString('#c4a56b')}});
     const step=world(x,y+ny*sign*.34,.12);
     add({position:step,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+ .52,.42,.24),material:Cesium.Color.fromCssColorString('#aaa69d')}});
+    // Zadaszenie wejścia i dwa wsporniki: detal tylko na głównej elewacji,
+    // aby dom nie otrzymywał powielonych drzwi i daszków na każdej ścianie.
+    const canopyColor=Cesium.Color.fromCssColorString((facadeHash>>>5)%2?'#766b5e':'#8a7770');
+    const canopy=world(x,y+ny*sign*.38,doorHeight+.62);
+    add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+ .82,.78,.16),material:canopyColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#514a43')}});
+    const canopyFront=world(x,y+ny*sign*.72,doorHeight+.55);
+    add({position:canopyFront,orientation:q,box:{dimensions:new Cesium.Cartesian3(doorWidth+.86,.07,.08),material:Cesium.Color.fromCssColorString('#4e4943')}});
+    for(const side of [-1,1]){
+     const bracket=world(x+dx/len*side*(doorWidth*.5+.27),y+ny*sign*.39,doorHeight+.43);
+     add({position:bracket,orientation:q,box:{dimensions:new Cesium.Cartesian3(.12,.48,.12),material:doorFrame}});
+    }
+    const porchLight=world(x,y+ny*sign*.43,doorHeight+.91);
+    add({position:porchLight,orientation:q,ellipsoid:{radii:new Cesium.Cartesian3(.095,.075,.075),material:Cesium.Color.fromCssColorString('#f0d7a1')}});
    }
    // Pionowe przeszklenie klatki schodowej na głównej elewacji bloku:
    // centralne okno (lub skrajne w rozpoznanym układzie Reymonta) kondygnacji
