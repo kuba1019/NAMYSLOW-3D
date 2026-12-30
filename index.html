@@ -905,8 +905,8 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const sill=world(x,y+ny*sign*.11,z-.61);
     add({position:sill,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.12,.16,.12),material:Cesium.Color.fromCssColorString(trim)}});
    }
-   // Balkony na wybranych kondygnacjach budynków mieszkalnych.
-   if(lod===0&&hasBalconies&&f>0&&w%3===1&&(!reymontaReference||i===reymontaMainEdgeIndex)){
+   // Balkony na wybranych kondygnacjach budynków mieszkalnych. Na blokach Reymonta układ tworzy jedną pionową kolumnę przy końcu głównej elewacji, jak na dostępnych fotografiach.
+   if(lod===0&&hasBalconies&&f>0&&(!reymontaReference?w%3===1:(i===reymontaMainEdgeIndex&&w===count-1))){
     const balconyMaterial=String(tags['balcony:material']||'').toLowerCase();
     const balconyColor=cssColor(tags['balcony:colour'],balconyMaterial.includes('wood')?'#8a765e':balconyMaterial.includes('concrete')?'#aaa69d':reymontaReference?'#896b5b':'#aaa69d');
     const balcony=world(x,y+ny*sign*.42,z-.36);
