@@ -901,8 +901,21 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const reymontaReference=isReymontaBlock(tags);
  const historicFacade=!!(tags.historic||tags['building:architecture']||tags['architectural:style']||tags['building:use']==='historic')||['yes','heritage'].includes(String(tags['heritage']||'').toLowerCase());
  const modernFacade=['glass','metal','concrete'].some(v=>material.includes(v))||['industrial','warehouse','office'].includes(type);
- const blockReference=['apartments','residential','dormitory'].includes(type)||Number.isFinite(taggedFloors)&&taggedFloors>=3;
  const cadastralResidential=String(tags['egib:kind']||'').toLowerCase()==='m';
+ // Rozpoznawaj typowy blok nie tylko po tagu apartments: EGiB często opisuje
+ // budynki wielorodzinne wyłącznie jako mieszkalne. Wymagamy kilku pięter
+ // i dużego, wydłużonego obrysu, żeby nie zamieniać domów w bloki.
+ let earlyArea=0,earlyPerimeter=0,earlyMinX=Infinity,earlyMaxX=-Infinity,earlyMinY=Infinity,earlyMaxY=-Infinity;
+ for(let k=0;k<coords.length;k++){
+  const a=coords[k],b=coords[(k+1)%coords.length];
+  earlyArea+=a.x*b.y-b.x*a.y;earlyPerimeter+=Math.hypot(b.x-a.x,b.y-a.y);
+  earlyMinX=Math.min(earlyMinX,a.x);earlyMaxX=Math.max(earlyMaxX,a.x);earlyMinY=Math.min(earlyMinY,a.y);earlyMaxY=Math.max(earlyMaxY,a.y);
+ }
+ earlyArea=Math.abs(earlyArea)*.5;
+ const earlySpan=Math.max(earlyMaxX-earlyMinX,earlyMaxY-earlyMinY),earlyShortSpan=Math.min(earlyMaxX-earlyMinX,earlyMaxY-earlyMinY);
+ const explicitApartmentType=['apartments','dormitory'].includes(type);
+ const cadastralApartmentBlock=cadastralResidential&&floors>=3&&earlyArea>=150&&earlySpan>=14&&earlyShortSpan>=7;
+ const blockReference=explicitApartmentType||type==='residential'&&(Number.isFinite(taggedFloors)&&taggedFloors>=3||cadastralApartmentBlock)||Number.isFinite(taggedFloors)&&taggedFloors>=4&&earlyArea>=180&&earlySpan>=14;
  const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type)||cadastralResidential&&floors>=3||reymontaReference);
  const egibFacadePalette={m:'#d2c4ad',g:'#c8b7a0',t:'#aeb7bb',k:'#d8c99f',z:'#d5d9c9',b:'#b9c5c8',h:'#d6c1a0',p:'#aeb1ad',s:'#b9b9b1',i:'#c8c0b3'},rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(reymontaReference?'#c9c9c3':material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':egibFacadePalette[String(tags['egib:kind']||'').toLowerCase()]||(type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1'));
  const cssColor=(value,fallback)=>{try{return value&&Cesium.Color.fromCssColorString(String(value))||Cesium.Color.fromCssColorString(fallback)}catch(_){return Cesium.Color.fromCssColorString(fallback)}};
@@ -1363,6 +1376,22 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      const belt=world(mx+nx*sign*.19,my+ny*sign*.19,bandZ-.105);
      add({position:belt,orientation:bandQ,box:{dimensions:new Cesium.Cartesian3(len,.27,.055),material:Cesium.Color.fromCssColorString('#a99b85')}});
     }
+   }
+  }
+  // Bloki mieszkalne otrzymują cienkie pasy między piętrami i mocniejszy
+  // cokół parteru. To ciągła architektura całej elewacji, a nie pojedyncze ozdobniki.
+  if(lod===0&&blockReference&&height>=9&&height<=65&&floors>=3&&len>=7){
+   const belt=Cesium.Color.fromCssColorString(reymontaReference?'#aaa99f':'#b8b2a7');
+   for(let level=1;level<floors;level++){
+    const z=level*floorHeight;
+    const band=world(mx+nx*sign*.135,my+ny*sign*.135,z);
+    const bandQ=Cesium.Transforms.headingPitchRollQuaternion(band,new Cesium.HeadingPitchRoll(heading,0,0));
+    add({position:band,orientation:bandQ,box:{dimensions:new Cesium.Cartesian3(len,.12,.075),material: belt}});
+   }
+   if(len>=9){
+    const plinth=world(mx+nx*sign*.12,my+ny*sign*.12,Math.min(.34,floorHeight*.13));
+    const plinthQ=Cesium.Transforms.headingPitchRollQuaternion(plinth,new Cesium.HeadingPitchRoll(heading,0,0));
+    add({position:plinth,orientation:plinthQ,box:{dimensions:new Cesium.Cartesian3(len,.16,.48),material:Cesium.Color.fromCssColorString('#8f918e')}});
    }
   }
   // Bloki o długich elewacjach dostają subtelne pionowe podziały segmentów.
