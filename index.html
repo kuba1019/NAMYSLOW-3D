@@ -138,7 +138,7 @@ function init(){
  restoreLandmarks();
  updateDrivingCamera();status.textContent='';$('loading').style.display='none';requestAnimationFrame(frame);
  // Import GUGiK jest ręczny — nie uruchamiaj ciężkiego pobierania archiwum przy starcie.
- loadOSM().then(()=>{$('loading').style.display='none';toast('Namysłów 3D gotowy do jazdy');}).catch(e=>{console.error('Błąd ładowania OSM:',e);$('loading').style.display='none';toast('Nie udało się pobrać wszystkich danych miasta');});
+ loadOSM().then(async()=>{$('loading').style.display='none';toast('Namysłów 3D gotowy do jazdy');await loadOfficialCadastralBuildings();}).catch(e=>{console.error('Błąd ładowania OSM:',e);$('loading').style.display='none';toast('Nie udało się pobrać wszystkich danych miasta');});
 }
 function carOffset(dx,dy,dz){const cs=Math.cos(heading),sn=Math.sin(heading);return Cesium.Cartesian3.add(carPos,worldVector(dx*cs+dy*sn,-dx*sn+dy*cs,dz),new Cesium.Cartesian3())}
 function worldVector(x,y,z){const p=Cesium.Cartesian3.fromElements(x,y,z);const m=Cesium.Transforms.eastNorthUpToFixedFrame(carPos);return Cesium.Matrix4.multiplyByPointAsVector(m,p,new Cesium.Cartesian3())}
@@ -470,6 +470,70 @@ async function loadOSM(){
  osmInitialLoadComplete=true;
  if(tileErrors.length){console.warn('Niepełne pobranie danych OSM:',loadSummary);toast('Miasto wczytane częściowo — '+tileErrors.length+' obszary z błędem');}
  else toast('Załadowano dane miasta');
+}
+
+
+async function loadOfficialCadastralBuildings(){
+ if(window.NAMYSLOW_OFFICIAL_BUILDINGS_READY)return;
+ try{
+  const response=await fetch('./data/namyslow-gugik-buildings.geojson',{cache:'force-cache',signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const pack=await response.json();
+  if(!pack||pack.type!=='FeatureCollection'||pack.sourceCrs!=='urn:ogc:def:crs:EPSG::2177'||!Array.isArray(pack.features))throw new Error('Nieprawidłowy pakiet EGiB');
+  const sectors=new Map(),addedCandidates=[];
+  const maxFeatures=Math.min(pack.features.length,2500);
+  for(let index=0;index<maxFeatures;index++){
+   const feature=pack.features[index],ringLL=feature&&feature.geometry&&feature.geometry.coordinates&&feature.geometry.coordinates[0];
+   if(!Array.isArray(ringLL)||ringLL.length<4)continue;
+   const ring=[];
+   for(const pair of ringLL){
+    if(!Array.isArray(pair)||!Number.isFinite(pair[0])||!Number.isFinite(pair[1]))continue;
+    const p=projectLocal(pair[1],pair[0]),prev=ring[ring.length-1];
+    if(!prev||Math.hypot(p.x-prev.x,p.y-prev.y)>.05)ring.push(p);
+   }
+   if(ring.length>3&&Math.hypot(ring[0].x-ring[ring.length-1].x,ring[0].y-ring[ring.length-1].y)<.05)ring.pop();
+   if(ring.length<3)continue;
+   let area=0;for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length];area+=a.x*b.y-b.x*a.y;}
+   if(!Number.isFinite(area)||Math.abs(area)<.5)continue;
+   const center=ring.reduce((sum,p)=>({x:sum.x+p.x/ring.length,y:sum.y+p.y/ring.length}),{x:0,y:0});
+   const rawFloors=parseInt(feature.properties&&feature.properties.kondygnacje_nadziemne,10);
+   const floors=Number.isFinite(rawFloors)&&rawFloors>0?Math.min(30,rawFloors):2;
+   const tags={building:'yes','building:levels':String(floors)};
+   const height=buildingWallHeight(tags);
+   const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
+   if(!sectors.has(sectorKey))sectors.set(sectorKey,[]);
+   const hierarchy=ring.map(p=>world(p.x,p.y,0));
+   sectors.get(sectorKey).push(new Cesium.GeometryInstance({
+    geometry:new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(hierarchy),height:0,extrudedHeight:height,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}),
+    attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString('#c4c3bd').withAlpha(.98))},
+    id:'egib-building-'+index
+   }));
+   addedCandidates.push({id:'egib-building-'+index,ring,height,tags,centerX:center.x,centerY:center.y});
+   if(index%100===0){window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildingImport:index+'/'+maxFeatures};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
+  }
+  for(const [key,instances] of sectors){
+   if(!instances.length)continue;
+   const primitive=viewer.scene.primitives.add(new Cesium.Primitive({
+    geometryInstances:instances,
+    appearance:new Cesium.PerInstanceColorAppearance({flat:true,translucent:false,closed:false,faceForward:true}),
+    asynchronous:true,releaseGeometryInstances:true
+   }));
+   osmBuildingPrimitives.push(primitive);
+   const parts=key.split(':').map(Number);
+   osmBuildingSectorRecords.push({primitive,x:(parts[0]+.5)*500,y:(parts[1]+.5)*500});
+  }
+  osmFacadeCandidates.push(...addedCandidates);
+  rebuildFacadeGrid();
+  updateBuildingSectorVisibility(true);
+  window.NAMYSLOW_OFFICIAL_BUILDINGS_READY=true;
+  window.NAMYSLOW_OFFICIAL_BUILDINGS_COUNT=addedCandidates.length;
+  window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildings:addedCandidates.length,officialBuildingSource:'Powiat namysłowski EGiB / EPSG:2177'};
+  viewer.scene.requestRender();
+  toast('Wczytano '+addedCandidates.length+' obrysów budynków EGiB');
+ }catch(error){
+  console.warn('Nie udało się wczytać obrysów EGiB:',error);
+  window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildingError:String(error)};
+ }
 }
 
 const OSM_STREAM_TILE_SIZE=700,OSM_STREAM_PREFETCH=2100;
