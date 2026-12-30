@@ -1538,6 +1538,22 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const balconyWidth=blockReference?balconyShape.width:balconyShape.width*.88;
     const balcony=world(x,y+ny*sign*(balconyShape.depth*.58),z-.36);
     add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(balconyWidth,balconyShape.depth,balconyShape.slab),material:balconyColor}});
+    // Przesuwne drzwi balkonowe za płytą balkonu. Zastępują optycznie
+    // zwykłe okno pełnym przeszkleniem sięgającym niemal do posadzki.
+    const balconyDoorWidth=Math.min(.98,balconyWidth*.68),doorGlassZ=z-.015;
+    const balconyDoor=world(x,y+ny*sign*.105,doorGlassZ);
+    add({position:balconyDoor,orientation:q,box:{dimensions:new Cesium.Cartesian3(balconyDoorWidth,.045,1.92),material:Cesium.Color.fromCssColorString(glass).withAlpha(.94),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
+    const balconyFrame=Cesium.Color.fromCssColorString(material.includes('wood')?'#715f4b':modernFacade?'#65747a':'#303c43');
+    for(const side of [-1,1]){
+     const frameX=x+dx/len*side*(balconyDoorWidth*.5+.035);
+     const frameY=y+dy/len*side*(balconyDoorWidth*.5+.035)+ny*sign*.14;
+     const jamb=world(frameX,frameY,doorGlassZ);
+     add({position:jamb,orientation:q,box:{dimensions:new Cesium.Cartesian3(.065,.07,2.02),material:balconyFrame}});
+    }
+    const balconyHeader=world(x,y+ny*sign*.14,doorGlassZ+1.01);
+    add({position:balconyHeader,orientation:q,box:{dimensions:new Cesium.Cartesian3(balconyDoorWidth+.13,.07,.07),material:balconyFrame}});
+    const balconyHandle=world(x+dx/len*(balconyDoorWidth*.34),y+dy/len*(balconyDoorWidth*.34)+ny*sign*.18,doorGlassZ-.05);
+    add({position:balconyHandle,orientation:q,box:{dimensions:new Cesium.Cartesian3(.035,.045,.22),material:Cesium.Color.fromCssColorString('#c2b9a7')}});
     // Obróbka krawędzi płyty: cienki kapinos, czoło betonu i spodnia
     // powierzchnia balkonu. Elementy pozostają w bliskim LOD.
     const balconyFront=world(x+nx*sign*(balconyShape.depth*.98),y+ny*sign*(balconyShape.depth*.98),z-.36);
