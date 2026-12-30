@@ -799,6 +799,37 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    add({position:rail,box:{dimensions:new Cesium.Cartesian3(panelW*.9,.025,.025),material:Cesium.Color.fromCssColorString('#aeb8bb')}});
   }
  }
+ // Świetliki dachowe i urządzenia HVAC są dodawane wyłącznie na podstawie tagów OSM.
+ const skylightTag=String(tags['roof:windows']||tags['roof:window']||tags.skylight||'').toLowerCase();
+ if(lod===0&&['yes','true','1'].includes(skylightTag)&&coords.length>=4){
+  const minX=Math.min(...coords.map(p=>p.x)),maxX=Math.max(...coords.map(p=>p.x)),minY=Math.min(...coords.map(p=>p.y)),maxY=Math.max(...coords.map(p=>p.y));
+  const spanX=maxX-minX,spanY=maxY-minY;
+  if(spanX>5&&spanY>5){
+   const count=Math.min(6,Math.max(1,Math.floor(Math.min(spanX,spanY)/5)));
+   for(let k=0;k<count;k++){
+    const x=minX+(k+1)/(count+1)*spanX,y=(minY+maxY)/2;
+    const pos=world(x,y,height+.18);
+    add({position:pos,box:{dimensions:new Cesium.Cartesian3(1.35,1.8,.22),material:Cesium.Color.fromCssColorString('#52717b').withAlpha(.9),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d0d5d2')}});
+    const frame=world(x,y,height+.3);
+    add({position:frame,box:{dimensions:new Cesium.Cartesian3(1.48,1.93,.08),material:Cesium.Color.fromCssColorString('#666b69'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#444a49')}});
+   }
+  }
+ }
+ const equipmentTag=String(tags['roof:equipment']||tags['building:ventilation']||tags['roof:ventilation']||'').toLowerCase();
+ if(lod===0&&!pitchedRoof&&!domedRoof&&/(hvac|air.?conditioning|ventilation|extractor|fan)/.test(equipmentTag)&&coords.length>=4){
+  const minX=Math.min(...coords.map(p=>p.x)),maxX=Math.max(...coords.map(p=>p.x)),minY=Math.min(...coords.map(p=>p.y)),maxY=Math.max(...coords.map(p=>p.y));
+  const spanX=maxX-minX,spanY=maxY-minY;
+  if(spanX>4&&spanY>4){
+   const count=Math.min(4,Math.max(1,Math.floor(Math.min(spanX,spanY)/7)));
+   for(let k=0;k<count;k++){
+    const x=minX+(k+1)/(count+1)*spanX,y=(minY+maxY)/2;
+    const base=world(x,y,height+.42);
+    add({position:base,box:{dimensions:new Cesium.Cartesian3(1.8,1.35,.84),material:Cesium.Color.fromCssColorString('#9a9d99'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#555b5d')}});
+    const fan=world(x,y,height+.88);
+    add({position:fan,cylinder:{length:.12,topRadius:.38,bottomRadius:.38,material:Cesium.Color.fromCssColorString('#59666a')}});
+   }
+  }
+ }
  // Detale krawędzi dachu w bliskim planie: kalenica i rynny pod okapem.
  // Są oparte na obrysie budynku, więc nie zmieniają jego rzutu ani wysokości.
  if(pitchedRoof&&lod<2){
