@@ -2568,7 +2568,7 @@ async function inspectNmtWcs(){
    row.appendChild(describe);panel.appendChild(row);
   });
   const testButton=document.createElement('button');
-  testButton.textContent='POBIERZ NMT — OBSZAR 1 KM²';
+  testButton.textContent='POBIERZ NMT — OBSZAR 4 KM² (2 m/px)';
   testButton.style.cssText='display:block;margin-top:12px;background:#145b47';
   testButton.onclick=async()=>{
    testButton.disabled=true;
@@ -2582,7 +2582,7 @@ async function inspectNmtWcs(){
    const timeout=setTimeout(()=>controller.abort(),60000);
    try{
     // Rozszerzony raster 1 km² wokół wcześniej sprawdzonego fragmentu; 1 m/piksel.
-    const bbox=[409532,356844,410556,357868];
+    const bbox=[409020,356332,411068,358380];
     const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'GetCoverage',COVERAGE:'DTM_PL-KRON86-NH_TIFF',CRS:'EPSG:2180',BBOX:bbox.join(','),WIDTH:'1024',HEIGHT:'1024',FORMAT:'image/tiff'});
     testButton.textContent='ŁĄCZENIE Z GUGiK…';
     const res=await fetch('https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?'+q.toString(),{headers:{apikey:headers.apikey},signal:controller.signal});
@@ -2603,13 +2603,13 @@ async function inspectNmtWcs(){
     const bytes=new Uint8Array(await blob.slice(0,16).arrayBuffer());
     const signature=Array.from(bytes).map(v=>v.toString(16).padStart(2,'0')).join(' ');
     const isTiff=(bytes[0]===0x49&&bytes[1]===0x49&&bytes[2]===0x2a&&bytes[3]===0x00)||(bytes[0]===0x4d&&bytes[1]===0x4d&&bytes[2]===0x00&&bytes[3]===0x2a);
-    report.textContent='WCS GetCoverage: HTTP '+res.status+'\\nTyp: '+(res.headers.get('content-type')||blob.type||'nieznany')+'\\nRozmiar: '+(blob.size/1048576).toFixed(3)+' MB\\nSygnatura TIFF: '+(isTiff?'PRAWIDŁOWA':'niepotwierdzona')+'\\nPierwsze 16 bajtów: '+signature+'\\nZakres EPSG:2180: '+bbox.join(', ')+'\\nRozdzielczość żądana: ok. 1 m/piksel (1024 × 1024), obszar 1 km²';
+    report.textContent='WCS GetCoverage: HTTP '+res.status+'\\nTyp: '+(res.headers.get('content-type')||blob.type||'nieznany')+'\\nRozmiar: '+(blob.size/1048576).toFixed(3)+' MB\\nSygnatura TIFF: '+(isTiff?'PRAWIDŁOWA':'niepotwierdzona')+'\\nPierwsze 16 bajtów: '+signature+'\\nZakres EPSG:2180: '+bbox.join(', ')+'\\nRozdzielczość żądana: ok. 2 m/piksel (1024 × 1024), obszar 4 km²';
     if(isTiff){
      const download=document.createElement('button');download.textContent='POBIERZ RASTER NMT';download.style.marginTop='6px';
-     download.onclick=()=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='namyslow-nmt-1km2.tif';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
+     download.onclick=()=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='namyslow-nmt-4km2-2m.tif';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
      panel.appendChild(download);
      const buildTerrain=document.createElement('button');
-     buildTerrain.textContent='ZBUDUJ TEREN 3D (1 km²)';
+     buildTerrain.textContent='ZBUDUJ TEREN 3D (4 km²)';
      buildTerrain.style.cssText='display:block;margin-top:7px;background:#245b87';
      buildTerrain.onclick=async()=>{
       buildTerrain.disabled=true;buildTerrain.textContent='ODCZYT WYSOKOŚCI…';
@@ -2672,7 +2672,7 @@ async function inspectNmtWcs(){
        nmtTerrainPrimitive=viewer.scene.primitives.add(primitive);
        viewer.scene.requestRender();
        window.NAMYSLOW_NMT_DIAGNOSTICS={state:'terrain-preview-ready',width,height,meshColumns:cols,meshRows:rows,validSamples:valid,minElevation:minZ,maxElevation:maxZ,crs:'EPSG:2180',verticalDatum:'KRON86-NH',bbox:bbox.slice(),builtAt:new Date().toISOString()};
-       report.textContent+='\\n\\nOdczytano wysokości: '+valid+'\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m (KRON86-NH)\\nSiatka 3D: '+cols+' × '+rows+' wierzchołków\\nStatus: powierzchnia terenu 1 km² dodana do sceny.';
+       report.textContent+='\\n\\nOdczytano wysokości: '+valid+'\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m (KRON86-NH)\\nSiatka 3D: '+cols+' × '+rows+' wierzchołków\\nStatus: powierzchnia terenu 4 km² dodana do sceny.';
        buildTerrain.textContent='TEREN TESTOWY 3D ZAŁADOWANY';
        status.textContent='NMT GUGiK: testowa siatka terenu 3D została dodana. Zakres wysokości '+minZ.toFixed(1)+'–'+maxZ.toFixed(1)+' m.';
        viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(CENTER.lon,CENTER.lat,1250),duration:1.2});
