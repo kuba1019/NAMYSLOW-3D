@@ -1678,8 +1678,17 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   const stepEdge=world(mx+nx*sign*.76,my+ny*sign*.76,.14);
   add({position:stepEdge,orientation:q,box:{dimensions:new Cesium.Cartesian3(type==='retail'?2.18:1.5,.07,.07),material:Cesium.Color.fromCssColorString('#c7c1b4')}});
   if(type==='retail'){
+   const canopyWidth=Math.min(4.8,len*.72);
    const canopy=world(mx+nx*sign*.32,my+ny*sign*.32,2.35);
-   add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(4.8,len*.72),.72,.16),material:Cesium.Color.fromCssColorString('#455d67'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#d4d0c6')}});
+   const canopyColor=Cesium.Color.fromCssColorString(tags['awning:colour']||'#455d67');
+   add({position:canopy,orientation:q,box:{dimensions:new Cesium.Cartesian3(canopyWidth,.72,.16),material:canopyColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#d4d0c6')}});
+   // Cienka przednia listwa i wsporniki podtrzymujące markizę lokalu.
+   const canopyLip=world(mx+nx*sign*.665,my+ny*sign*.665,2.31);
+   add({position:canopyLip,orientation:q,box:{dimensions:new Cesium.Cartesian3(canopyWidth,.075,.19),material:Cesium.Color.fromCssColorString('#d5c9b5'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#77736b')}});
+   for(const side of [-1,1]){
+    const bracket=world(mx+dx/len*side*(canopyWidth*.43)+nx*sign*.29,my+dy/len*side*(canopyWidth*.43)+ny*sign*.29,2.13);
+    add({position:bracket,orientation:q,box:{dimensions:new Cesium.Cartesian3(.09,.48,.12),material:Cesium.Color.fromCssColorString('#6f7776')}});
+   }
    const signPanel=world(mx+nx*sign*.405,my+ny*sign*.405,3.05);
    add({position:signPanel,orientation:q,box:{dimensions:new Cesium.Cartesian3(Math.min(4.2,len*.62),.09,.42),material:Cesium.Color.fromCssColorString('#e5dfd1'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#5b5b55')}});
   }else if(type==='apartments'||type==='residential'||type==='house'||type==='detached'){
