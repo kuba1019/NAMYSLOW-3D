@@ -3166,23 +3166,21 @@ async function loadGugikBuildingGeometry(){
      // Dopasuj wyłącznie dolną część elewacji do lokalnego spadku NMT.
      // Korekta zanika liniowo na wysokości 6 m, aby nie wyginać dachów.
      const terrainBlendHeight=6;
+     let buildingHadSlope=false;
      const ptsForPoint=p=>{
       const relativeHeight=Math.max(0,p[2]-buildingMinZ);
       let localDelta=0;
       if(Number.isFinite(sampledGround)&&relativeHeight<terrainBlendHeight){
        const key=p[0].toFixed(7)+','+p[1].toFixed(7);
        let localGround=buildingTerrainSamples.get(key);
-       if(localGround===undefined){localGround=sampleNamyslowNmtHeight(p[0],p[1]);buildingTerrainSamples.set(key,localGround===null?NaN:localGround);}
-       if(Number.isFinite(localGround)){localDelta=localGround-sampledGround;nmtBaseVertexSamples++;}
-       else nmtBaseVertexMisses++;
+       if(localGround===undefined){localGround=sampleNamyslowNmtHeight(p[0],p[1]);buildingTerrainSamples.set(key,localGround===null?NaN:localGround);if(Number.isFinite(localGround))nmtBaseVertexSamples++;else nmtBaseVertexMisses++;}
+       if(Number.isFinite(localGround)){localDelta=localGround-sampledGround;if(Math.abs(localDelta)>0.15)buildingHadSlope=true;}
       }
       const blend=Number.isFinite(sampledGround)?Math.max(0,1-relativeHeight/terrainBlendHeight):0;
       return Cesium.Cartesian3.fromDegrees(p[0],p[1],p[2]+verticalShift+localDelta*blend);
      };
-     let buildingHadSlope=false;
      for(const tri of buildingTriangles){
       const pts=tri.points.map(ptsForPoint);
-      if(pts.some((point,index)=>Math.abs(point.height-(tri.points[index][2]+verticalShift))>0.15))buildingHadSlope=true;
       const a=pts[0],bb=pts[1],c=pts[2],ux=bb.x-a.x,uy=bb.y-a.y,uz=bb.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;
       let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const length=Math.hypot(nx,ny,nz)||1;nx/=length;ny/=length;nz/=length;
       const baseVertex=tri.bucket.positions.length/3;
