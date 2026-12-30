@@ -1279,6 +1279,18 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
      const cap=world(px,py,zCap);
      add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(.34,.28,.18),material:Cesium.Color.fromCssColorString('#d0c3ad')}});
     }
+    // Boniowanie narożnych pasów: naprzemienne ciosy kamienne dzielą
+    // długie pilastry na segmenty, typowe dla części historycznych fasad.
+    if(height>=7){
+     const stoneCourse=Cesium.Color.fromCssColorString(facadeHash%2?'#c5b69f':'#b9aa92');
+     const courseCount=Math.min(9,Math.max(3,Math.floor(height/1.05)));
+     for(let course=0;course<courseCount;course++){
+      const courseZ=.72+course*((height-1.42)/Math.max(1,courseCount-1));
+      const courseWidth=course%2===0?.39:.29;
+      const block=world(px,py,courseZ);
+      add({position:block,orientation:q,box:{dimensions:new Cesium.Cartesian3(courseWidth,.29,.16),material:stoneCourse,outline:true,outlineColor:Cesium.Color.fromCssColorString('#8d806d')}});
+     }
+    }
    }
   }
   // Zróżnicowane zwieńczenia kamienic: gzyms nie jest jedną płaską listwą.
