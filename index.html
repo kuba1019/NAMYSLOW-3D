@@ -1413,7 +1413,9 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    const u=(w+1)/(count+1),x=a.x+dx*u+nx*sign*.105,y=a.y+dy*u+ny*sign*.105,z=f*floorHeight+floorHeight*.53;
    const pos=world(x,y,z),q=Cesium.Transforms.headingPitchRollQuaternion(pos,new Cesium.HeadingPitchRoll(heading,0,0));
    const retail=type==='retail'||type==='commercial'||!!tags.shop,residentialHouse=['house','detached','semidetached_house','bungalow','terrace'].includes(type),industrialFacade=['industrial','warehouse'].includes(type),windowWidth=retail?1.38:historicFacade?1.02:modernFacade?1.52:residentialHouse?1.12:industrialFacade?1.65:blockReference?1.24:1.02,windowHeight=Math.min(retail?1.72:historicFacade?1.68:modernFacade?1.62:residentialHouse?1.42:industrialFacade?1.65:blockReference?1.38:1.28,floorHeight*.58),glassWidth=retail?1.22:historicFacade?.76:modernFacade?1.28:residentialHouse?.88:industrialFacade?1.42:blockReference?1.02:.79,glassHeight=Math.min(retail?1.48:historicFacade?1.42:modernFacade?1.38:residentialHouse?1.16:industrialFacade?1.38:blockReference?1.12:1.02,floorHeight*.48);
-   const stairwellCell=lod===0&&blockReference&&i===reymontaMainEdgeIndex&&w===Math.floor(count/2);
+   // Wspólny pion klatki schodowej na głównej elewacji każdego rozpoznanego bloku.
+   // W Reymonta zachowujemy dotychczasowe położenie kolumny przy końcu elewacji.
+   const stairwellCell=lod===0&&blockReference&&i===reymontaMainEdgeIndex&&w===(reymontaReference?count-1:Math.floor(count/2));
    const groundShopfront=retail&&f===0&&(type==='retail'||type==='commercial'||!!tags.shop);
    const facadeWindowWidth=groundShopfront?Math.min(2.5,Math.max(1.7,windowWidth*1.65)):windowWidth;
    const facadeGlassWidth=groundShopfront?Math.min(2.28,Math.max(1.48,glassWidth*1.7)):glassWidth;
@@ -1437,7 +1439,8 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     }
    }
    // Pionowe przeszklenie klatki schodowej na głównej elewacji bloku:
-   // centralne okno kondygnacji jest zastępowane wąskim, powtarzalnym pasem.
+   // centralne okno (lub skrajne w rozpoznanym układzie Reymonta) kondygnacji
+   // jest zastępowane wąskim, powtarzalnym pasem.
    if(stairwellCell){
     const stairBack=world(x,y+ny*sign*.092,z);
     add({position:stairBack,orientation:q,box:{dimensions:new Cesium.Cartesian3(.82,.045,Math.min(1.72,floorHeight*.7)),material:Cesium.Color.fromCssColorString('#c9c9c3')}});
