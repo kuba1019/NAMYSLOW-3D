@@ -1653,6 +1653,23 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
    }
    const landing=world(mx+nx*sign*.48,my+ny*sign*.48,.18);
    add({position:landing,orientation:q,box:{dimensions:new Cesium.Cartesian3(entranceWidth+1.25,.78,.22),material:Cesium.Color.fromCssColorString('#aaa69b')}});
+   // Schody prowadzące od chodnika do podestu oraz boczne policzki.
+   // Stopnie są osobnymi elementami, dzięki czemu wejście nie wygląda jak
+   // pojedynczy klocek przyklejony do elewacji.
+   const stairWidth=entranceWidth+1.18,stairStone=Cesium.Color.fromCssColorString('#96958f');
+   for(let step=0;step<3;step++){
+    const stepDistance=.94+step*.29,stepHeight=.055+step*.065;
+    const tread=world(mx+nx*sign*stepDistance,my+ny*sign*stepDistance,stepHeight);
+    add({position:tread,orientation:q,box:{dimensions:new Cesium.Cartesian3(stairWidth,.32,.11),material:stairStone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#777873')}});
+   }
+   for(const side of [-1,1]){
+    const cheek=world(mx+nx*sign*1.22+dx/len*side*(stairWidth*.5+.07),my+ny*sign*1.22+dy/len*side*(stairWidth*.5+.07),.19);
+    add({position:cheek,orientation:q,box:{dimensions:new Cesium.Cartesian3(.13,.96,.28),material:Cesium.Color.fromCssColorString('#aaa69b')}});
+    const post=world(mx+nx*sign*1.18+dx/len*side*(stairWidth*.5-.04),my+ny*sign*1.18+dy/len*side*(stairWidth*.5-.04),.62);
+    add({position:post,orientation:q,box:{dimensions:new Cesium.Cartesian3(.055,.055,.9),material:Cesium.Color.fromCssColorString('#555e62')}});
+   }
+   const handrail=world(mx+nx*sign*1.18,my+ny*sign*1.18,.98);
+   add({position:handrail,orientation:q,box:{dimensions:new Cesium.Cartesian3(stairWidth+.08,.055,.055),material:Cesium.Color.fromCssColorString('#555e62')}});
   }
   // Portal wejściowy dla oznaczonych historycznych kamienic: kamienne opaski,
   // pionowe pilastry i gzyms nad drzwiami, zamiast zwykłej płaskiej ramy.
