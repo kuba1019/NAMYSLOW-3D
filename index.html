@@ -1085,8 +1085,22 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     add({position:base,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.05,.72,.68),material:facadeTone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
     const win=point(alongPos,acrossPos,slopeZ+.22);
     add({position:win,orientation:q,box:{dimensions:new Cesium.Cartesian3(.66,.08,.42),material:Cesium.Color.fromCssColorString(glass),outline:true,outlineColor:Cesium.Color.fromCssColorString('#26343b')}});
-    const cap=point(alongPos,acrossPos,slopeZ+.56);
-    add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.2,.82,.1),material:roofColor}});
+    // Ramy, podział skrzydła i parapet okna lukarny.
+    const frameColor=Cesium.Color.fromCssColorString('#e2d8c8');
+    for(const side of [-1,1]){
+     add({position:point(alongPos+side*.35,acrossPos,slopeZ+.22),orientation:q,box:{dimensions:new Cesium.Cartesian3(.065,.105,.52),material:frameColor}});
+    }
+    add({position:point(alongPos,acrossPos,slopeZ+.22),orientation:q,box:{dimensions:new Cesium.Cartesian3(.055,.11,.4),material:frameColor}});
+    add({position:point(alongPos,acrossPos,slopeZ+.43),orientation:q,box:{dimensions:new Cesium.Cartesian3(.7,.12,.065),material:frameColor}});
+    add({position:point(alongPos,acrossPos,slopeZ-.035),orientation:q,box:{dimensions:new Cesium.Cartesian3(.82,.2,.11),material:facadeTone}});
+    // Boczne policzki lukarny oraz dwuspadowe zwieńczenie zamiast płaskiej pokrywy.
+    for(const side of [-1,1]){
+     add({position:point(alongPos+side*.49,acrossPos,slopeZ+.22),orientation:q,box:{dimensions:new Cesium.Cartesian3(.12,.72,.68),material:facadeTone,outline:true,outlineColor:Cesium.Color.fromCssColorString('#554b43')}});
+    }
+    const cap=point(alongPos,acrossPos,slopeZ+.57);
+    add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(1.22,.84,.12),material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#45413d')}});
+    const dormerRidgeA=point(alongPos-.58,acrossPos,slopeZ+.66),dormerRidgeB=point(alongPos+.58,acrossPos,slopeZ+.66);
+    add({polyline:{positions:[dormerRidgeA,dormerRidgeB],width:1.6,material:roofColor.darken(.25,new Cesium.Color())}});
    }
   }
  }
