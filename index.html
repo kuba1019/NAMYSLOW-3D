@@ -246,7 +246,7 @@ async function loadOSM(){
  const loadTile=async()=>{
   while(nextTile<tiles.length){
    const tileIndex=nextTile++,box=tiles[tileIndex].map(v=>v.toFixed(6)).join(',');
-   const q='[out:json][timeout:12];(way["highway"]('+box+');way["building"]('+box+');way["leisure"~"park|garden|playground"]('+box+');way["landuse"~"grass|forest|recreation_ground"]('+box+');way["natural"="tree_row"]('+box+');node["natural"="tree"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way|bus_stop"]('+box+');node["amenity"~"bench|waste_basket|bicycle_parking|post_box|vending_machine"]('+box+');node["emergency"="fire_hydrant"]('+box+');node["barrier"="bollard"]('+box+'););out geom;';
+   const q='[out:json][timeout:12];(way["highway"]('+box+');way["building"]('+box+');way["leisure"~"park|garden|playground"]('+box+');way["landuse"~"grass|forest|recreation_ground"]('+box+');way["amenity"="parking"]('+box+');way["natural"="tree_row"]('+box+');node["natural"="tree"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way|bus_stop"]('+box+');node["amenity"~"bench|waste_basket|bicycle_parking|post_box|vending_machine"]('+box+');node["emergency"="fire_hydrant"]('+box+');node["barrier"="bollard"]('+box+'););out geom;';
    const cacheKey='namyslow-initial-'+box;
    let result=null,lastError=null;
    const cached=await readOSMCache(cacheKey);
@@ -314,7 +314,7 @@ async function loadOSM(){
    }
    continue;
   }
-  if(t.leisure||t.landuse){if(coords.length>=3&&greenAreas.length<55)greenAreas.push({coords,kind:t.leisure||t.landuse});continue;}
+  if(t.leisure||t.landuse||t.amenity==='parking'){if(coords.length>=3&&greenAreas.length<90)greenAreas.push({coords,kind:t.amenity==='parking'?'parking':t.leisure||t.landuse});continue;}
   if(t.building){
    // Normalizacja pierścienia: usuń powtórzony punkt zamykający i kolejne niemal identyczne wierzchołki.
    const buildingCoords=[];
@@ -632,14 +632,15 @@ function snapCarToRoad(roads){
 function addGreenArea(area,batch){
  const positions=area.coords.map(p=>world(p.x,p.y,.09));
  const kind=String(area.kind||'').toLowerCase();
+ const parking=kind==='parking';
  const forest=kind==='forest';
  const park=kind==='park'||kind==='garden'||kind==='recreation_ground';
  const playground=kind==='playground';
- const col=forest?'#345d3d':playground?'#63834f':'#55794c';
+ const col=parking?'#777873':forest?'#345d3d':playground?'#63834f':'#55794c';
  batch.push(viewer.entities.add({polygon:{hierarchy:positions,material:Cesium.Color.fromCssColorString(col).withAlpha(.82),height:.08,perPositionHeight:false},properties:{type:'zieleń'}}));
  // Niskie krzewy wzdłuż obrzeży skwerów i ogrodów. Rozmieszczenie wynika
  // z geometrii OSM, jest powtarzalne i ograniczone limitem na każdy obszar.
- if(!forest&&(park||playground)&&area.coords.length>=4){
+ if(!parking&&!forest&&(park||playground)&&area.coords.length>=4){
   const center=area.coords.reduce((sum,p)=>({x:sum.x+p.x/area.coords.length,y:sum.y+p.y/area.coords.length}),{x:0,y:0});
   let placed=0;
   for(let i=0;i<area.coords.length&&placed<28;i++){
