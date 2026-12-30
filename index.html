@@ -631,8 +631,31 @@ function snapCarToRoad(roads){
 }
 function addGreenArea(area,batch){
  const positions=area.coords.map(p=>world(p.x,p.y,.09));
- const col=area.kind==='forest'?'#345d3d':'#55794c';
- batch.push(viewer.entities.add({polygon:{hierarchy:positions,material:Cesium.Color.fromCssColorString(col).withAlpha(.78),height:.08,perPositionHeight:false},properties:{type:'zieleń'}}));
+ const kind=String(area.kind||'').toLowerCase();
+ const forest=kind==='forest';
+ const park=kind==='park'||kind==='garden'||kind==='recreation_ground';
+ const playground=kind==='playground';
+ const col=forest?'#345d3d':playground?'#63834f':'#55794c';
+ batch.push(viewer.entities.add({polygon:{hierarchy:positions,material:Cesium.Color.fromCssColorString(col).withAlpha(.82),height:.08,perPositionHeight:false},properties:{type:'zieleń'}}));
+ // Niskie krzewy wzdłuż obrzeży skwerów i ogrodów. Rozmieszczenie wynika
+ // z geometrii OSM, jest powtarzalne i ograniczone limitem na każdy obszar.
+ if(!forest&&(park||playground)&&area.coords.length>=4){
+  const center=area.coords.reduce((sum,p)=>({x:sum.x+p.x/area.coords.length,y:sum.y+p.y/area.coords.length}),{x:0,y:0});
+  let placed=0;
+  for(let i=0;i<area.coords.length&&placed<28;i++){
+   const a=area.coords[i],b=area.coords[(i+1)%area.coords.length],length=Math.hypot(b.x-a.x,b.y-a.y);
+   const count=Math.min(5,Math.floor(length/13));
+   for(let j=0;j<count&&placed<28;j++){
+    const u=(j+1)/(count+1),x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u;
+    const dx=center.x-x,dy=center.y-y,d=Math.hypot(dx,dy)||1;
+    const p=world(x+dx/d*1.35,y+dy/d*1.35,.72);
+    const radius=playground?.48:.62;
+    const foliage=Cesium.Color.fromCssColorString(placed%3===0?'#456d3e':'#527c48');
+    batch.push(viewer.entities.add({position:p,ellipsoid:{radii:new Cesium.Cartesian3(radius,radius*.82,.68),material:foliage}}));
+    placed++;
+   }
+  }
+ }
 }
 function addTree(p,tags,batch){
  const h=Cesium.Math.clamp(parseFloat(tags.height)||5.8,2.8,13),r=Cesium.Math.clamp(parseFloat(tags.diameter_crown)||3.8,1.3,6)/2;
