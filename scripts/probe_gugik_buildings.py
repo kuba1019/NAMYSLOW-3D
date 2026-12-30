@@ -56,7 +56,7 @@ print("Downloading building geometry from "+typename,flush=True)
 # server's native CRS first; request CRS84 only as a fallback.
 attempts=[
  {"service":"WFS","request":"GetFeature","version":"2.0.0","typeNames":typename,"count":"10000"},
- {"service":"WFS","request":"GetFeature","version":"2.0.0","typeNames":typename,"srsName":"CRS:84","count":"10000"},
+ {"service":"WFS","request":"GetFeature","version":"2.0.0","typeNames":typename,"srsName":"EPSG:4326","count":"10000"},
  {"service":"WFS","request":"GetFeature","version":"1.1.0","typeName":typename,"maxFeatures":"10000"},
  {"service":"WFS","request":"GetFeature","version":"1.1.0","typeName":typename,"srsName":"EPSG:4326","maxFeatures":"10000"},
 ]
@@ -91,9 +91,9 @@ if not features:
 valid=[]
 for f in features:
     pts=[p for ring in f["geometry"]["coordinates"] for p in ring]
-    if all(-180<=p[0]<=180 and -90<=p[1]<=90 for p in pts):
+    if all(16.0<=p[0]<=19.5 and 50.0<=p[1]<=52.5 for p in pts):
         valid.append(f)
-if not valid: raise SystemExit("No valid lon/lat polygons; WFS CRS or axis order needs adjustment.")
+if not valid: raise SystemExit("No valid Namysłów lon/lat polygons. Returned coordinates may be projected; inspect GML srsName and request EPSG:4326.")
 out={"type":"FeatureCollection","source":"Powiat namysłowski EGiB WFS","endpoint":BASE,
      "typename":typename,"crs":"OGC:CRS84","bbox":BBOX,
      "generatedAt":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"features":valid}
