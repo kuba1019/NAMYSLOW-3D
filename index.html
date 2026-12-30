@@ -1667,7 +1667,7 @@ function ensureGlobalScript(urls,globalName){
 let lastBuildingCullX=NaN,lastBuildingCullY=NaN,lastBuildingCullGugik=null;
 function updateBuildingSectorVisibility(force=false){
  if(!osmBuildingSectorRecords.length)return;
- const enterRadius=20000,exitRadius=20500,gugikActive=!!(gugikBuildingPrimitive&&gugikBuildingPrimitive.show);
+ const enterRadius=6500,exitRadius=7000,gugikActive=!!(gugikBuildingPrimitive&&gugikBuildingPrimitive.show);
  // Pełny przebieg sektorów wykonuj dopiero po wyraźnym ruchu auta.
  // Przełączenie GUGiK i dopisanie nowych sektorów nadal wymusza natychmiastową aktualizację.
  if(!force&&gugikActive===lastBuildingCullGugik&&Number.isFinite(lastBuildingCullX)&&
