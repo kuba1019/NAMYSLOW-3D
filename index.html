@@ -989,24 +989,19 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
   // Zamknięcie ścian szczytowych: bez tych trójkątów dach dwuspadowy
   // może wyglądać jak pusta skorupa oglądana od strony krótszej elewacji.
   if(['gabled','half-hipped','saltbox'].includes(roofShape)&&amax-amin>2){
-   const crossSectionAt=a=>{
-    const values=[];
-    for(let k=0;k<coords.length;k++){
-     const p=coords[k],q=coords[(k+1)%coords.length];
-     const ap=p.x*ux+p.y*uy,aq=q.x*ux+q.y*uy;
-     if((ap<=a&&aq>a)||(aq<=a&&ap>a)){
-      const t=(a-ap)/(aq-ap);
-      values.push(p.x*vx+p.y*vy+((q.x*vx+q.y*vy)-(p.x*vx+p.y*vy))*t);
-     }
-    }
-    values.sort((x,y)=>x-y);
-    return values;
-   };
+   // Na skrajnych współrzędnych przecięcie krawędzi nie wykrywa wierzchołków
+   // leżących dokładnie na końcu. Grupujemy więc rzeczywiste narożniki obrysu.
+   const endTolerance=Math.max(.22,(amax-amin)*.012);
    for(const endA of [amin,amax]){
-    const section=crossSectionAt(endA);
-    if(section.length>=2){
-     const low=section[0],high=section[section.length-1],ridge=point(endA,cm,roofZ+ridgeHeight);
-     addRoofFace([point(endA,low,roofZ),point(endA,high,roofZ),ridge]);
+    const endVertices=coords
+     .map(p=>({along:p.x*ux+p.y*uy,across:p.x*vx+p.y*vy}))
+     .filter(p=>Math.abs(p.along-endA)<=endTolerance)
+     .sort((a,b)=>a.across-b.across);
+    if(endVertices.length>=2){
+     const low=endVertices[0].across,high=endVertices[endVertices.length-1].across;
+     const actualEnd=endVertices.reduce((sum,p)=>sum+p.along,0)/endVertices.length;
+     const ridge=point(actualEnd,cm,roofZ+ridgeHeight);
+     addRoofFace([point(actualEnd,low,roofZ),point(actualEnd,high,roofZ),ridge]);
     }
    }
   }
