@@ -1446,6 +1446,13 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const peak=world(x,y+ny*front,peakZ);
     const pedimentColor=Cesium.Color.fromCssColorString('#c7b89f');
     add({polyline:{positions:[left,peak,right,left],width:2.1,material:pedimentColor}});
+    // Wysunięty gzyms u podstawy naczółka i kamienne wsporniki po bokach.
+    const pedimentBase=world(x,y+ny*(front+.025),baseZ);
+    add({position:pedimentBase,orientation:q,box:{dimensions:new Cesium.Cartesian3(pedimentWidth+.18,.2,.13),material:Cesium.Color.fromCssColorString('#b9aa91'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#887862')}});
+    for(const side of [-1,1]){
+     const corbel=world(x+dx/len*side*(pedimentWidth*.5-.035),y+dy/len*side*(pedimentWidth*.5-.035)+ny*(front+.035),baseZ-.12);
+     add({position:corbel,orientation:q,box:{dimensions:new Cesium.Cartesian3(.16,.19,.22),material:Cesium.Color.fromCssColorString('#c7b89f'),outline:true,outlineColor:Cesium.Color.fromCssColorString('#887862')}});
+    }
     const cap=world(x,y+ny*(front+.025),peakZ-.025);
     add({position:cap,orientation:q,box:{dimensions:new Cesium.Cartesian3(.14,.12,.12),material:Cesium.Color.fromCssColorString('#a99a82')}});
    }
