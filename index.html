@@ -45,7 +45,7 @@ let lastFacadeSignature='',facadeBuildToken=0;
 const FACADE_GRID_SIZE=300;
 // Budżet detali elewacji dopasowany do słabszych telefonów.
 // Zachowujemy najbliższe budynki; ograniczamy tylko liczbę dalszych fasad.
-const FACADE_DETAIL_BUDGET=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?120:190;
+const FACADE_DETAIL_BUDGET=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?150:220;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
  osmFacadeGrid.clear();
@@ -89,12 +89,12 @@ function buildingWallHeight(tags){
  const explicitHeight=parseFloat(tags.height),levels=parseFloat(tags['building:levels']),roofHeight=parseFloat(tags['roof:height']);
  const type=String(tags.building||'').toLowerCase();
  // Najpierw używaj pomiarów i kondygnacji z OSM; szacunki typologiczne tylko przy braku danych.
- const estimatedFloors=type==='church'||type==='cathedral'?4:
-  type==='apartments'||type==='office'||type==='hotel'?4:
-  type==='commercial'||type==='retail'||type==='school'||type==='hospital'?3:
-  type==='industrial'||type==='warehouse'||type==='garage'?1:
-  type==='house'||type==='detached'||type==='semidetached_house'||type==='terrace'?2:
-  type==='civic'||type==='public'?3:2;
+ const estimatedFloors=type==='cathedral'||type==='church'||type==='mosque'||type==='temple'?4:
+  ['apartments','office','hotel','dormitory','university','college'].includes(type)?5:
+  ['commercial','retail','school','hospital','kindergarten','civic','public','government','train_station'].includes(type)?3:
+  ['industrial','warehouse','garage','garages','farm_auxiliary'].includes(type)?1:
+  ['house','detached','semidetached_house','terrace','bungalow','cabin','hut'].includes(type)?2:
+  ['yes','residential','building'].includes(type)?2:2;
  // Wysokość OSM może obejmować dach; odejmij roof:height, jeśli jest podany.
  const wallHeight=Number.isFinite(explicitHeight)&&explicitHeight>0
   ?explicitHeight-(Number.isFinite(roofHeight)&&roofHeight>0?roofHeight:0)
@@ -323,7 +323,7 @@ async function loadOSM(){
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    // Zbieraj kandydatów; wybór najbliższych fasad wykonaj po odczytaniu całego OSM.
    const facadeDistance=Math.hypot(center.x-carX,center.y-carY);
-   if(facadeDistance<2600)facadeCandidates.push({ring:buildingRing,height,tags:t,centerX:center.x,centerY:center.y});
+   if(facadeDistance<4000)facadeCandidates.push({ring:buildingRing,height,tags:t,centerX:center.x,centerY:center.y});
    if(!osmBuildingSectors.has(sectorKey))osmBuildingSectors.set(sectorKey,[]);
    const hierarchy=buildingRing.map(p=>world(p.x,p.y,0));
    const polygonGeometry=new Cesium.PolygonGeometry({
@@ -668,13 +668,13 @@ function addTree(p,tags,batch){
 function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const center=coords.reduce((a,p)=>({x:a.x+p.x/coords.length,y:a.y+p.y/coords.length}),{x:0,y:0});
  const taggedFloors=parseFloat(tags['building:levels']);
- const floorLimit=lod>=2?5:lod===1?10:16;
+ const floorLimit=lod>=2?7:lod===1?12:18;
  const floors=Math.min(floorLimit,Math.max(1,Number.isFinite(taggedFloors)&&taggedFloors>0?Math.round(taggedFloors):Math.floor(height/2.9)));
  const floorHeight=Cesium.Math.clamp(height/Math.max(1,floors),2.35,4.2);
  const add=o=>batch.push(viewer.entities.add(o));
  const type=String(tags.building||'').toLowerCase(),material=String(tags['building:material']||'').toLowerCase();
- const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||type==='apartments'||type==='residential');
- const rawFacade=tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':type==='apartments'?'#c4b8a8':'#c9c0b1');
+ const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type));
+ const rawFacade=tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1');
  const trim=material.includes('wood')?'#72583f':material.includes('metal')?'#626c70':type==='industrial'?'#777d7e':'#e0d7c7';
  const glass=tags['window:colour']||tags['window:colour:colour']||(type==='retail'?'#385b69':'#486b7a');
  const roofZ=height+.06,roof=coords.map(p=>world(p.x,p.y,roofZ));
@@ -686,7 +686,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const taggedRoofShape=String(tags['roof:shape']||'').toLowerCase();
  // W wielu obrysach OSM brak roof:shape. Dla domów jednorodzinnych
  // przyjmujemy typowy dach dwuspadowy zamiast sztucznie płaskiego stropu.
- const roofShape=taggedRoofShape||(coords.length>=4&&['house','detached','semidetached_house','bungalow','church','chapel'].includes(type)?'gabled':'');
+ const roofShape=taggedRoofShape||(coords.length>=4&&['house','detached','semidetached_house','bungalow','cabin','hut','church','chapel'].includes(type)?'gabled':'');
  const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal','skillion','lean_to','shed','mansard'].includes(roofShape)&&coords.length>=4;
  if(!pitchedRoof)add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
  if(pitchedRoof){
@@ -898,7 +898,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  }
  // Rury spustowe przy narożnikach: drobny detal widoczny z poziomu ulicy.
  // Ograniczone do najbliższego LOD, aby nie mnożyć encji w dalszych sektorach.
- if(lod===0&&height>=3.5&&['house','detached','semidetached_house','bungalow','apartments','residential','commercial','retail'].includes(type)){
+ if(lod===0&&height>=3.5&&['house','detached','semidetached_house','bungalow','apartments','residential','dormitory','commercial','retail','office','school'].includes(type)){
   const pipeColor=Cesium.Color.fromCssColorString('#555b5c');
   const pipeHeight=Math.max(2.8,Math.min(height-.35,9));
   for(const index of [0,Math.floor(coords.length/2)]){
@@ -925,7 +925,7 @@ async function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
  if(!force&&(moved<220||performance.now()-lastFacadeRefresh<5000))return;
  // Odświeżaj szczegóły po dłuższym przejechaniu, ograniczając koszt sortowania i przebudowy encji.
- const detailRadius=760;
+ const detailRadius=950;
  const minX=Math.floor((carX-detailRadius)/FACADE_GRID_SIZE),maxX=Math.floor((carX+detailRadius)/FACADE_GRID_SIZE);
  const minY=Math.floor((carY-detailRadius)/FACADE_GRID_SIZE),maxY=Math.floor((carY+detailRadius)/FACADE_GRID_SIZE);
  const nearby=[];
