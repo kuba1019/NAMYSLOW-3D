@@ -411,6 +411,17 @@ async function loadOSM(){
   sectorIndex++;
   status.textContent='Optymalizacja budynków: sektor '+sectorIndex+'/'+osmBuildingSectors.size+'…';await new Promise(resolve=>setTimeout(resolve,0));
  }
+ // Nie odsłaniaj ekranu miasta, dopóki Cesium nie przygotuje wszystkich
+ // sektorów brył budynków OSM. Samo dodanie Primitive do sceny nie oznacza,
+ // że geometria jest już gotowa do pierwszego renderowania.
+ if(osmBuildingPrimitives.length){
+  status.textContent='Przygotowywanie geometrii budynków 3D…';
+  await Promise.all(osmBuildingPrimitives.map(async(primitive,index)=>{
+   try{if(primitive.readyPromise)await primitive.readyPromise;}
+   catch(error){console.warn('Nie udało się przygotować sektora budynków '+(index+1),error);}
+   if(index%8===0){status.textContent='Gotowe sektory budynków 3D: '+(index+1)+'/'+osmBuildingPrimitives.length;await new Promise(resolve=>setTimeout(resolve,0));}
+  }));
+ }
  osmBuildingSectors.clear();
  updateBuildingSectorVisibility(true);
  // Dodawaj szczegóły w porcjach z zawieszonymi zdarzeniami EntityCollection.
