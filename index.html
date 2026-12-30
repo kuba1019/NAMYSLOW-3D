@@ -527,8 +527,8 @@ async function pumpOSMTileQueue(){
    const box=[south,west,north,east].map(v=>v.toFixed(6)).join(',');
    const query='[out:json][timeout:18];(way["highway"]('+box+');way["building"]('+box+');node["natural"="tree"]('+box+');way["natural"="tree_row"]('+box+');node["highway"~"crossing|traffic_signals|street_lamp|stop|give_way|bus_stop"]('+box+');node["amenity"~"bench|waste_basket|bicycle_parking|post_box|vending_machine"]('+box+');node["emergency"="fire_hydrant"]('+box+');node["barrier"="bollard"]('+box+');way["leisure"]('+box+');way["landuse"]('+box+'););out geom;';
    let result=null,lastError=null;
-   for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-    try{const response=await fetch(url,{method:'POST',body:query,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(20000)});if(!response.ok)throw new Error('HTTP '+response.status);result=await response.json();break;}catch(error){lastError=error;}
+   for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.nchc.org.tw/api/interpreter']){
+    try{const response=await fetch(url,{method:'POST',body:query,headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error('HTTP '+response.status);result=await response.json();break;}catch(error){lastError=error;}
    }
    if(!result){osmTileRetryAfter.set(key,performance.now()+45000);status.textContent='Doczytywanie otoczenia: kafel '+key+' niedostępny — ponowię próbę.';osmTilePending.delete(key);continue;}
    const newRoads=[],sectorInstances=new Map(),newFacades=[],tileBatch=[],tileTrees=[],tileGreenAreas=[],tileCrossings=[],tileStreetObjects=[];let addedRoads=0,addedBuildings=0,processedElements=0;
