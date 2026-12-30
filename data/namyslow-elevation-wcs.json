@@ -1,0 +1,37 @@
+{
+  "generatedAt": "2026-12-30T08:40:36Z",
+  "services": {
+    "NMPT_WCS_ASCII": {
+      "url": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMPT/GRID1/WCS/DigitalSurfaceModel",
+      "service": "WCS",
+      "error": "<urlopen error timed out>"
+    },
+    "NMT_WCS_ASCII": {
+      "url": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModel",
+      "service": "WCS",
+      "error": "<urlopen error timed out>"
+    },
+    "NMT_WCS_TIFF": {
+      "url": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF",
+      "service": "WCS",
+      "error": "<urlopen error timed out>"
+    },
+    "NMT_WFS_SHEETS": {
+      "url": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NumerycznyModelTerenuEVRF2007/WFS/Skorowidze",
+      "service": "WFS",
+      "error": "<urlopen error timed out>"
+    },
+    "NMPT_WFS_SHEETS_EVRF": {
+      "url": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NumerycznyModelPokryciaTerenuEVRF2007/WFS/Skorowidze",
+      "service": "WFS",
+      "error": "<urlopen error timed out>"
+    },
+    "NMPT_WMS_SHEETS": {
+      "url": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMPT/WMS/SkorowidzeWUkladzieEVRF2007",
+      "service": "WMS",
+      "error": "<urlopen error timed out>"
+    }
+  },
+  "status": "unavailable_from_github_runner",
+  "diagnostic": "All configured official GUGiK endpoints timed out or failed from this GitHub Actions runner; no layer names or download URLs were guessed."
+}
