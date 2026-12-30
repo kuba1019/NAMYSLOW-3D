@@ -28,6 +28,7 @@ const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 // Pokazuj na ekranie startowym ten sam etap, który raportują moduły OSM i GUGiK.
 const loadingStatusObserver=new MutationObserver(()=>{const target=$('loadingStatus');if(target)target.textContent=status.textContent;});
 loadingStatusObserver.observe(status,{childList:true,characterData:true,subtree:true});
+ if(window.NAMYSLOW_GUGIK_DIAGNOSTICS&&window.NAMYSLOW_GUGIK_DIAGNOSTICS.state==='loading')window.NAMYSLOW_GUGIK_DIAGNOSTICS.stage=status.textContent;
 let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='air',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 let roadSpatialGrid=new Map();const ROAD_GRID_SIZE=250;
 let roadSpatialNextSegmentId=0;
@@ -1665,7 +1666,7 @@ async function loadGugikBuildingGeometry(){
   return;
  }
  if(!window.JSZip){toast('Nie załadowała się biblioteka ZIP');return;}
- gugikLoading=true;gugikAbortController=new AbortController();$('gugikLoad').disabled=false;$('gugikLoad').textContent='ANULUJ IMPORT';
+ gugikLoading=true;gugikAbortController=new AbortController();window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'loading',stage:'Rozpoczynanie importu GUGiK…',startedAt:new Date().toISOString()};$('gugikLoad').disabled=false;$('gugikLoad').textContent='ANULUJ IMPORT';
  const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy';
  const headers={apikey:'sb_publishable_T-WWba8IAQOiWDiR3XOvAQ_7qqreqlu'};
  try{
@@ -1937,9 +1938,11 @@ async function loadGugikBuildingGeometry(){
   updateBuildingSectorVisibility(true);
   $('gugikLoad').textContent='GEOMETRIA: WŁ.';
   status.textContent='GUGiK '+modelLevel+' załadowany: '+buildings+' budynków / '+faces+' powierzchni. Pliki XML pominięte: '+skipped+'; poza Namysłowem: '+outside+'; nieudane triangulacje: '+badRings+'.';
+  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:'ready',modelLevel,buildings,faces,files:files.length,skippedXML:skipped,processedBuildings,polygons:processedPolygons,coordinateRings,outside,badRings,crs:[...encounteredCRS],finishedAt:new Date().toISOString()};
   toast('Załadowano modele budynków GUGiK');
  }catch(e){
   console.error(e);
+  window.NAMYSLOW_GUGIK_DIAGNOSTICS={state:e&&e.name==='AbortError'?'aborted':'error',error:e&&e.message||String(e),failedAt:new Date().toISOString()};
   // Nie pozostawiaj niegotowej lub uszkodzonej prymitywy po nieudanym imporcie.
   if(gugikBuildingPrimitive){try{viewer.scene.primitives.remove(gugikBuildingPrimitive);}catch(_){}gugikBuildingPrimitive=null;}
   updateBuildingSectorVisibility(true);
