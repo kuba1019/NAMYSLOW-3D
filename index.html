@@ -1538,6 +1538,14 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
     const balconyWidth=blockReference?balconyShape.width:balconyShape.width*.88;
     const balcony=world(x,y+ny*sign*(balconyShape.depth*.58),z-.36);
     add({position:balcony,orientation:q,box:{dimensions:new Cesium.Cartesian3(balconyWidth,balconyShape.depth,balconyShape.slab),material:balconyColor}});
+    // Obróbka krawędzi płyty: cienki kapinos, czoło betonu i spodnia
+    // powierzchnia balkonu. Elementy pozostają w bliskim LOD.
+    const balconyFront=world(x+nx*sign*(balconyShape.depth*.98),y+ny*sign*(balconyShape.depth*.98),z-.36);
+    add({position:balconyFront,orientation:q,box:{dimensions:new Cesium.Cartesian3(balconyWidth,.055,.12),material:Cesium.Color.fromCssColorString('#777a77')}});
+    const balconyDrip=world(x+nx*sign*(balconyShape.depth*.99),y+ny*sign*(balconyShape.depth*.99),z-.445);
+    add({position:balconyDrip,orientation:q,box:{dimensions:new Cesium.Cartesian3(balconyWidth+.06,.075,.035),material:Cesium.Color.fromCssColorString('#4e5658')}});
+    const balconySoffit=world(x+nx*sign*(balconyShape.depth*.48),y+ny*sign*(balconyShape.depth*.48),z-.455);
+    add({position:balconySoffit,orientation:q,box:{dimensions:new Cesium.Cartesian3(balconyWidth*.92,balconyShape.depth*.82,.035),material:Cesium.Color.fromCssColorString('#c4c0b7')}});
     // Wsporniki pod płytą i zróżnicowane boczne policzki nadają balkonowi pełniejszą bryłę.
     if(balconyPattern===0||balconyPattern===2){
      for(const side of [-1,1]){
