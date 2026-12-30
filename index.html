@@ -1828,7 +1828,7 @@ async function loadGugikBuildingGeometry(){
   };
   for(let fi=0;fi<files.length;fi++){
    if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');
-   status.textContent='Odczyt CityGML '+(fi+1)+'/'+files.length+'…';reportGugikProgress({processedFiles:fi+1,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});
+   status.textContent='Odczyt CityGML '+(fi+1)+'/'+files.length+'…';reportGugikProgress({processedFiles:fi, currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});
    const doc=new DOMParser().parseFromString(await files[fi].async('text'),'application/xml');
    if(xmlSamples.length<8&&doc.documentElement){xmlSamples.push({file:files[fi].name,root:doc.documentElement.localName,namespace:doc.documentElement.namespaceURI||'',srsName:doc.documentElement.getAttribute('srsName')||''});window.NAMYSLOW_GUGIK_DIAGNOSTICS.xmlSamples=xmlSamples.slice();}
    if(doc.querySelector('parsererror')){skipped++;continue;}
@@ -1839,7 +1839,7 @@ async function loadGugikBuildingGeometry(){
     let buildingAdded=false;
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
-     if(++processedPolygons%80===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');await new Promise(resolve=>setTimeout(resolve,0));}
+     if(++processedPolygons%80===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');reportGugikProgress({processedFiles:fi,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});await new Promise(resolve=>setTimeout(resolve,0));}
      const ring=poly.getElementsByTagNameNS('*','exterior')[0]||poly;
      let pos=ring.getElementsByTagNameNS('*','posList')[0]||null;
      const posNodes=pos?[]:Array.from(ring.getElementsByTagNameNS('*','pos'));
@@ -2064,7 +2064,8 @@ function showGugikDiagnostics(refreshOnly=false){
  const rows=[
   ['Stan importu',data.state||'brak danych'],
   ['Pobrano ZIP',progress.downloadedBytes!=null?(progress.downloadedBytes/1048576).toFixed(1)+' MB / '+(progress.totalBytes?((progress.totalBytes/1048576).toFixed(1)+' MB'):'rozmiar nieznany'):'—'],
-  ['Pliki przetworzone',progress.processedFiles!=null?(progress.processedFiles+' / '+(progress.files||'?')):'—'],
+  ['Pliki zakończone / wszystkie',progress.processedFiles!=null?(progress.processedFiles+' / '+(progress.files||'?')):'—'],
+  ['Aktualny plik CityGML',progress.currentFile||'—'],
   ['Budynki przeanalizowane',progress.processedBuildings??'—'],
   ['Poligony przeanalizowane',progress.processedPolygons??'—'],
   ['Pierścienie współrzędnych',progress.coordinateRings??'—'],
