@@ -924,8 +924,12 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  // Dachy spadziste dostają osobne połacie; nie rysujemy pod nimi płaskiej pokrywy.
  const taggedRoofShape=String(tags['roof:shape']||'').toLowerCase();
  // W wielu obrysach OSM brak roof:shape. Dla domów jednorodzinnych
- // przyjmujemy typowy dach dwuspadowy zamiast sztucznie płaskiego stropu.
- const roofShape=taggedRoofShape||(coords.length>=4&&['house','detached','semidetached_house','bungalow','cabin','hut','church','chapel','terrace'].includes(type)?'gabled':'');
+ // oraz małych, niskich obiektów oznaczonych ogólnie jako residential
+ // przyjmujemy dach dwuspadowy. Duże bloki zachowują dach płaski.
+ let footprintArea=0;for(let k=0;k<coords.length;k++){const a=coords[k],b=coords[(k+1)%coords.length];footprintArea+=a.x*b.y-b.x*a.y;}footprintArea=Math.abs(footprintArea)*.5;
+ const smallResidentialHouse=type==='residential'&&floors<=2&&footprintArea>=24&&footprintArea<=220;
+ const houseRoofType=['house','detached','semidetached_house','bungalow','cabin','hut','church','chapel','terrace'].includes(type)||smallResidentialHouse;
+ const roofShape=taggedRoofShape||(coords.length>=4&&houseRoofType?'gabled':'');
  const domedRoof=['dome','onion'].includes(roofShape)&&coords.length>=4;
  const pitchedRoof=['gabled','half-hipped','saltbox','hipped','pyramidal','skillion','lean_to','shed','mansard'].includes(roofShape)&&coords.length>=4;
  if(!pitchedRoof&&!domedRoof)add({polygon:{hierarchy:roof,perPositionHeight:true,material:roofColor,outline:true,outlineColor:Cesium.Color.fromCssColorString('#343638'),closeTop:true}});
