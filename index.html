@@ -2526,6 +2526,22 @@ function toggleMeshPick(){
  }
 }
 let nmtTerrainPrimitives=new Map();
+window.NAMYSLOW_NMT_HEIGHT_TILES=window.NAMYSLOW_NMT_HEIGHT_TILES||{};
+function sampleNamyslowNmtHeight(lon,lat){
+ if(!window.proj4||!Number.isFinite(lon)||!Number.isFinite(lat))return null;
+ let xy;try{xy=window.proj4('EPSG:4326','EPSG:2180',[lon,lat]);}catch(_){return null;}
+ const tiles=Object.values(window.NAMYSLOW_NMT_HEIGHT_TILES||{});
+ for(let ti=tiles.length-1;ti>=0;ti--){
+  const t=tiles[ti],b=t.bbox;
+  if(xy[0]<b[0]||xy[0]>b[2]||xy[1]<b[1]||xy[1]>b[3])continue;
+  const px=Math.max(0,Math.min(t.width-1,Math.round((xy[0]-b[0])/(b[2]-b[0])*(t.width-1))));
+  const py=Math.max(0,Math.min(t.height-1,Math.round((b[3]-xy[1])/(b[3]-b[1])*(t.height-1))));
+  const v=Number(t.raster[py*t.width+px]);
+  if(Number.isFinite(v)&&(!Number.isFinite(t.noData)||v!==t.noData))return v;
+  for(let radius=1;radius<=3;radius++)for(let y=Math.max(0,py-radius);y<=Math.min(t.height-1,py+radius);y++)for(let x=Math.max(0,px-radius);x<=Math.min(t.width-1,px+radius);x++){const q=Number(t.raster[y*t.width+x]);if(Number.isFinite(q)&&(!Number.isFinite(t.noData)||q!==t.noData))return q;}
+ }
+ return null;
+}
 let nmtTileOffset={x:0,y:0};
 async function inspectNmtWcs(){
  const panel=$('meshResult');panel.innerHTML='';panel.style.display='block';
@@ -2698,6 +2714,7 @@ async function inspectNmtWcs(){
        const instance=new Cesium.GeometryInstance({geometry,attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString('#a6a18b'))}});
        const primitive=new Cesium.Primitive({geometryInstances:instance,appearance:new Cesium.PerInstanceColorAppearance({flat:false,translucent:false,closed:false,faceForward:true}),asynchronous:false});
        const tileKey=bbox.join(',');
+       window.NAMYSLOW_NMT_HEIGHT_TILES[tileKey]={bbox:bbox.slice(),width,height,raster,noData};
        const previous=nmtTerrainPrimitives.get(tileKey);
        const maxTiles=LOW_POWER_DEVICE?4:9;
        if(!previous&&nmtTerrainPrimitives.size>=maxTiles)throw new Error('Osiągnięto bezpieczny limit '+maxTiles+' kafli NMT dla tego urządzenia. Usuń/odśwież scenę przed dodawaniem kolejnych obszarów.');
@@ -3065,7 +3082,7 @@ async function loadGugikBuildingGeometry(){
     for(let hashIndex=0;hashIndex<buildingId.length;hashIndex++){buildingHash^=buildingId.charCodeAt(hashIndex);buildingHash=Math.imul(buildingHash,16777619);}
     const wallSlot=(buildingHash>>>0)%wallPalette.length,roofSlot=((buildingHash>>>5)>>>0)%roofPalette.length;
     if(processedBuildings%20===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');status.textContent='Analiza CityGML '+modelLevel+': '+processedBuildings+' budynków, '+faces+' powierzchni…';reportGugikProgress({processedFiles:fi+1,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});await new Promise(resolve=>setTimeout(resolve,0));}
-    let buildingAdded=false;
+    let buildingAdded=false,buildingMinZ=Infinity,buildingLonSum=0,buildingLatSum=0,buildingPointCount=0;const buildingTriangles=[];
     const polygons=Array.from(b.getElementsByTagNameNS('*','Polygon'));
     for(const poly of polygons){
      if(++processedPolygons%80===0){if(gugikAbortController.signal.aborted)throw new DOMException('Import anulowany.','AbortError');reportGugikProgress({processedFiles:fi,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings});await new Promise(resolve=>setTimeout(resolve,0));}
@@ -3120,7 +3137,8 @@ async function loadGugikBuildingGeometry(){
       const x=raw[k],y=raw[k+1],z=dim===3?raw[k+2]:0;
       if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))continue;
       const ll=transform(x,y,srs);if(!ll||!Number.isFinite(ll[0])||!Number.isFinite(ll[1]))continue;
-      lls.push(ll);verts.push(Cesium.Cartesian3.fromDegrees(ll[0],ll[1],z));
+      lls.push([ll[0],ll[1],z]);verts.push(Cesium.Cartesian3.fromDegrees(ll[0],ll[1],z));
+      buildingMinZ=Math.min(buildingMinZ,z);buildingLonSum+=ll[0];buildingLatSum+=ll[1];buildingPointCount++;
      }
      if(verts.length>3&&Cesium.Cartesian3.distance(verts[0],verts[verts.length-1])<.03){verts.pop();lls.pop();}
      if(verts.length<3)continue;
@@ -3135,24 +3153,25 @@ async function loadGugikBuildingGeometry(){
      let parent=poly.parentElement,isRoof=false,isWall=false;
      while(parent&&parent!==b){if(parent.localName==='RoofSurface')isRoof=true;if(parent.localName==='WallSurface')isWall=true;parent=parent.parentElement;}
      const bucket=getMeshBucket(isRoof?'roof':isWall?'wall':'other',isRoof?roofSlot:isWall?wallSlot:0);
-     // Każdy trójkąt dostaje własne wierzchołki i normalną płaską.
-     // Dzięki temu ściany i dachy LoD2 reagują na światło zamiast wyglądać jak nieoświetlone płaszczyzny.
-     for(let ti=0;ti+2<indices.length;ti+=3){
-      const a=verts[indices[ti]],b=verts[indices[ti+1]],c=verts[indices[ti+2]];
-      const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;
-      let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-      const length=Math.hypot(nx,ny,nz)||1;nx/=length;ny/=length;nz/=length;
-      const baseVertex=bucket.positions.length/3;
-      for(const point of [a,b,c]){
-       bucket.positions.push(point.x,point.y,point.z);
-       bucket.normals.push(nx,ny,nz);
-      }
-      bucket.indices.push(baseVertex,baseVertex+1,baseVertex+2);
-     }
+     for(let ti=0;ti+2<indices.length;ti+=3)buildingTriangles.push({bucket,points:[lls[indices[ti]],lls[indices[ti+1]],lls[indices[ti+2]]]});
      faces++;buildingAdded=true;
      if(faces>=60000)break;
     }
-    if(buildingAdded)buildings++;
+    if(buildingAdded){
+     const centerLon=buildingPointCount?buildingLonSum/buildingPointCount:NaN,centerLat=buildingPointCount?buildingLatSum/buildingPointCount:NaN;
+     const sampledGround=sampleNamyslowNmtHeight(centerLon,centerLat);
+     const groundZ=Number.isFinite(sampledGround)?sampledGround:CITY_GROUND_HEIGHT;
+     const verticalShift=Number.isFinite(buildingMinZ)?groundZ-buildingMinZ:0;
+     for(const tri of buildingTriangles){
+      const pts=tri.points.map(p=>Cesium.Cartesian3.fromDegrees(p[0],p[1],p[2]+verticalShift));
+      const a=pts[0],bb=pts[1],c=pts[2],ux=bb.x-a.x,uy=bb.y-a.y,uz=bb.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;
+      let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const length=Math.hypot(nx,ny,nz)||1;nx/=length;ny/=length;nz/=length;
+      const baseVertex=tri.bucket.positions.length/3;
+      for(const point of pts){tri.bucket.positions.push(point.x,point.y,point.z);tri.bucket.normals.push(nx,ny,nz);}
+      tri.bucket.indices.push(baseVertex,baseVertex+1,baseVertex+2);
+     }
+     buildings++;
+    }
     if(faces>=60000)break;
    }
    reportGugikProgress({processedFiles:fi+1,currentFile:files[fi].name,processedBuildings,processedPolygons,coordinateRings,validBuildings:buildings,surfaces:faces,outside,badRings,skippedXML:skipped,limitReached:faces>=60000});
