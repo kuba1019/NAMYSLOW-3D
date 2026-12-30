@@ -868,7 +868,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const reymontaReference=isReymontaBlock(tags);
  const blockReference=['apartments','residential','dormitory'].includes(type)||Number.isFinite(taggedFloors)&&taggedFloors>=3;
  const hasBalconies=String(tags.balcony||'').toLowerCase()!=='no'&&(String(tags.balcony||'').toLowerCase()==='yes'||['apartments','residential','dormitory'].includes(type)||reymontaReference);
- const rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(reymontaReference?'#c9c9c3':material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1');
+ const egibFacadePalette={m:'#d2c4ad',g:'#c8b7a0',t:'#aeb7bb',k:'#d8c99f',z:'#d5d9c9',b:'#b9c5c8',h:'#d6c1a0',p:'#aeb1ad',s:'#b9b9b1',i:'#c8c0b3'},rawFacade=tags['building:facade:colour']||tags['building:colour']||tags['building:colour:colour'],facade=rawFacade||(reymontaReference?'#c9c9c3':material.includes('brick')?'#a8755f':material.includes('limestone')?'#c7bea8':material.includes('sandstone')?'#b99b78':material.includes('stone')?'#aaa69b':material.includes('concrete')?'#999b98':material.includes('plaster')?'#d0c8b8':material.includes('wood')?'#987b5c':material.includes('metal')?'#858d90':material.includes('glass')?'#66828a':egibFacadePalette[String(tags['egib:kind']||'').toLowerCase()]||(type==='industrial'?'#92938f':type==='retail'?'#c2b9a8':['apartments','dormitory'].includes(type)?'#c4b8a8':type==='residential'?'#c9c0b1':type==='school'?'#d2c7ae':type==='hospital'?'#d8d5ca':type==='office'?'#aeb9bd':'#c9c0b1'));
  const trim=material.includes('wood')?'#72583f':material.includes('metal')?'#626c70':reymontaReference?'#e1d9c9':type==='industrial'?'#777d7e':'#e0d7c7';
  const glass=tags['window:colour']||tags['window:colour:colour']||(type==='retail'?'#385b69':'#486b7a');
  const roofZ=height+.06,roof=coords.map(p=>world(p.x,p.y,roofZ));
@@ -1511,14 +1511,18 @@ function addCrossing(point,roads,batch){
  viewer.scene.primitives.add(stripes);batch.push(stripes);
 }
 function buildingColor(t){
- const material=String(t['building:material']||'').toLowerCase(),type=String(t.building||'').toLowerCase();
- const fallback=material.includes('brick')?'#a8755f':material.includes('stone')?'#b7b0a2':material.includes('wood')?'#987b5c':material.includes('concrete')?'#999b98':type==='industrial'?'#9b9b91':type==='church'?'#b8a78d':type==='retail'?'#b9b3a5':type==='house'||type==='detached'?'#c9bba8':'#c6c4bd';
- const raw=t['building:facade:colour']||t['building:colour']||t['building:colour:colour']|| (isReymontaBlock(t)?'#c9c9c3':fallback);
- try{return Cesium.Color.fromCssColorString(String(raw)).withAlpha(.97)}catch(_){return Cesium.Color.fromCssColorString(fallback).withAlpha(.97)}
+ const material=String(t['building:material']||'').toLowerCase(),type=String(t.building||'').toLowerCase(),kind=String(t['egib:kind']||'').toLowerCase();
+ const cadastralPalette={m:'#d2c4ad',g:'#c8b7a0',t:'#aeb7bb',k:'#d8c99f',z:'#d5d9c9',b:'#b9c5c8',h:'#d6c1a0',p:'#aeb1ad',s:'#b9b9b1',i:'#c8c0b3'};
+ const typedPalette={residential:'#d2c4ad',apartments:'#c8c5bd',commercial:'#c8b7a0',transportation:'#aeb7bb',civic:'#d8c99f',hospital:'#d5d9c9',office:'#b9c5c8',retail:'#d6c1a0',industrial:'#aeb1ad',warehouse:'#b9b9b1',house:'#d8c4a8',detached:'#d8c4a8',church:'#c9b99d'};
+ const fallback=material.includes('brick')?'#a8755f':material.includes('stone')?'#b7b0a2':material.includes('wood')?'#987b5c':material.includes('concrete')?'#999b98':(cadastralPalette[kind]||typedPalette[type]||(isReymontaBlock(t)?'#c9c9c3':'#c6c4bd'));
+ const raw=t['building:facade:colour']||t['building:colour']||t['building:colour:colour']||(isReymontaBlock(t)?'#c9c9c3':fallback);
+ try{return Cesium.Color.fromCssColorString(String(raw)).withAlpha(.98)}catch(_){return Cesium.Color.fromCssColorString(fallback).withAlpha(.98)}
 }
 function roofCap(h,height,t){
- const type=String(t.building||'');
- let col;try{col=Cesium.Color.fromCssColorString(String(t['roof:colour']||(/house|detached|terrace|church|residential|yes/.test(type)?'#a4523d':'#6f7478')));}catch(e){}
+ const type=String(t.building||'').toLowerCase(),kind=String(t['egib:kind']||'').toLowerCase();
+ const roofPalette={m:'#985b45',g:'#777a78',t:'#626e73',k:'#8b5545',z:'#777d73',b:'#596b73',h:'#986c4c',p:'#686d6e',s:'#747a79',i:'#8b6653'};
+ const fallback=roofPalette[kind]||(/house|detached|terrace|church|residential|yes/.test(type)?'#a4523d':'#6f7478');
+ let col;try{col=Cesium.Color.fromCssColorString(String(t['roof:colour']||fallback));}catch(e){}
  return new Cesium.GeometryInstance({geometry:new Cesium.PolygonGeometry({polygonHierarchy:new Cesium.PolygonHierarchy(h),height:height+.03,vertexFormat:Cesium.PerInstanceColorAppearance.VERTEX_FORMAT}),attributes:{color:Cesium.ColorGeometryInstanceAttribute.fromColor(col||Cesium.Color.GRAY)}});
 }
 function roadWidth(t,tags={}){
