@@ -45,7 +45,6 @@ window.__NAMYSLOW_MAIN_STARTED=false;
 </script>
 <script>
 (()=>{window.__NAMYSLOW_MAIN_STARTED=true;'use strict';
-const $=id=>document.getElementById(id),status=$('status');status.textContent='JavaScript uruchomiony — przygotowanie silnika 3D…';let driveRoads=[];
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 // Pokazuj na ekranie startowym ten sam etap, który raportują moduły OSM i GUGiK.
 const loadingStatusObserver=new MutationObserver(()=>{const currentStage=status.textContent;const target=$('loadingStatus');if(target)target.textContent=currentStage;const diagnostics=window.NAMYSLOW_GUGIK_DIAGNOSTICS;if(diagnostics&&diagnostics.state==='loading'){diagnostics.stage=currentStage;diagnostics.updatedAt=new Date().toISOString();}});
