@@ -38,7 +38,7 @@ const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 // Pokazuj na ekranie startowym ten sam etap, który raportują moduły OSM i GUGiK.
 const loadingStatusObserver=new MutationObserver(()=>{const currentStage=status.textContent;const target=$('loadingStatus');if(target)target.textContent=currentStage;const diagnostics=window.NAMYSLOW_GUGIK_DIAGNOSTICS;if(diagnostics&&diagnostics.state==='loading'){diagnostics.stage=currentStage;diagnostics.updatedAt=new Date().toISOString();}});
 loadingStatusObserver.observe(status,{childList:true,characterData:true,subtree:true});
-let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='chase',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
+let viewer,streetLayer,satelliteLayer,orthoLayer,meshLayer,meshPickHandler,meshPickMode=false,satelliteOn=false,orthoOn=false,cameraMode='air',car,carPos,carX=0,carY=0,heading=0,speed=0,steer=0,follow=true,driving=false,osmRoads=0,osmBuildings=0,keys={},touch={},last=performance.now(),streetNames=[];
 let roadSpatialGrid=new Map();const ROAD_GRID_SIZE=250;
 let roadSpatialNextSegmentId=0;
 const loadedOSMElementIds=new Set();let osmInitialLoadComplete=false,osmStreamTileEntityRecords=new Map(),lastStreamTileCull=0,osmTileQueue=[],osmTilePending=new Set(),osmTileLoaded=new Set(),osmTileRetryAfter=new Map(),osmTileWorkerBusy=false,lastOSMTileSchedule=0,lastOSMTileScheduleX=Infinity,lastOSMTileScheduleY=Infinity;
@@ -3425,7 +3425,7 @@ function toggleLandmarkMode(){
 }
 function toggleSatellite(){if(!satelliteLayer){satelliteLayer=viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:new Cesium.Credit('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community')}));}if(orthoLayer){orthoLayer.show=false;orthoOn=false;$('ortho').textContent='ORTOFOTO';}satelliteOn=!satelliteOn;satelliteLayer.show=satelliteOn;streetLayer.show=!satelliteOn;$('satellite').textContent=satelliteOn?'MAPA OSM':'SATELITA';toast(satelliteOn?'Włączono zdjęcia satelitarne':'Włączono mapę ulic');}
 function updateDrivingCamera(){
- if(cameraMode==='air'){viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-38),420));}else if(cameraMode==='cockpit'){
+ if(cameraMode==='air'){viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-52),850));}else if(cameraMode==='cockpit'){
   viewer.camera.setView({destination:carOffset(0,1.25,1.48),orientation:{heading:heading,pitch:Cesium.Math.toRadians(-1),roll:0}});
  }else{
   viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-27),52));
