@@ -545,6 +545,7 @@ async function loadOfficialCadastralBuildings(){
   const pack=await response.json();
   if(!pack||pack.type!=='FeatureCollection'||pack.sourceCrs!=='urn:ogc:def:crs:EPSG::2177'||!Array.isArray(pack.features))throw new Error('Nieprawidłowy pakiet EGiB');
   const sectors=new Map(),addedCandidates=[];
+  const egibKindCounts={},egibFloorCount={known:0,missing:0};
   // Match cadastral footprints to nearby OSM metadata where possible. This
   // supplies observed facade/roof tags without changing the official outline.
   const osmMetadataGrid=new Map(),metadataCell=35;
@@ -580,17 +581,15 @@ async function loadOfficialCadastralBuildings(){
    if(!Number.isFinite(area)||Math.abs(area)<.5)continue;
    const center=ring.reduce((sum,p)=>({x:sum.x+p.x/ring.length,y:sum.y+p.y/ring.length}),{x:0,y:0});
    const rawFloors=parseInt(feature.properties&&feature.properties.kondygnacje_nadziemne,10);
-   const floors=Number.isFinite(rawFloors)&&rawFloors>0?Math.min(40,rawFloors):2;
+   const floors=Number.isFinite(rawFloors)&&rawFloors>0?Math.min(40,rawFloors):null;
    const matchedTags=findBuildingTags(center.x,center.y);
-   // Preserve the real OSM building category (apartments, house, industrial, etc.).
-   // Overwriting it with generic "yes" erased facade and roof styling for cadastral footprints.
+   // Nie zgaduj, czy budynek mieszkalny jest domem jednorodzinnym czy blokiem.
+   // Zachowaj kategorię EGiB, a dokładniejszy typ OSM wykorzystuj tylko jako uzupełnienie.
    const egibKind=String(feature.properties&&feature.properties.rodzaj||'').trim().toLowerCase();
-   const footprintArea=Math.abs(area)*.5;
-   // Małe, niskie budynki mieszkalne bez dokładniejszego tagu OSM
-   // traktuj jako domy, aby dostały typowe dachy spadziste i detale domów.
-   // Większe rzuty lub obiekty wielokondygnacyjne pozostają zabudową mieszkaniową.
-   const inferredType=egibKind==='m'&&floors<=2&&footprintArea>24&&footprintArea<220?'house':egibBuildingType(egibKind);
-   const tags={...matchedTags,building:matchedTags.building||inferredType,'egib:kind':egibKind,'building:levels':String(floors)};
+   egibKindCounts[egibKind||'brak']=(egibKindCounts[egibKind||'brak']||0)+1;
+   if(floors)egibFloorCount.known++;else egibFloorCount.missing++;
+   const egibId=String(feature.properties&&feature.properties.id_budynku||('feature-'+index));
+   const tags={...matchedTags,building:matchedTags.building||egibBuildingType(egibKind),'egib:kind':egibKind,'egib:id':egibId,...(floors?{'building:levels':String(floors)}:{})};
    const height=buildingWallHeight(tags);
    const sectorKey=Math.floor(center.x/500)+':'+Math.floor(center.y/500);
    if(!sectors.has(sectorKey))sectors.set(sectorKey,[]);
@@ -602,7 +601,7 @@ async function loadOfficialCadastralBuildings(){
     id:'egib-building-'+index
    }));
    sectors.get(sectorKey).push(roofCap(hierarchy,CITY_GROUND_HEIGHT+height,tags));
-   addedCandidates.push({id:'egib-building-'+index,ring,height,tags,centerX:center.x,centerY:center.y});
+   addedCandidates.push({id:'egib-building-'+index,egibId,floors,ring,height,tags,centerX:center.x,centerY:center.y});
    if(index%100===0){window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildingImport:index+'/'+maxFeatures};viewer.scene.requestRender();await new Promise(resolve=>setTimeout(resolve,0));}
   }
   for(const [key,instances] of sectors){
@@ -623,7 +622,7 @@ async function loadOfficialCadastralBuildings(){
   await refreshFacadeDetails(true);
   window.NAMYSLOW_OFFICIAL_BUILDINGS_READY=true;
   window.NAMYSLOW_OFFICIAL_BUILDINGS_COUNT=addedCandidates.length;
-  window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildings:addedCandidates.length,officialBuildingSource:'Powiat namysłowski EGiB / EPSG:2177'};
+  window.NAMYSLOW_LOAD_DIAGNOSTICS={...(window.NAMYSLOW_LOAD_DIAGNOSTICS||{}),officialBuildings:addedCandidates.length,officialBuildingSource:'Powiat namysłowski EGiB / EPSG:2177',egibKindCounts,egibFloorsKnown:egibFloorCount.known,egibFloorsMissing:egibFloorCount.missing,egibHeightPolicy:'kondygnacje EGiB; bez zgadywania typu dom/blok'};
   viewer.scene.requestRender();
   toast('Wczytano '+addedCandidates.length+' obrysów budynków EGiB');
  }catch(error){
