@@ -2133,13 +2133,13 @@ async function refreshStreetPhotoTextures(candidates){
   const ordered=candidates.filter(c=>c&&c.ring&&c.ring.length>=3&&!streetPhotoTextureEntities.has(c.id)&&(!streetPhotoTextureMisses.has(c.id)||Date.now()-streetPhotoTextureMisses.get(c.id)>300000)).map(c=>({...c,distance:Math.hypot(c.centerX-carX,c.centerY-carY)})).filter(c=>c.distance<180).sort((a,b)=>a.distance-b.distance).slice(0,5);
   for(const candidate of ordered){
    checked++;const geo=localToGeo(candidate.centerX,candidate.centerY),url=new URL('https://api.kartaview.org/2.0/photo/');
-   url.searchParams.set('lat',geo.lat.toFixed(7));url.searchParams.set('lng',geo.lon.toFixed(7));url.searchParams.set('zoomLevel','18');url.searchParams.set('itemsPerPage','30');url.searchParams.set('projection','PLANE');
+   url.searchParams.set('lat',geo.lat.toFixed(7));url.searchParams.set('lng',geo.lon.toFixed(7));url.searchParams.set('zoomLevel','18');url.searchParams.set('join','sequence');url.searchParams.set('orderBy','id');url.searchParams.set('orderDirection','desc');url.searchParams.set('itemsPerPage','30');url.searchParams.set('projection','PLANE');
    let payload;try{const response=await fetch(url.toString(),{mode:'cors',cache:'no-store',signal:AbortSignal.timeout(9000)});if(!response.ok)throw new Error('HTTP '+response.status);payload=await response.json();}catch(error){apiErrors.push(String(error));window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS={state:'api-error',error:String(error),checked,photosApplied:streetPhotoTextureEntities.size,updatedAt:new Date().toISOString()};continue;}
    const raw=payload&&payload.result&&payload.result.data,photos=Array.isArray(raw)?raw:raw?[raw]:[];photosFound+=photos.length;let best=null,bestScore=Infinity;
    for(const record of photos){
     const p=record&&record.data?record.data:record;if(!p||String(p.projection||'').toUpperCase()!=='PLANE')continue;
-    const lat=Number(p.lat),lon=Number(p.lng),heading=Number(p.heading),fov=Number(p.fieldOfView),image=String(p.fileurlProc||p.fileurl||'');
-    if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(heading)||!Number.isFinite(fov)||fov<25||fov>110||!/^https:\/\//i.test(image)||image.includes('[[sizeprefix]]'))continue;
+    const lat=Number(p.lat),lon=Number(p.lng),heading=Number(p.heading),fov=Number(p.fieldOfView),image=String(p.fileurlProc||p.fileurl||''),projection=String(p.projection||'').toUpperCase();
+    if(projection!=='PLANE'||!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(heading)||!Number.isFinite(fov)||fov<25||fov>110||!/^https:\/\//i.test(image)||image.includes('[[sizeprefix]]'))continue;
     const photo=projectLocal(lat,lon),centerDist=Math.hypot(photo.x-candidate.centerX,photo.y-candidate.centerY);if(centerDist<3||centerDist>38)continue;
     for(let i=0;i<candidate.ring.length;i++){
      const p1=candidate.ring[i],p2=candidate.ring[(i+1)%candidate.ring.length],dx=p2.x-p1.x,dy=p2.y-p1.y,len=Math.hypot(dx,dy);if(len<4.5||len>32)continue;
