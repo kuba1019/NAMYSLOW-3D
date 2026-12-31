@@ -66,6 +66,8 @@ function indexRoadSegments(roads,reset=false){
 function rebuildRoadSpatialIndex(roads){indexRoadSegments(roads,true);}
 let osmFacadeCandidates=[],osmFacadeGrid=new Map(),facadeDetailEntities=[],facadeDetailGroups=new Map(),lastFacadeRefreshX=0,lastFacadeRefreshY=0,lastFacadeRefresh=0;
 let lastFacadeSignature='',facadeBuildToken=0;
+let streetPhotoSearchBusy=false,lastStreetPhotoSearchAt=0;
+const streetPhotoTextureEntities=new Map(),streetPhotoTextureMisses=new Set();
 const FACADE_GRID_SIZE=300;
 // Budżet detali elewacji dopasowany do słabszych telefonów.
 // Zachowujemy najbliższe budynki; ograniczamy tylko liczbę dalszych fasad.
@@ -2121,6 +2123,39 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  }
 }
 
+function localToGeo(x,y){return {lat:CENTER.lat+y/6378137*180/Math.PI,lon:CENTER.lon+x/(6378137*Math.cos(CENTER.lat*Math.PI/180))*180/Math.PI};}
+function photoBearing(a,b,c,d){const r=Math.PI/180,p=a*r,q=c*r,dl=(d-b)*r,y=Math.sin(dl)*Math.cos(q),x=Math.cos(p)*Math.sin(q)-Math.sin(p)*Math.cos(q)*Math.cos(dl);return (Math.atan2(y,x)*180/Math.PI+360)%360;}
+function photoAngleDiff(a,b){return Math.abs(((a-b+540)%360)-180);}
+async function refreshStreetPhotoTextures(candidates){
+ if(streetPhotoSearchBusy||performance.now()-lastStreetPhotoSearchAt<18000)return;
+ streetPhotoSearchBusy=true;lastStreetPhotoSearchAt=performance.now();let checked=0,added=0;
+ try{
+  const ordered=candidates.filter(c=>c&&c.ring&&c.ring.length>=3&&!streetPhotoTextureEntities.has(c.id)&&!streetPhotoTextureMisses.has(c.id)).map(c=>({...c,distance:Math.hypot(c.centerX-carX,c.centerY-carY)})).filter(c=>c.distance<180).sort((a,b)=>a.distance-b.distance).slice(0,5);
+  for(const candidate of ordered){
+   checked++;const geo=localToGeo(candidate.centerX,candidate.centerY),url=new URL('https://api.kartaview.org/2.0/photo/');
+   url.searchParams.set('lat',geo.lat.toFixed(7));url.searchParams.set('lng',geo.lon.toFixed(7));url.searchParams.set('zoomLevel','18');url.searchParams.set('itemsPerPage','30');url.searchParams.set('projection','PLANE');
+   let payload;try{const response=await fetch(url.toString(),{mode:'cors',cache:'no-store',signal:AbortSignal.timeout(9000)});if(!response.ok)throw new Error('HTTP '+response.status);payload=await response.json();}catch(error){window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS={state:'api-error',error:String(error),checked,updatedAt:new Date().toISOString()};continue;}
+   const raw=payload&&payload.result&&payload.result.data,photos=Array.isArray(raw)?raw:raw?[raw]:[];let best=null,bestScore=Infinity;
+   for(const record of photos){
+    const p=record&&record.data?record.data:record;if(!p||String(p.projection||'').toUpperCase()!=='PLANE')continue;
+    const lat=Number(p.lat),lon=Number(p.lng),heading=Number(p.heading),fov=Number(p.fieldOfView),image=String(p.fileurlProc||p.fileurl||'');
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(heading)||!Number.isFinite(fov)||fov<25||fov>110||!/^https:\/\//i.test(image)||image.includes('[[sizeprefix]]'))continue;
+    const photo=projectLocal(lat,lon),centerDist=Math.hypot(photo.x-candidate.centerX,photo.y-candidate.centerY);if(centerDist<3||centerDist>38)continue;
+    for(let i=0;i<candidate.ring.length;i++){
+     const p1=candidate.ring[i],p2=candidate.ring[(i+1)%candidate.ring.length],dx=p2.x-p1.x,dy=p2.y-p1.y,len=Math.hypot(dx,dy);if(len<4.5||len>32)continue;
+     const mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2,dist=Math.hypot(photo.x-mx,photo.y-my);if(dist>40)continue;
+     const nx=-dy/len,ny=dx/len,tx=(photo.x-mx)/Math.max(.01,dist),ty=(photo.y-my)/Math.max(.01,dist),facing=Math.max(nx*tx+ny*ty,-nx*tx-ny*ty);if(facing<.72)continue;
+     const target=localToGeo(mx,my),angle=photoAngleDiff(heading,photoBearing(lat,lon,target.lat,target.lon));if(angle>Math.min(22,fov*.22))continue;
+     const score=dist+angle*.45+Math.abs(len/Math.max(1,candidate.height)-1)*2;if(score<bestScore){best={p1,p2,nx,ny,image,angle};bestScore=score;}
+    }
+   }
+   if(!best){streetPhotoTextureMisses.add(candidate.id);continue;}
+   const off=.055,positions=[world(best.p1.x+best.nx*off,best.p1.y+best.ny*off,0),world(best.p2.x+best.nx*off,best.p2.y+best.ny*off,0)];
+   try{const entity=viewer.entities.add({wall:{positions,minimumHeights:[CITY_GROUND_HEIGHT+.12,CITY_GROUND_HEIGHT+.12],maximumHeights:[CITY_GROUND_HEIGHT+candidate.height,CITY_GROUND_HEIGHT+candidate.height],material:new Cesium.ImageMaterialProperty({image:best.image,repeat:new Cesium.Cartesian2(1,1),transparent:false})},properties:{photoTextureSource:'KartaView',buildingId:String(candidate.egibId||candidate.id),headingError:best.angle}});streetPhotoTextureEntities.set(candidate.id,entity);added++;}catch(_){streetPhotoTextureMisses.add(candidate.id);}
+  }
+  window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS={state:'ready',checked,photosApplied:streetPhotoTextureEntities.size,added,lastSearchCandidates:ordered.length,source:'KartaView',updatedAt:new Date().toISOString()};
+ }finally{streetPhotoSearchBusy=false;}
+}
 async function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
  if(!force&&(moved<220||performance.now()-lastFacadeRefresh<5000))return;
@@ -2185,6 +2220,7 @@ async function refreshFacadeDetails(force=false){
  facadeDetailEntities.length=0;
  for(const group of facadeDetailGroups.values())facadeDetailEntities.push(...group.entities);
  window.NAMYSLOW_FACADE_DIAGNOSTICS={buildings:facadeDetailGroups.size,entities:facadeDetailEntities.length,budget:FACADE_DETAIL_BUDGET,radius:detailRadius,updatedAt:new Date().toISOString()};
+ refreshStreetPhotoTextures(selected.map(item=>item.candidate)).catch(error=>console.warn('KartaView photo textures:',error));
  lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();
  viewer.scene.requestRender();
 }
