@@ -2181,6 +2181,9 @@ async function refreshFacadeDetails(force=false){
  }
  const signature=[...desired].map(([key,v])=>key+':'+v.lod).join('|');
  if(!force&&signature===lastFacadeSignature){
+  // Ponawiaj wyszukiwanie zdjęć także wtedy, gdy zestaw widocznych budynków się nie zmienił.
+  // Dzięki temu limit ponownej próby po 5 minutach działa bez konieczności jazdy w inne miejsce.
+  refreshStreetPhotoTextures(selected.map(item=>item.candidate)).catch(error=>console.warn('KartaView photo retry:',error));
   lastFacadeRefreshX=carX;lastFacadeRefreshY=carY;lastFacadeRefresh=performance.now();return;
  }
  lastFacadeSignature=signature;
