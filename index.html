@@ -33,7 +33,19 @@ button:active{filter:brightness(1.3);transform:scale(.97)}
 <div id="toast"></div>
 <div id="loading"><div class="loadbox"><div class="spinner"></div><b>Ładowanie Namysłowa 3D</b><p id="loadingStatus" style="color:#b9c9d4;font-size:13px;margin:12px 0 0">Pobieranie ulic i obrysów budynków z OpenStreetMap…</p><p style="color:#8298a8;font-size:11px;margin:8px 0 0">Przy pierwszym uruchomieniu przygotowanie modeli może potrwać dłużej.</p></div></div>
 <script>
-(()=>{'use strict';
+/* Niezależny monitor startu: działa także wtedy, gdy główny skrypt ma błąd składni. */
+window.__NAMYSLOW_MAIN_STARTED=false;
+(function(){
+ const status=document.getElementById('status'),loading=document.getElementById('loadingStatus');
+ const show=(message)=>{if(status)status.textContent=message;if(loading)loading.textContent=message;};
+ window.addEventListener('error',function(e){show('BŁĄD JAVASCRIPT: '+(e.message||'nieznany błąd')+(e.filename?' • '+e.filename.split('/').pop()+':'+e.lineno:''));});
+ window.addEventListener('unhandledrejection',function(e){const r=e.reason;show('BŁĄD ASYNCHRONICZNY: '+(r&&r.message?r.message:String(r||'nieznany')));});
+ setTimeout(function(){if(!window.__NAMYSLOW_MAIN_STARTED){show('BŁĄD STARTU: główny skrypt aplikacji nie uruchomił się. Możliwy błąd JavaScript lub blokada skryptu.');}},7000);
+})();
+</script>
+<script>
+(()=>{window.__NAMYSLOW_MAIN_STARTED=true;'use strict';
+const $=id=>document.getElementById(id),status=$('status');status.textContent='JavaScript uruchomiony — przygotowanie silnika 3D…';let driveRoads=[];
 const $=id=>document.getElementById(id),status=$('status');let driveRoads=[];
 // Pokazuj na ekranie startowym ten sam etap, który raportują moduły OSM i GUGiK.
 const loadingStatusObserver=new MutationObserver(()=>{const currentStage=status.textContent;const target=$('loadingStatus');if(target)target.textContent=currentStage;const diagnostics=window.NAMYSLOW_GUGIK_DIAGNOSTICS;if(diagnostics&&diagnostics.state==='loading'){diagnostics.stage=currentStage;diagnostics.updatedAt=new Date().toISOString();}});
