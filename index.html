@@ -243,7 +243,7 @@ function createCar(){
  }
  part(0,1.02,1.24,1.26,.075,.36,'#416779');
  part(0,-1.18,1.24,1.22,.075,.34,'#35596a');
- viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-19),28));
+ viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-27),52));
 }
 let lastHudUpdate=0,lastRenderedSpeed=-1,lastRenderedGear='',lastSectorCull=0;
 function frame(now){
@@ -3428,7 +3428,7 @@ function updateDrivingCamera(){
  if(cameraMode==='air'){viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-38),420));}else if(cameraMode==='cockpit'){
   viewer.camera.setView({destination:carOffset(0,1.25,1.48),orientation:{heading:heading,pitch:Cesium.Math.toRadians(-1),roll:0}});
  }else{
-  viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-19),28));
+  viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(heading,Cesium.Math.toRadians(-27),52));
  }
 }
 function toggleViewMode(){
