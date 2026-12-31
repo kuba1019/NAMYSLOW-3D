@@ -73,8 +73,8 @@ const LOW_POWER_DEVICE=((navigator.deviceMemory&&navigator.deviceMemory<=4)||(na
 // Pierwsze uruchomienie ma być lekkie także na telefonach z ograniczoną pamięcią.
 const INITIAL_BUILDING_BUDGET=LOW_POWER_DEVICE?55:110;
 const INITIAL_BUILDING_RADIUS=LOW_POWER_DEVICE?650:1050;
-const FACADE_DETAIL_BUDGET=LOW_POWER_DEVICE?12:24;
-const MAX_FACADE_CANDIDATES=LOW_POWER_DEVICE?260:420;
+const FACADE_DETAIL_BUDGET=LOW_POWER_DEVICE?20:36;
+const MAX_FACADE_CANDIDATES=LOW_POWER_DEVICE?420:650;
 function facadeGridKey(x,y){return Math.floor(x/FACADE_GRID_SIZE)+':'+Math.floor(y/FACADE_GRID_SIZE)}
 function rebuildFacadeGrid(){
  osmFacadeGrid.clear();
@@ -2125,7 +2125,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
 async function refreshFacadeDetails(force=false){
  const moved=Math.hypot(carX-lastFacadeRefreshX,carY-lastFacadeRefreshY);
  if(!force&&(moved<220||performance.now()-lastFacadeRefresh<5000))return;
- const detailRadius=1100;
+ const detailRadius=1450;
  const minX=Math.floor((carX-detailRadius)/FACADE_GRID_SIZE),maxX=Math.floor((carX+detailRadius)/FACADE_GRID_SIZE);
  const minY=Math.floor((carY-detailRadius)/FACADE_GRID_SIZE),maxY=Math.floor((carY+detailRadius)/FACADE_GRID_SIZE);
  const nearby=[];
@@ -2140,7 +2140,7 @@ async function refreshFacadeDetails(force=false){
  const selected=nearby.slice(0,FACADE_DETAIL_BUDGET);
  const desired=new Map();
  for(const item of selected){
-  const c=item.candidate,lod=item.distance<420?0:item.distance<800?1:2;
+  const c=item.candidate,lod=item.distance<600?0:item.distance<1050?1:2;
   const key=c.id||('geom:'+c.ring.map(p=>Math.round(p.x*10)+','+Math.round(p.y*10)).join(';'));
   desired.set(key,{candidate:c,lod});
  }
