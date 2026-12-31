@@ -2801,6 +2801,7 @@ async function inspectNmtWcs(){
   panel.appendChild(testButton);
   status.textContent='WCS NMT: usługa gotowa. Możesz pobrać cały obszar miasta jednym przyciskiem albo wybrać pojedynczy kafel.';
 
+  });
  }catch(error){note.textContent='Nie udało się odczytać WCS: '+(error.message||String(error));status.textContent='Błąd usługi WCS NMT.';}
 }
 function toggleNmptPick(){
