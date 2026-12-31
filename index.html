@@ -3446,6 +3446,13 @@ function showGugikDiagnostics(refreshOnly=false){
   ['Budynki dopasowane do nachylenia',data.nmtBuildingsWithSlope??progress.nmtBuildingsWithSlope??'—'],
   ['Kafle NMT dostępne w pamięci',data.nmtTileCount??progress.nmtTileCount??Object.keys(window.NAMYSLOW_NMT_HEIGHT_TILES||{}).length],
   ['Pokrycie dopasowaniem NMT',data.nmtAlignmentRate!=null?data.nmtAlignmentRate+'%':'wyliczane po imporcie'],
+  ['Zdjęcia uliczne — stan',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.state||'jeszcze nie sprawdzono'],
+  ['Zdjęcia uliczne — sprawdzone budynki',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.checked??0],
+  ['Fotograficzne tekstury zastosowane',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.photosApplied??streetPhotoTextureEntities.size],
+  ['Zdjęcia z API',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.photosFound??'—'],
+  ['Źródło fotografii',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.source||'KartaView'],
+  ['Błąd pobierania zdjęć',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.error||'brak'],
+  ['Ostatnie sprawdzenie zdjęć',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.updatedAt||'—'],
   ['Budynki OSM',osm.buildings??'—'],
   ['Ulice OSM',osm.roads??'—'],
   ['Błędy kafli OSM',Array.isArray(osm.errors)?osm.errors.length:0],
@@ -3456,7 +3463,7 @@ function showGugikDiagnostics(refreshOnly=false){
  ];
  rows.forEach(([label,value])=>{const line=document.createElement('div');line.style.cssText='margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere';line.textContent=label+': '+value;panel.appendChild(line);});
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
- const getReport=()=>JSON.stringify({generatedAt:new Date().toISOString(),url:location.href,gugik:window.NAMYSLOW_GUGIK_DIAGNOSTICS||{},osm:window.NAMYSLOW_LOAD_DIAGNOSTICS||{}},null,2);
+ const getReport=()=>JSON.stringify({generatedAt:new Date().toISOString(),url:location.href,gugik:window.NAMYSLOW_GUGIK_DIAGNOSTICS||{},streetPhotos:window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS||{},osm:window.NAMYSLOW_LOAD_DIAGNOSTICS||{}},null,2);
  const copy=document.createElement('button');copy.textContent='KOPIUJ WYNIK';copy.onclick=async()=>{const report=getReport();try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(report);toast('Skopiowano diagnostykę');return;}}catch(_){}try{const area=document.createElement('textarea');area.value=report;area.setAttribute('readonly','');area.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(area);area.select();area.setSelectionRange(0,area.value.length);const ok=document.execCommand('copy');area.remove();toast(ok?'Skopiowano diagnostykę':'Skopiowanie nie powiodło się — pobierz raport');}catch(_){toast('Skopiowanie nie powiodło się — pobierz raport');}};
  const download=document.createElement('button');download.textContent='POBIERZ RAPORT';download.onclick=()=>{try{const blob=new Blob([getReport()],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='namyslow-3d-diagnostyka.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Przygotowano raport diagnostyczny');}catch(error){toast('Nie udało się pobrać raportu: '+(error.message||error));}};
  const close=document.createElement('button');close.textContent='ZAMKNIJ';close.onclick=()=>{panel.style.display='none';if(window.namyslowGugikDiagTimer){clearInterval(window.namyslowGugikDiagTimer);window.namyslowGugikDiagTimer=null;}};
