@@ -2805,7 +2805,7 @@ async function inspectNmtWcs(){
        buildTerrain.textContent='KAFEL TERENU 3D ZAŁADOWANY';
        testButton.disabled=false;testButton.textContent='POBIERZ KOLEJNY WYBRANY KAFEL NMT';
        status.textContent='NMT GUGiK: dodano obszar '+currentTile.areaKm2.toFixed(1)+' km². Zakres wysokości '+minZ.toFixed(1)+'–'+maxZ.toFixed(1)+' m KRON86-NH.';
-       if(window.NAMYSLOW_GUGIK_DIAGNOSTICS?.state==='ready'&&nmtMatchedBuildings===0){
+       if(window.NAMYSLOW_GUGIK_DIAGNOSTICS?.state==='ready'&&(window.NAMYSLOW_GUGIK_DIAGNOSTICS.nmtTileCount||0)===0){
         report.textContent+='\n\nPonowne dopasowanie modeli GUGiK do nowego terenu NMT…';
         setTimeout(()=>loadGugikBuildingGeometry(true),700);
        }
