@@ -2900,6 +2900,52 @@ function toggleNmptPick(){
  }
  toast('Kliknij punkt na mapie, aby sprawdzić skorowidz NMPT');
 }
+let namyslowLidarPointPrimitive=null;
+async function loadLocalLidarPointCloud(file,report){
+ if(!file)throw new Error('Nie wybrano pliku LAS/LAZ.');
+ if(!/\\.(las|laz)$/i.test(file.name))throw new Error('Wybierz plik z rozszerzeniem .las lub .laz.');
+ if(file.size>350*1024*1024)throw new Error('Plik przekracza bezpieczny limit 350 MB dla telefonu.');
+ report.textContent='Wczytywanie dekodera LAS/LAZ…';
+ const module=await import('https://esm.sh/lazts@1.0.0/lazts');
+ if(typeof module.parse!=='function')throw new Error('Dekoder LAZ nie udostępnił funkcji parse.');
+ report.textContent='Odczyt i dekodowanie pliku '+file.name+'…';
+ const buffer=await file.arrayBuffer();
+ const data=await module.parse(buffer,{adjustOffset:true});
+ const header=data.header,attr=data.attributes?.position;
+ if(!header||!attr?.value||attr.size!==3)throw new Error('Plik nie zawiera prawidłowych współrzędnych punktów LAS.');
+ const raw=attr.value,count=Math.min(Number(header.totalRead)||Number(header.pointsCount)||Math.floor(raw.length/3),Math.floor(raw.length/3));
+ if(!count)throw new Error('Plik nie zawiera punktów.');
+ const scale=header.scale||[0.01,0.01,0.01],offset=header.offset||[0,0,0];
+ const maxPoints=LOW_POWER_DEVICE?65000:140000,stride=Math.max(1,Math.ceil(count/maxPoints));
+ const collection=new Cesium.PointPrimitiveCollection();
+ const colors=data.attributes.color0?.value,intensity=data.attributes.intensity?.value;
+ let added=0,minZ=Infinity,maxZ=-Infinity;
+ for(let i=0;i<count;i+=stride){
+  const k=i*3,x=raw[k]*scale[0]+offset[0],y=raw[k+1]*scale[1]+offset[1],z=raw[k+2]*scale[2]+offset[2];
+  if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))continue;
+  let lon,lat;
+  if(Math.abs(x)<=180&&Math.abs(y)<=90){lon=x;lat=y;}
+  else if(x>100000&&x<900000&&y>100000&&y<900000){const ll=proj4('EPSG:2180','EPSG:4326',[x,y]);lon=ll[0];lat=ll[1];}
+  else continue;
+  if(lon<17.60||lon>17.84||lat<50.98||lat>51.17)continue;
+  let color=Cesium.Color.LIME;
+  if(colors&&colors.length>=i*4+3){
+   const divisor=Math.max(colors[i*4],colors[i*4+1],colors[i*4+2])>255?65535:255;
+   color=new Cesium.Color(colors[i*4]/divisor,colors[i*4+1]/divisor,colors[i*4+2]/divisor,1);
+  }else if(intensity&&Number.isFinite(intensity[i])){
+   const v=Math.max(0,Math.min(1,intensity[i]/65535));color=new Cesium.Color(v,0.75*v,0.25,1);
+  }
+  collection.add({position:Cesium.Cartesian3.fromDegrees(lon,lat,z),color,pixelSize:2});
+  minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);added++;
+ }
+ if(!added)throw new Error('Nie znaleziono punktów w granicach Namysłowa. Sprawdź układ współrzędnych pliku (oczekiwany EPSG:2180 lub WGS84).');
+ if(namyslowLidarPointPrimitive)viewer.scene.primitives.remove(namyslowLidarPointPrimitive);
+ namyslowLidarPointPrimitive=viewer.scene.primitives.add(collection);
+ viewer.scene.requestRender();
+ report.textContent='Chmura punktów dodana do sceny 3D.\\nPlik: '+file.name+' ('+(file.size/1048576).toFixed(1)+' MB)\\nPunkty w pliku: '+count.toLocaleString('pl-PL')+'\\nPunkty wyświetlone: '+added.toLocaleString('pl-PL')+' (próbkowanie co '+stride+')\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m\\nUkład: '+(Math.abs(Number(header.mins?.[0]))>100000?'sprawdzony jako EPSG:2180':'WGS84 / współrzędne geograficzne')+'.';
+ status.textContent='LiDAR: wyświetlono '+added.toLocaleString('pl-PL')+' punktów pomiarowych.';
+ viewer.camera.flyToBoundingSphere(collection._boundingVolume||new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(17.7222,51.0755,150),1800),{duration:1.2}).catch(()=>{});
+}
 function toggleLidarPick(){
  status.textContent='Tryb LIDAR: kliknij obszar Namysłowa, aby sprawdzić arkusze chmury punktów GUGiK.';
  $('meshResult').style.display='none';
@@ -2932,6 +2978,14 @@ function toggleLidarPick(){
     }
     const panel=$('meshResult');panel.innerHTML='';
     const h=document.createElement('b');h.textContent='GUGiK — skorowidz danych pomiarowych LIDAR (LAZ)';panel.appendChild(h);
+    const localBox=document.createElement('div');localBox.style.cssText='margin-top:9px;padding:9px;border:1px solid #68a7d2;border-radius:9px';
+    const localTitle=document.createElement('b');localTitle.textContent='WYŚWIETL POBRANĄ CHMURĘ PUNKTÓW';localBox.appendChild(localTitle);
+    const localHelp=document.createElement('div');localHelp.textContent='Pobierz arkusz LAZ z linku poniżej, a następnie wybierz zapisany plik LAS/LAZ z telefonu. Punkty zostaną dodane do sceny 3D.';localHelp.style.margin='5px 0';localBox.appendChild(localHelp);
+    const localInput=document.createElement('input');localInput.type='file';localInput.accept='.las,.laz,application/octet-stream';localInput.style.cssText='display:block;width:100%;margin-top:7px;color:white';localBox.appendChild(localInput);
+    const localLoad=document.createElement('button');localLoad.textContent='WCZYTAJ PLIK LAS/LAZ DO 3D';localLoad.style.cssText='margin-top:7px;padding:9px;background:#176b91;color:white;border:0;border-radius:8px;font-weight:900';localBox.appendChild(localLoad);
+    const localReport=document.createElement('div');localReport.style.cssText='white-space:pre-wrap;margin-top:7px;color:#d4e0e9';localBox.appendChild(localReport);
+    localLoad.onclick=async()=>{localLoad.disabled=true;try{await loadLocalLidarPointCloud(localInput.files?.[0],localReport);}catch(err){localReport.textContent='BŁĄD: '+(err.message||String(err));}finally{localLoad.disabled=false;}};
+    panel.appendChild(localBox);
     if(!found.length){const n=document.createElement('div');n.style.marginTop='8px';n.textContent='Usługa LiDAR odpowiedziała, ale nie zwróciła arkusza w obszarze 1 × 1 km wokół kliknięcia. Sprawdź inny punkt miasta. To nie jest potwierdzenie braku danych w całym Namysłowie.';panel.appendChild(n);}
     found.forEach(item=>{
      const box=document.createElement('div');box.style.cssText='margin-top:8px;padding:9px;border:1px solid #ffffff25;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere';
