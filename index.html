@@ -2660,6 +2660,17 @@ async function inspectNmtWcs(){
    const describe=document.createElement('button');describe.textContent='SPRAWDŹ PARAMETRY';describe.style.marginTop='5px';
    describe.onclick=async()=>{
     describe.disabled=true;describe.textContent='ODCZYT…';
+    // Jawny zakres kafla PL-1992; wcześniej bbox, rasterSize i meshStep nie były
+    // inicjalizowane w tym handlerze, więc przycisk kończył się ReferenceError.
+    const baseNmtBbox=[409020,356332,411068,358380];
+    const bbox=nmtWideAreaMode?[406972,354284,413116,360428]:[
+     baseNmtBbox[0]+nmtTileOffset.x*2048,
+     baseNmtBbox[1]+nmtTileOffset.y*2048,
+     baseNmtBbox[2]+nmtTileOffset.x*2048,
+     baseNmtBbox[3]+nmtTileOffset.y*2048
+    ];
+    const rasterSize=nmtWideAreaMode?1536:1024;
+    const meshStep=nmtWideAreaMode?3:2;
     try{
      const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'DescribeCoverage',COVERAGE:item.name});
      const cacheKey=bbox.join(',');
