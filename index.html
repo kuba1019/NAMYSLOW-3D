@@ -3459,6 +3459,8 @@ function showGugikDiagnostics(refreshOnly=false){
   ['Zdjęcia z API',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.photosFound??'—'],
   ['Zdjęcia typu PLANE',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.planePhotos??'—'],
   ['Zdjęcia z poprawnym adresem',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.usablePhotoUrls??'—'],
+  ['Obrazy faktycznie pobrane',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.imageLoads??'—'],
+  ['Błędy pobierania obrazów',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.imageErrors??'—'],
   ['Struktura odpowiedzi API',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.responseShapes?JSON.stringify(window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS.responseShapes):'—'],
   ['Źródło fotografii',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.source||'KartaView'],
   ['Błąd pobierania zdjęć',window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS?.error||'brak'],
