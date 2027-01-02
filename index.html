@@ -970,6 +970,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  const glass=tags['window:colour']||tags['window:colour:colour']||(type==='retail'?'#385b69':'#486b7a');
  const roofZ=height+.06,roof=coords.map(p=>world(p.x,p.y,roofZ));
  const roofMaterial=String(tags['roof:material']||tags['roof:surface']||'').toLowerCase();
+ let smallResidentialHouse=false;
  const roofFallback=roofMaterial.includes('metal')?'#69777b':roofMaterial.includes('concrete')?'#858783':roofMaterial.includes('thatch')?'#a18a55':roofMaterial.includes('slate')?'#555c64':roofMaterial.includes('tile')||roofMaterial.includes('clay')?'#874f3e':roofMaterial.includes('bitumen')||roofMaterial.includes('asphalt')||roofMaterial.includes('felt')?'#45494c':roofMaterial.includes('gravel')?'#aaa69b':roofMaterial.includes('green')||roofMaterial.includes('grass')?'#65775b':type==='industrial'||type==='warehouse'?'#686d6e':['house','detached','semidetached_house','bungalow','church','chapel'].includes(type)?(['#874f3e','#76534b','#985f49','#625e5a','#a16e52'][(facadeHash>>>4)%5]):smallResidentialHouse?(['#874f3e','#76534b','#985f49','#625e5a','#a16e52'][(facadeHash>>>4)%5]):'#77736c';
  const roofColor=cssColor(tags['roof:colour']||tags['roof:colour:colour'],roofFallback);
  // Fotograficzny układ bloków przy Reymonta: balkony występują na głównej, długiej elewacji,
@@ -986,7 +987,7 @@ function addFacadeDetails(coords,height,batch,tags={},lod=0){
  let footprintArea=0;for(let k=0;k<coords.length;k++){const a=coords[k],b=coords[(k+1)%coords.length];footprintArea+=a.x*b.y-b.x*a.y;}footprintArea=Math.abs(footprintArea)*.5;
  const residentialCadastralKind=cadastralResidential;
  const genericResidentialFootprint=['yes','building'].includes(type)&&residentialCadastralKind;
- const smallResidentialHouse=['residential','house','detached','semidetached_house'].includes(type)&&floors<=2&&footprintArea>=24&&footprintArea<=220||genericResidentialFootprint&&floors<=2&&footprintArea>=35&&footprintArea<=220;
+ smallResidentialHouse=['residential','house','detached','semidetached_house'].includes(type)&&floors<=2&&footprintArea>=24&&footprintArea<=220||genericResidentialFootprint&&floors<=2&&footprintArea>=35&&footprintArea<=220;
  const houseRoofType=['house','detached','semidetached_house','bungalow','cabin','hut','church','chapel','terrace'].includes(type)||smallResidentialHouse;
  let footprintPerimeter=0;for(let k=0;k<coords.length;k++){const a=coords[k],b=coords[(k+1)%coords.length];footprintPerimeter+=Math.hypot(b.x-a.x,b.y-a.y);}
  const shapeQ=footprintArea>0?footprintPerimeter*footprintPerimeter/(4*footprintArea):4;
