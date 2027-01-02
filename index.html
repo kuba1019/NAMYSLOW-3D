@@ -2906,7 +2906,7 @@ async function loadLocalLidarPointCloud(file,report){
  if(!/\\.(las|laz)$/i.test(file.name))throw new Error('Wybierz plik z rozszerzeniem .las lub .laz.');
  if(file.size>350*1024*1024)throw new Error('Plik przekracza bezpieczny limit 350 MB dla telefonu.');
  report.textContent='Wczytywanie dekodera LAS/LAZ…';
- const module=await import('https://esm.sh/lazts@1.0.0/lazts');
+ const module=await import('https://esm.sh/lazts@1.0.0/lazts/lazts');
  if(typeof module.parse!=='function')throw new Error('Dekoder LAZ nie udostępnił funkcji parse.');
  report.textContent='Odczyt i dekodowanie pliku '+file.name+'…';
  const buffer=await file.arrayBuffer();
