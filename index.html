@@ -2922,7 +2922,16 @@ function toggleLidarPick(){
     const panel=$('meshResult');panel.innerHTML='';
     const h=document.createElement('b');h.textContent='GUGiK — skorowidz danych pomiarowych LIDAR (LAZ)';panel.appendChild(h);
     if(!found.length){const n=document.createElement('div');n.style.marginTop='8px';n.textContent='Usługa LiDAR odpowiedziała, ale nie zwróciła arkusza w obszarze 1 × 1 km wokół kliknięcia. Sprawdź inny punkt miasta. To nie jest potwierdzenie braku danych w całym Namysłowie.';panel.appendChild(n);}
-    found.forEach(item=>{const box=document.createElement('div');box.style.cssText='margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere';box.textContent=item.title+'\n'+item.body.replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').slice(0,2600);panel.appendChild(box);});
+    found.forEach(item=>{
+     const box=document.createElement('div');box.style.cssText='margin-top:8px;padding:9px;border:1px solid #ffffff25;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere';
+     const heading=document.createElement('b');heading.textContent=item.title;box.appendChild(heading);
+     const rawDoc=new DOMParser().parseFromString(item.body,'text/html');
+     const candidates=[...Array.from(rawDoc.querySelectorAll('a[href]')).map(a=>a.href),...Array.from(item.body.matchAll(/https?:\\/\\/[^"'<>\\s]+/gi)).map(m=>m[0].replace(/&amp;/g,'&'))];
+     const urls=[...new Set(candidates)].filter(url=>{try{const u=new URL(url);return u.protocol==='https:'&&/(geoportal\\.gov\\.pl|gugik\\.gov\\.pl)/i.test(u.hostname);}catch(_){return false;}});
+     const details=document.createElement('div');details.style.cssText='margin-top:6px;color:#d4e0e9';details.textContent=rawDoc.body.textContent.trim().replace(/\\s+/g,' ').slice(0,2200)||item.body.replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').slice(0,2200);box.appendChild(details);
+     urls.forEach(url=>{const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='POBIERZ ARKUSZ LAZ';link.style.cssText='display:inline-block;margin:8px 8px 0 0;padding:9px 12px;background:#176b91;color:#fff;border-radius:8px;font-weight:900;text-decoration:none';box.appendChild(link);});
+     panel.appendChild(box);
+    });
     panel.style.display='block';
     status.textContent=found.length?'Skorowidz LiDAR zwrócił informacje o plikach.':'Nie znaleziono arkusza LiDAR w badanym obszarze.';
    }catch(e){console.error(e);status.textContent='Nie udało się odczytać skorowidza LiDAR: '+(e.message||'błąd połączenia')+'.';}
