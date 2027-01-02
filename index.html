@@ -2942,7 +2942,7 @@ async function loadLocalLidarPointCloud(file,report){
  if(namyslowLidarPointPrimitive)viewer.scene.primitives.remove(namyslowLidarPointPrimitive);
  namyslowLidarPointPrimitive=viewer.scene.primitives.add(collection);
  viewer.scene.requestRender();
- report.textContent='Chmura punktów dodana do sceny 3D.\\nPlik: '+file.name+' ('+(file.size/1048576).toFixed(1)+' MB)\\nPunkty w pliku: '+count.toLocaleString('pl-PL')+'\\nPunkty wyświetlone: '+added.toLocaleString('pl-PL')+' (próbkowanie co '+stride+')\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m\\nUkład: '+(Math.abs(Number(header.mins?.[0]))>100000?'sprawdzony jako EPSG:2180':'WGS84 / współrzędne geograficzne')+'.';
+ report.textContent='Chmura punktów dodana do sceny 3D.\\nPlik: '+file.name+' ('+(file.size/1048576).toFixed(1)+' MB)\\nPunkty w pliku: '+count.toLocaleString('pl-PL')+'\\nPunkty wyświetlone: '+added.toLocaleString('pl-PL')+' (próbkowanie co '+stride+')\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m\\nUkład: '+(Math.abs(Number(header.mins?.[0]))>6000000?'EPSG:2177':Math.abs(Number(header.mins?.[0]))>100000?'EPSG:2180':'WGS84 / współrzędne geograficzne')+'.';
  status.textContent='LiDAR: wyświetlono '+added.toLocaleString('pl-PL')+' punktów pomiarowych.';
  try{viewer.camera.flyTo({destination:Cesium.Rectangle.fromDegrees(minLon,minLat,maxLon,maxLat),duration:1.2});}catch(cameraError){console.warn('Nie udało się ustawić kamery LiDAR:',cameraError);}
 }
