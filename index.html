@@ -2659,7 +2659,12 @@ async function inspectNmtWcs(){
    const label=document.createElement('div');label.textContent=item.name+(item.label?' — '+item.label:'');row.appendChild(label);
    const describe=document.createElement('button');describe.textContent='POBIERZ I ZBUDUJ TEREN 3D';describe.style.marginTop='5px';
    describe.onclick=async()=>{
-    describe.disabled=true;describe.textContent='ODCZYT…';
+    const testButton=describe;
+    const report=document.createElement('pre');report.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;margin:8px 0;padding:9px;background:#0a141d;border:1px solid #ffffff20;border-radius:8px;color:#dceaf2;font-size:11px';
+    if(!panel.contains(report))panel.appendChild(report);
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),60000);
+    describe.disabled=true;describe.textContent='ODCZYT…';report.textContent='Przygotowanie pobierania GeoTIFF NMT…';
     // Jawny zakres kafla PL-1992; wcześniej bbox, rasterSize i meshStep nie były
     // inicjalizowane w tym handlerze, więc przycisk kończył się ReferenceError.
     const baseNmtBbox=[409020,356332,411068,358380];
