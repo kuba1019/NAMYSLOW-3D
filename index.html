@@ -3078,7 +3078,7 @@ async function loadGugikBuildingGeometry(){
   const fromLocalCache=!!file;
   reportGugikProgress({source:fromLocalCache?'lokalny cache przeglądarki':'serwer GUGiK'});
   if(!file){
-   const timeout=AbortSignal.timeout(95000);
+   const timeout=AbortSignal.timeout(125000);
    file=await fetch(archiveUrl,{headers,signal:AbortSignal.any([timeout,gugikAbortController.signal])});
    if(file.ok&&archiveCache)cacheCandidate=file.clone();
   }
