@@ -2925,7 +2925,7 @@ async function loadLocalLidarPointCloud(file,report){
   if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))continue;
   let lon,lat;
   if(Math.abs(x)<=180&&Math.abs(y)<=90){lon=x;lat=y;}
-  else if(x>100000&&x<900000&&y>100000&&y<900000){const ll=proj4('EPSG:2180','EPSG:4326',[x,y]);lon=ll[0];lat=ll[1];}
+  else if(x>300000&&x<800000&&y>100000&&y<900000){const ll=proj4('EPSG:2180','EPSG:4326',[x,y]);lon=ll[0];lat=ll[1];}else if(x>6000000&&x<7000000&&y>5000000&&y<6000000){proj4.defs('EPSG:2177','+proj=tmerc +lat_0=0 +lon_0=18 +k=0.999923 +x_0=6500000 +y_0=0 +ellps=GRS80 +units=m +no_defs');const ll=proj4('EPSG:2177','EPSG:4326',[x,y]);lon=ll[0];lat=ll[1];}
   else continue;
   if(lon<17.60||lon>17.84||lat<50.98||lat>51.17)continue;
   let color=Cesium.Color.LIME;
