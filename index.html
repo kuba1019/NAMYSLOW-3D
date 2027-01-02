@@ -2919,7 +2919,7 @@ async function loadLocalLidarPointCloud(file,report){
  const maxPoints=LOW_POWER_DEVICE?65000:140000,stride=Math.max(1,Math.ceil(count/maxPoints));
  const collection=new Cesium.PointPrimitiveCollection();
  const colors=data.attributes.color0?.value,intensity=data.attributes.intensity?.value;
- let added=0,minZ=Infinity,maxZ=-Infinity;
+ let added=0,minZ=Infinity,maxZ=-Infinity,minLon=Infinity,maxLon=-Infinity,minLat=Infinity,maxLat=-Infinity;
  for(let i=0;i<count;i+=stride){
   const k=i*3,x=raw[k]*scale[0]+offset[0],y=raw[k+1]*scale[1]+offset[1],z=raw[k+2]*scale[2]+offset[2];
   if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))continue;
@@ -2936,7 +2936,7 @@ async function loadLocalLidarPointCloud(file,report){
    const v=Math.max(0,Math.min(1,intensity[i]/65535));color=new Cesium.Color(v,0.75*v,0.25,1);
   }
   collection.add({position:Cesium.Cartesian3.fromDegrees(lon,lat,z),color,pixelSize:2});
-  minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);added++;
+  minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);minLon=Math.min(minLon,lon);maxLon=Math.max(maxLon,lon);minLat=Math.min(minLat,lat);maxLat=Math.max(maxLat,lat);added++;
  }
  if(!added)throw new Error('Nie znaleziono punktów w granicach Namysłowa. Sprawdź układ współrzędnych pliku (oczekiwany EPSG:2180 lub WGS84).');
  if(namyslowLidarPointPrimitive)viewer.scene.primitives.remove(namyslowLidarPointPrimitive);
@@ -2944,7 +2944,7 @@ async function loadLocalLidarPointCloud(file,report){
  viewer.scene.requestRender();
  report.textContent='Chmura punktów dodana do sceny 3D.\\nPlik: '+file.name+' ('+(file.size/1048576).toFixed(1)+' MB)\\nPunkty w pliku: '+count.toLocaleString('pl-PL')+'\\nPunkty wyświetlone: '+added.toLocaleString('pl-PL')+' (próbkowanie co '+stride+')\\nZakres wysokości: '+minZ.toFixed(2)+'–'+maxZ.toFixed(2)+' m\\nUkład: '+(Math.abs(Number(header.mins?.[0]))>100000?'sprawdzony jako EPSG:2180':'WGS84 / współrzędne geograficzne')+'.';
  status.textContent='LiDAR: wyświetlono '+added.toLocaleString('pl-PL')+' punktów pomiarowych.';
- viewer.camera.flyToBoundingSphere(collection._boundingVolume||new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(17.7222,51.0755,150),1800),{duration:1.2}).catch(()=>{});
+ try{viewer.camera.flyTo({destination:Cesium.Rectangle.fromDegrees(minLon,minLat,maxLon,maxLat),duration:1.2});}catch(cameraError){console.warn('Nie udało się ustawić kamery LiDAR:',cameraError);}
 }
 function toggleLidarPick(){
  status.textContent='Tryb LIDAR: kliknij obszar Namysłowa, aby sprawdzić arkusze chmury punktów GUGiK.';
