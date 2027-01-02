@@ -2672,7 +2672,7 @@ async function inspectNmtWcs(){
     const rasterSize=nmtWideAreaMode?1536:1024;
     const meshStep=nmtWideAreaMode?3:2;
     try{
-     const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'GetCoverage',COVERAGE:item.name,BBOX:bbox.join(','),CRS:'EPSG:2180',WIDTH:String(rasterSize),HEIGHT:String(rasterSize),FORMAT:'GeoTIFF'});
+     const q=new URLSearchParams({DATASET:'NMT_WCS',SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'GetCoverage',COVERAGE:item.name,BBOX:bbox.join(','),CRS:'EPSG:2180',WIDTH:String(rasterSize),HEIGHT:String(rasterSize),FORMAT:'image/tiff'});
      const cacheKey=bbox.join(',');
     let res=null,blob=null,cacheNote='';
     try{
