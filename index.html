@@ -2632,7 +2632,7 @@ async function inspectNmtWcs(){
  const panel=$('meshResult');panel.innerHTML='';panel.style.display='block';
  panel.style.cssText='position:absolute;z-index:8;top:104px;left:10px;right:10px;max-height:calc(100vh - 125px);overflow:auto;background:rgba(10,20,30,.97);color:#fff;padding:14px;border:1px solid #47708c;border-radius:16px;box-shadow:0 12px 36px #0009;font-size:13px;backdrop-filter:blur(12px)';
  const title=document.createElement('div');title.textContent='TEREN 3D • GUGiK NMT';title.style.cssText='font-size:16px;font-weight:900;letter-spacing:.5px;color:#a9dcff';panel.appendChild(title);
- const intro=document.createElement('div');intro.textContent='Pobierz wysokości terenu dla Namysłowa. Tryb obszaru miasta łączy dotychczasowe kafle w jeden raster — bez ręcznego wybierania każdego fragmentu.';intro.style.cssText='margin-top:7px;line-height:1.45;color:#c5d5e1';panel.appendChild(intro);
+ const intro=document.createElement('div');intro.textContent='Pobierz wysokości terenu dla Namysłowa i zbuduj siatkę 3D. Tryb obszaru miasta pobiera jeden raster obejmujący 37,75 km²; pojedynczy kafel ma dokładniejszą rozdzielczość.';intro.style.cssText='margin-top:7px;line-height:1.45;color:#c5d5e1';panel.appendChild(intro);
  const note=document.createElement('div');note.style.cssText='margin-top:9px;padding:8px 10px;border-radius:9px;background:#172b3b;color:#b9d8ec';note.textContent='Sprawdzanie połączenia z usługą GUGiK…';panel.appendChild(note);
  status.textContent='Łączenie z usługą WCS NMT GUGiK…';
  const base='https://cyajhoqsjiqbwpdycdtj.supabase.co/functions/v1/namyslow-lidar-proxy?DATASET=NMT_WCS';
@@ -2650,14 +2650,14 @@ async function inspectNmtWcs(){
    const label=children.find(x=>/^(label|title)$/i.test(x.localName))?.textContent?.trim()||'';
    return {name,label};
   }).filter(x=>x.name);
-  note.textContent='Usługa WCS działa. Znalezione pokrycia: '+rows.length+'. Sprawdź opis pokrycia, aby odczytać zakres i format danych.';
+  note.textContent='Usługa WCS działa. Znalezione pokrycia: '+rows.length+'. Wybierz pokrycie, aby pobrać GeoTIFF i zbudować teren 3D.';
   if(!rows.length){
    const sample=document.createElement('pre');sample.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto';sample.textContent=xml.slice(0,2400);panel.appendChild(sample);
   }
   rows.forEach(item=>{
    const row=document.createElement('div');row.style.cssText='margin-top:8px;padding:7px 0;border-top:1px solid #ffffff25;overflow-wrap:anywhere';
    const label=document.createElement('div');label.textContent=item.name+(item.label?' — '+item.label:'');row.appendChild(label);
-   const describe=document.createElement('button');describe.textContent='SPRAWDŹ PARAMETRY';describe.style.marginTop='5px';
+   const describe=document.createElement('button');describe.textContent='POBIERZ I ZBUDUJ TEREN 3D';describe.style.marginTop='5px';
    describe.onclick=async()=>{
     describe.disabled=true;describe.textContent='ODCZYT…';
     // Jawny zakres kafla PL-1992; wcześniej bbox, rasterSize i meshStep nie były
