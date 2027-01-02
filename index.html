@@ -2805,6 +2805,10 @@ async function inspectNmtWcs(){
        buildTerrain.textContent='KAFEL TERENU 3D ZAŁADOWANY';
        testButton.disabled=false;testButton.textContent='POBIERZ KOLEJNY WYBRANY KAFEL NMT';
        status.textContent='NMT GUGiK: dodano obszar '+currentTile.areaKm2.toFixed(1)+' km². Zakres wysokości '+minZ.toFixed(1)+'–'+maxZ.toFixed(1)+' m KRON86-NH.';
+       if(window.NAMYSLOW_GUGIK_DIAGNOSTICS?.state==='ready'&&nmtMatchedBuildings===0){
+        report.textContent+='\n\nPonowne dopasowanie modeli GUGiK do nowego terenu NMT…';
+        setTimeout(()=>loadGugikBuildingGeometry(true),700);
+       }
        const centerX=(bbox[0]+bbox[2])/2,centerY=(bbox[1]+bbox[3])/2;
        const centerLL=window.proj4('EPSG:2180','EPSG:4326',[centerX,centerY]);
        viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(centerLL[0],centerLL[1],1250),duration:1.2});
@@ -3051,8 +3055,13 @@ function updateBuildingSectorVisibility(force=false){
 // Większy budżet pozwala odczytać więcej pełnych powierzchni CityGML.
 // Na telefonach nadal obowiązuje niższy próg, aby ograniczyć szczytowe zużycie pamięci.
 const GUGIK_SURFACE_LIMIT=LOW_POWER_DEVICE?80000:120000;
-async function loadGugikBuildingGeometry(){
+async function loadGugikBuildingGeometry(rebuildForTerrain=false){
  if(gugikLoading){if(gugikAbortController)gugikAbortController.abort();return;}
+ if(rebuildForTerrain&&gugikBuildingPrimitive){
+  try{viewer.scene.primitives.remove(gugikBuildingPrimitive);}catch(removeError){console.warn('Nie udało się usunąć poprzedniej geometrii GUGiK:',removeError);}
+  gugikBuildingPrimitive=null;
+  updateBuildingSectorVisibility(true);
+ }
  if(gugikBuildingPrimitive){
   gugikBuildingPrimitive.show=!gugikBuildingPrimitive.show;
   // Przełączaj razem z GUGiK uproszczone budynki OSM, aby po ukryciu modeli nie zostawały puste miejsca.
