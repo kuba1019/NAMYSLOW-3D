@@ -2128,7 +2128,7 @@ function photoBearing(a,b,c,d){const r=Math.PI/180,p=a*r,q=c*r,dl=(d-b)*r,y=Math
 function photoAngleDiff(a,b){return Math.abs(((a-b+540)%360)-180);}
 async function refreshStreetPhotoTextures(candidates){
  if(streetPhotoSearchBusy||performance.now()-lastStreetPhotoSearchAt<18000)return;
- streetPhotoSearchBusy=true;lastStreetPhotoSearchAt=performance.now();let checked=0,added=0,photosFound=0,planePhotos=0,usablePhotoUrls=0;const apiErrors=[],responseShapes=[];
+ streetPhotoSearchBusy=true;lastStreetPhotoSearchAt=performance.now();let checked=0,added=0,photosFound=0,planePhotos=0,usablePhotoUrls=0,imageLoads=0,imageErrors=0;const apiErrors=[],responseShapes=[];
  try{
   const ordered=candidates.filter(c=>c&&c.ring&&c.ring.length>=3&&!streetPhotoTextureEntities.has(c.id)&&(!streetPhotoTextureMisses.has(c.id)||Date.now()-streetPhotoTextureMisses.get(c.id)>300000)).map(c=>({...c,distance:Math.hypot(c.centerX-carX,c.centerY-carY)})).filter(c=>c.distance<180).sort((a,b)=>a.distance-b.distance).slice(0,5);
   for(const candidate of ordered){
@@ -2151,10 +2151,13 @@ async function refreshStreetPhotoTextures(candidates){
     }
    }
    if(!best){streetPhotoTextureMisses.set(candidate.id,Date.now());continue;}
+   // Najpierw sprawdź, czy przeglądarka może pobrać obraz przez CORS; nie licz martwych URL-i jako tekstur.
+   const loadedImage=await new Promise(resolve=>{const img=new Image();let settled=false;const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value);};const timer=setTimeout(()=>finish(null),7000);img.crossOrigin='anonymous';img.onload=()=>finish(img);img.onerror=()=>finish(null);img.src=best.image;});
+   if(!loadedImage){imageErrors++;streetPhotoTextureMisses.set(candidate.id,Date.now());continue;}imageLoads++;
    const off=.055,positions=[world(best.p1.x+best.nx*off,best.p1.y+best.ny*off,0),world(best.p2.x+best.nx*off,best.p2.y+best.ny*off,0)];
-   try{const entity=viewer.entities.add({wall:{positions,minimumHeights:[CITY_GROUND_HEIGHT+.12,CITY_GROUND_HEIGHT+.12],maximumHeights:[CITY_GROUND_HEIGHT+candidate.height,CITY_GROUND_HEIGHT+candidate.height],material:new Cesium.ImageMaterialProperty({image:best.image,repeat:new Cesium.Cartesian2(1,1),transparent:false})},properties:{photoTextureSource:'KartaView',buildingId:String(candidate.egibId||candidate.id),headingError:best.angle}});streetPhotoTextureEntities.set(candidate.id,entity);added++;}catch(_){streetPhotoTextureMisses.set(candidate.id,Date.now());}
+   try{const entity=viewer.entities.add({wall:{positions,minimumHeights:[CITY_GROUND_HEIGHT+.12,CITY_GROUND_HEIGHT+.12],maximumHeights:[CITY_GROUND_HEIGHT+candidate.height,CITY_GROUND_HEIGHT+candidate.height],material:new Cesium.ImageMaterialProperty({image:loadedImage,repeat:new Cesium.Cartesian2(1,1),transparent:false})},properties:{photoTextureSource:'KartaView',buildingId:String(candidate.egibId||candidate.id),headingError:best.angle}});streetPhotoTextureEntities.set(candidate.id,entity);added++;}catch(_){imageErrors++;streetPhotoTextureMisses.set(candidate.id,Date.now());}
   }
-  window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS={state:apiErrors.length&&!photosFound?'api-error':'ready',checked,photosFound,planePhotos,usablePhotoUrls,photosApplied:streetPhotoTextureEntities.size,added,lastSearchCandidates:ordered.length,responseShapes,error:apiErrors.join(' | ')||null,source:'KartaView',updatedAt:new Date().toISOString()};
+  window.NAMYSLOW_STREET_PHOTO_DIAGNOSTICS={state:apiErrors.length&&!photosFound?'api-error':'ready',checked,photosFound,planePhotos,usablePhotoUrls,imageLoads,imageErrors,photosApplied:streetPhotoTextureEntities.size,added,lastSearchCandidates:ordered.length,responseShapes,error:apiErrors.join(' | ')||null,source:'KartaView',updatedAt:new Date().toISOString()};
  }finally{streetPhotoSearchBusy=false;}
 }
 async function refreshFacadeDetails(force=false){
